@@ -82,6 +82,14 @@ function droneScaffold(type){
      }
    });
  }
+ // Attach visual surface intent to the editable outlines; no flight or engineering specifications.
+ const tag=(indices,role,join='chain')=>{const group='surface-'+arr[indices[0]].id;indices.forEach((i,order)=>Object.assign(arr[i],{surfaceGroup:group,surfaceRole:role,surfaceJoin:join,surfaceOrder:order,surfaceCount:indices.length}))};
+ tag([0,1,2,3],'body');
+ for(let side=0;side<2;side++){
+   if(type==='swept'){let i=7+side*5;tag([i,i+1,i+2],'shell')}
+   else if(type==='enclosed'){let i=7+side*9;tag([i,i+1,i+2],'shell')}
+   else{let i=7+side*12;tag([i,i+1],'frame','strip');tag([i+2,i+3],'frame','strip');tag([i+6,i+7],'blade','strip');tag([i+10,i+11],'blade','strip')}
+ }
  return arr;
 }
 
@@ -114,23 +122,61 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&partMode)stopPart()})
 $('duplicatePath').onclick=()=>{let p=paths.find(x=>x.id===selected);if(!p){$('status').textContent='Select a line first';return}let q={...clone(p),id:id(),pts:p.pts.map(v=>({x:v.x+12,y:v.y+12}))};paths.push(q);selected=q.id;suggestion=null;commit()};$('mirrorPath').onclick=()=>{let p=paths.find(x=>x.id===selected);if(!p){$('status').textContent='Select a line first';return}let q=mirror(p);paths.push(q);selected=q.id;suggestion=null;commit()};
 // Take a snapshot of the actual visible concept, not merely its committed layer.
 function visibleConcept(){const byId=new Map();for(const p of [...paths,...proposed,...(suggestion?[suggestion]:[])])if(p&&Array.isArray(p.pts)&&p.pts.length>=2)byId.set(p.id,p);return clone([...byId.values()])}
-let mesh={v:[],f:[]},yaw=.45,pitch=.7,modelRun=0,drag=null;
+let mesh={v:[],f:[]},yaw=.38,pitch=.95,modelRun=0,drag=null;
 const canvas=$('modelCanvas'),ctx=canvas.getContext('2d');
 const palette={graphite:'#52645e',green:'#9cbf74',silver:'#c1d2ca'};
 function samplePath(p){let temp=shape(p,'#fff');temp.setAttribute('visibility','hidden');svg.append(temp);let len;try{len=temp.getTotalLength();}catch{temp.remove();return []}if(!Number.isFinite(len)||len<.1){temp.remove();return []}let n=Math.max(2,Math.min(90,Math.ceil(len/8)));try{return Array.from({length:n+1},(_,i)=>{let q=temp.getPointAtLength(i/n*len);return [q.x-450,350-q.y]})}finally{temp.remove()}}
 function addPrism(poly,height,color){if(poly.length<3)return;let base=mesh.v.length,n=poly.length;for(let z of [0,height])for(let [x,y] of poly)mesh.v.push([x,y,z]);for(let i=0;i<n;i++){let j=(i+1)%n;mesh.f.push({ids:[base+i,base+j,base+n+j,base+n+i],color})}mesh.f.push({ids:Array.from({length:n},(_,i)=>base+n+i),color});mesh.f.push({ids:Array.from({length:n},(_,i)=>base+n-1-i),color})}
-function buildMesh(snapshot,styles){mesh={v:[],f:[]};let map=new Map(styles.map(s=>[s.index,s])),samples=snapshot.map(samplePath),filled=new Set();
-const near=(a,b)=>a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<1;
-for(let i=0;i<snapshot.length;i++){if(filled.has(i)||snapshot[i].kind!=='bezier'||samples[i].length<2)continue;let chain=[i],poly=samples[i].slice();for(let j=i+1;j<Math.min(i+10,snapshot.length);j++){if(snapshot[j].kind!=='bezier'||!near(poly.at(-1),samples[j][0]))break;chain.push(j);poly.push(...samples[j].slice(1));if(near(poly[0],poly.at(-1))&&chain.length>=2){let s=map.get(i),color=palette[s?.finish]||palette.graphite;addPrism(poly.slice(0,-1),{low:8,medium:18,raised:35}[s?.profile]||18,color);chain.forEach(k=>filled.add(k));break}}}
-for(let i=0;i<snapshot.length;i++){if(filled.has(i))continue;let p=snapshot[i],style=map.get(i)||{profile:'low',finish:'silver'},height={low:3,medium:12,raised:28}[style.profile]||3,color=palette[style.finish]||palette.silver;let points=samples[i];if(points.length<2)continue;let closed=Math.hypot(points[0][0]-points.at(-1)[0],points[0][1]-points.at(-1)[1])<3;
-// Preserve circular visual symbols as open rings, rather than filling them with opaque discs.
-let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;for(let [x,y] of points){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}let sx=maxX-minX,sy=maxY-minY,ratio=Math.min(sx,sy)/Math.max(sx,sy,1),ring=closed&&ratio>.76&&Math.min(sx,sy)>20&&points.length>12;
-if(closed&&!ring&&style.profile!=='low'){addPrism(points.slice(0,-1),height,color);continue}
-let w=ring?Math.max(2.4,Math.min(4,Math.min(sx,sy)*.045)):style.profile==='raised'?4:style.profile==='medium'?2.5:1.3;for(let j=1;j<points.length;j++){let [x,y]=points[j-1],[u,v]=points[j],dx=u-x,dy=v-y,len=Math.hypot(dx,dy);if(len<.1)continue;let a=-dy/len*w,b=dx/len*w;addPrism([[x+a,y+b],[u+a,v+b],[u-a,v-b],[x-a,y-b]],height,color)}}}
-function drawModel(){let rect=canvas.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1);if(!rect.width||!rect.height)return;canvas.width=Math.round(rect.width*ratio);canvas.height=Math.round(rect.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);let w=rect.width,h=rect.height;ctx.fillStyle='#0b1716';ctx.fillRect(0,0,w,h);if(!mesh.v.length)return;let c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let p=mesh.v.map(([x,y,z])=>{let a=x*c-y*s,b=x*s+y*c;return [a,b*cp-z*sp,b*sp+z*cp]});let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;for(let [x,y] of p){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}let scale=Math.min((w-40)/Math.max(1,maxX-minX),(h-40)/Math.max(1,maxY-minY)),cx=(minX+maxX)/2,cy=(minY+maxY)/2;let faces=mesh.f.map(f=>({...f,z:f.ids.reduce((a,i)=>a+p[i][2],0)/f.ids.length})).sort((a,b)=>a.z-b.z);for(let f of faces){ctx.beginPath();f.ids.forEach((i,j)=>{let [x,y]=p[i],X=w/2+(x-cx)*scale,Y=h/2-(y-cy)*scale;j?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath();let a=mesh.v[f.ids[0]],b=mesh.v[f.ids[1]],c=mesh.v[f.ids[2]],u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],nl=Math.hypot(...n)||1,light=.65+.35*Math.abs((n[0]*.3-n[1]*.45+n[2]*.84)/nl),rgb=f.color.match(/[0-9a-f]{2}/gi).map(x=>Math.round(parseInt(x,16)*light));ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fill();ctx.strokeStyle='rgba(10,20,17,.25)';ctx.lineWidth=.35;ctx.stroke()}}
-$('modelBtn').onclick=async()=>{let snapshot=visibleConcept();if(!snapshot.length){$('status').textContent='Generate a concept or draw a sketch first';return}if(snapshot.length>120){$('status').textContent='3D preview supports up to 120 visible paths; simplify the concept first';return}const pending=proposed.length+(suggestion?1:0),sourceCount=snapshot.length,sourceNote=sourceCount+' visible design paths'+(pending?' (including '+pending+' preview paths)':'')+' · ';let run=++modelRun;$('modelModal').classList.remove('hidden');$('modelStatus').textContent=sourceNote+'Building full concept; applying AI styling…';$('exportModel').disabled=true;buildMesh(snapshot,[]);$('exportModel').disabled=!mesh.f.length;drawModel();try{let sketch=snapshot.map((p,index)=>({index,kind:p.kind,pts:p.pts.filter((_,i)=>p.pts.length<=24||i===0||i===p.pts.length-1||i%Math.ceil(p.pts.length/22)===0).map(q=>[q.x,q.y])}));let j=await ai({mode:'model',topic:lastConcept?.topic||referenceTopic||'User-designed civilian drone concept',qualities:lastConcept?.qualities||selectedQualities(),sketch});if(run!==modelRun)return;buildMesh(snapshot,j.styles||[]);$('modelStatus').textContent=sourceNote+(j.description||'AI-styled concept mesh');$('exportModel').disabled=!mesh.f.length;drawModel()}catch(e){if(run!==modelRun)return;buildMesh(snapshot,[]);$('modelStatus').textContent=sourceNote+'AI styling unavailable: '+e.message+' · Showing the full geometric preview.';$('exportModel').disabled=!mesh.f.length;drawModel()}};
+function surface(poly,height,color,baseZ=0,bevel=.12){
+ if(poly.length<3)return;let n=poly.length,b=mesh.v.length,cx=poly.reduce((s,p)=>s+p[0],0)/n,cy=poly.reduce((s,p)=>s+p[1],0)/n;
+ // Four smoothly shaded tiers keep the plan silhouette while giving the concept visible depth.
+ let tiers=[[.94,0],[1,height*.20],[1,height*.65],[1-bevel,height]];
+ for(let [scale,z] of tiers)for(let [x,y] of poly)mesh.v.push([cx+(x-cx)*scale,cy+(y-cy)*scale,baseZ+z]);
+ for(let t=0;t<3;t++)for(let i=0;i<n;i++){let j=(i+1)%n,k=b+t*n;mesh.f.push({ids:[k+i,k+j,k+n+j,k+n+i],color})}
+ mesh.f.push({ids:Array.from({length:n},(_,i)=>b+3*n+i),color});
+ mesh.f.push({ids:Array.from({length:n},(_,i)=>b+n-1-i),color});
+}
+function band(points,width,height,color,z=0,closed=false){
+ let q=points.slice();if(closed&&Math.hypot(q[0][0]-q.at(-1)[0],q[0][1]-q.at(-1)[1])<3)q.pop();if(q.length<2)return;
+ const n=q.length,b=mesh.v.length,offsets=q.map(([x,y],i)=>{let a=q[closed?(i+n-1)%n:Math.max(0,i-1)],c=q[closed?(i+1)%n:Math.min(n-1,i+1)],dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy)||1;return [-dy/l*width,dx/l*width]});
+ for(let [zz,w] of [[z,.88],[z+height*.25,1],[z+height*.78,1],[z+height,.84]])for(let i=0;i<n;i++){let [x,y]=q[i],[a,c]=offsets[i];mesh.v.push([x+a*w,y+c*w,zz],[x-a*w,y-c*w,zz])}
+ let step=n*2;
+ for(let i=0;i<(closed?n:n-1);i++){let j=(i+1)%n,k=i*2,l=j*2;mesh.f.push({ids:[b+k,b+k+1,b+l+1,b+l],color},{ids:[b+3*step+k,b+3*step+l,b+3*step+l+1,b+3*step+k+1],color});for(let t=0;t<3;t++){let a=b+t*step;mesh.f.push({ids:[a+k,a+l,a+step+l,a+step+k],color},{ids:[a+k+1,a+step+k+1,a+step+l+1,a+l+1],color})}}
+ if(!closed)for(let i of [0,n-1])for(let t=0;t<3;t++){let k=b+t*step+i*2;mesh.f.push({ids:[k,k+step,k+step+1,k+1],color})}
+}
+function buildMesh(snapshot,styles){
+ mesh={v:[],f:[]};let map=new Map(styles.map(s=>[s.index,s])),samples=snapshot.map(samplePath),filled=new Set(),groups=new Map();
+ const near=(a,b,t=3)=>a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<t;
+ const bounds=pts=>{let xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return {w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)}};
+ const finish=(i,otherwise)=>palette[map.get(i)?.finish]||otherwise;
+ for(let i=0;i<snapshot.length;i++){let p=snapshot[i];if(p.surfaceGroup){let list=groups.get(p.surfaceGroup)||[];list.push(i);groups.set(p.surfaceGroup,list)}}
+ for(let indices of groups.values()){
+  indices.sort((a,b)=>snapshot[a].surfaceOrder-snapshot[b].surfaceOrder);let first=snapshot[indices[0]],role=first.surfaceRole;if(indices.length!==first.surfaceCount||indices.some((i,n)=>snapshot[i].surfaceOrder!==n||samples[i].length<2))continue;
+  let poly=samples[indices[0]].slice();
+  if(first.surfaceJoin==='strip'){
+    let second=samples[indices[1]];if(near(poly[0],second[0],100)&&near(poly.at(-1),second.at(-1),100)){poly.push(...second.slice().reverse());}else continue;
+  }else{
+    let valid=true;for(let i of indices.slice(1)){if(!near(poly.at(-1),samples[i][0],5)){valid=false;break}poly.push(...samples[i].slice(1))}if(!valid)continue;
+    if(!near(poly[0],poly.at(-1),5)&&role!=='shell')continue;
+  }
+  if(near(poly[0],poly.at(-1)))poly.pop();
+  let height={body:32,shell:20,frame:12,blade:4}[role]||12,z=role==='blade'?5:0,col=finish(indices[0],role==='body'?'#536c65':role==='shell'?'#52665b':role==='blade'?'#b9c9c2':'#73887e');
+  surface(poly,height,col,z,role==='body'?.2:.12);indices.forEach(i=>filled.add(i));
+ }
+ // Freehand closed curves and manual components are preserved, even without scaffold metadata.
+ for(let i=0;i<snapshot.length;i++){
+  if(filled.has(i))continue;let p=snapshot[i],points=samples[i];if(points.length<2)continue;
+  let {w,h}=bounds(points),small=Math.min(w,h),large=Math.max(w,h),ratio=small/Math.max(large,1),closed=near(points[0],points.at(-1)),ring=closed&&ratio>.76&&small>20&&points.length>12;
+  let color=finish(i,'#9fb8aa'),profile=map.get(i)?.profile||'low';
+  if(ring){band(points,Math.max(3,Math.min(6,small*.055)),10,color,1,true);continue}
+  if(closed&&large>5){let poly=points.slice(0,-1);surface(poly,small<18?8:ratio<.4?4:profile==='raised'?22:12,color,small<18?5:3,.16);continue}
+  band(points,profile==='raised'?3.2:profile==='medium'?2.4:1.5,profile==='raised'?10:profile==='medium'?7:4,color,1,false);
+ }
+}
+function drawModel(){let rect=canvas.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1);if(!rect.width||!rect.height)return;canvas.width=Math.round(rect.width*ratio);canvas.height=Math.round(rect.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);let w=rect.width,h=rect.height;let bg=ctx.createRadialGradient(w*.5,h*.35,0,w*.5,h*.5,Math.max(w,h)*.68);bg.addColorStop(0,'#20352e');bg.addColorStop(1,'#091311');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);if(!mesh.v.length)return;let c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let p=mesh.v.map(([x,y,z])=>{let a=x*c-y*s,b=x*s+y*c;return [a,b*cp-z*sp,b*sp+z*cp]});let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;for(let [x,y] of p){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}let scale=Math.min((w-40)/Math.max(1,maxX-minX),(h-40)/Math.max(1,maxY-minY)),cx=(minX+maxX)/2,cy=(minY+maxY)/2;let faces=mesh.f.map(f=>({...f,z:f.ids.reduce((a,i)=>a+p[i][2],0)/f.ids.length})).sort((a,b)=>a.z-b.z);for(let f of faces){ctx.beginPath();f.ids.forEach((i,j)=>{let [x,y]=p[i],X=w/2+(x-cx)*scale,Y=h/2-(y-cy)*scale;j?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath();let a=mesh.v[f.ids[0]],b=mesh.v[f.ids[1]],c=mesh.v[f.ids[2]],u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],nl=Math.hypot(...n)||1,light=.47+.53*Math.abs((n[0]*.3-n[1]*.45+n[2]*.84)/nl),rgb=f.color.match(/[0-9a-f]{2}/gi).map(x=>Math.round(parseInt(x,16)*light));ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fill();}}
+$('modelBtn').onclick=async()=>{let snapshot=visibleConcept();if(!snapshot.length){$('status').textContent='Generate a concept or draw a sketch first';return}if(snapshot.length>120){$('status').textContent='3D preview supports up to 120 visible paths; simplify the concept first';return}const pending=proposed.length+(suggestion?1:0),sourceCount=snapshot.length,sourceNote=sourceCount+' visible design paths'+(pending?' (including '+pending+' preview paths)':'')+' · ';let run=++modelRun;$('modelModal').classList.remove('hidden');$('modelStatus').textContent=sourceNote+'Building solid visual surfaces; applying AI styling…';$('exportModel').disabled=true;buildMesh(snapshot,[]);$('exportModel').disabled=!mesh.f.length;drawModel();try{let sketch=snapshot.map((p,index)=>({index,kind:p.kind,pts:p.pts.filter((_,i)=>p.pts.length<=24||i===0||i===p.pts.length-1||i%Math.ceil(p.pts.length/22)===0).map(q=>[q.x,q.y])}));let j=await ai({mode:'model',topic:lastConcept?.topic||referenceTopic||'User-designed civilian drone concept',qualities:lastConcept?.qualities||selectedQualities(),sketch});if(run!==modelRun)return;buildMesh(snapshot,j.styles||[]);$('modelStatus').textContent=sourceNote+(j.description||'AI-styled concept mesh');$('exportModel').disabled=!mesh.f.length;drawModel()}catch(e){if(run!==modelRun)return;buildMesh(snapshot,[]);$('modelStatus').textContent=sourceNote+'AI styling unavailable: '+e.message+' · Showing the complete surfaced concept.';$('exportModel').disabled=!mesh.f.length;drawModel()}};
 $('closeModel').onclick=()=>{modelRun++;$('modelModal').classList.add('hidden')};
-$('orbitLeft').onclick=()=>{yaw-=.3;drawModel()};$('orbitRight').onclick=()=>{yaw+=.3;drawModel()};$('resetModel').onclick=()=>{yaw=.45;pitch=.7;drawModel()};
+$('orbitLeft').onclick=()=>{yaw-=.3;drawModel()};$('orbitRight').onclick=()=>{yaw+=.3;drawModel()};$('resetModel').onclick=()=>{yaw=.38;pitch=.95;drawModel()};
 canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.012;pitch=Math.max(-1.4,Math.min(1.4,pitch+(e.clientY-drag.y)*.01));drag={x:e.clientX,y:e.clientY};drawModel()};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};window.addEventListener('resize',()=>{if(!$('modelModal').classList.contains('hidden'))drawModel()});
 $('exportModel').onclick=()=>{let obj='# BIO/FLIGHT illustrative concept mesh; arbitrary units, not engineering CAD\n'+mesh.v.map(v=>'v '+v.map(x=>x.toFixed(3)).join(' ')).join('\n')+'\n'+mesh.f.map(f=>'f '+f.ids.map(i=>i+1).join(' ')).join('\n');let url=URL.createObjectURL(new Blob([obj],{type:'text/plain'})),link=document.createElement('a');link.href=url;link.download='bioflight-concept.obj';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modelModal').classList.contains('hidden'))$('closeModel').click()});
