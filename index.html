@@ -169,7 +169,7 @@ function bounds(q){let xs=q.map(p=>p[0]),ys=q.map(p=>p[1]),a=Math.min(...xs),b=M
 function area(q){let a=0;for(let i=0;i<q.length;i++){let p=q[i],n=q[(i+1)%q.length];a+=p[0]*n[1]-n[0]*p[1]}return a/2}
 function polygon(q){let p=[];for(let a of q)if(!near(a,p.at(-1),.08))p.push(a);if(near(p[0],p.at(-1),.1))p.pop();return p}
 function inside(p,q){let b=false;for(let i=0,j=q.length-1;i<q.length;j=i++){let a=q[i],c=q[j];if((a[1]>p[1])!==(c[1]>p[1])&&p[0]<(c[0]-a[0])*(p[1]-a[1])/(c[1]-a[1])+a[0])b=!b}return b}
-function interpret(snapshot,samples,styles){
+function interpret(snapshot,samples,styles,volumeGroups=[]){
  const map=new Map(styles.map(s=>[s.index,s])),groups=new Map(),used=new Set(),parts=[];
  const color=(i,def)=>palette[map.get(i)?.finish]||def;
  const push=(role,q,indices,extra={})=>{if(q.length<2)return;parts.push({role,q,indices,finish:color(indices[0],role==='body'?'#667e75':role==='shell'?'#536c64':role==='frame'?'#77918a':role==='detail'?'#9bc779':'#b5c7c0'),...extra});indices.forEach(i=>used.add(i))};
@@ -181,10 +181,45 @@ function interpret(snapshot,samples,styles){
   else{for(let i of g.slice(1)){if(!near(q.at(-1),samples[i][0],5)){ok=false;break}q.push(...samples[i].slice(1))}if(!ok||(!near(q[0],q.at(-1),5)&&role!=='shell'))continue}
   q=polygon(q);if(q.length>=3&&Math.abs(area(q))>5)push(role,q,g,{solid:true,tagged:true});
  }
+
+ // Interpret a pair of open silhouette curves as the two edges of one sculpted visual volume.
+ const length=q=>q.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-q[i][0],p[1]-q[i][1]),0);
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ function pairPolygon(i,j){
+  let a=samples[i],b=samples[j];if(!a||!b||a.length<2||b.length<2||near(a[0],a.at(-1))||near(b[0],b.at(-1)))return null;
+  let la=length(a),lb=length(b);if(Math.min(la,lb)<18||Math.min(la,lb)/Math.max(la,lb)<.40)return null;
+  let direct=dist(a[0],b[0])+dist(a.at(-1),b.at(-1)),reverse=dist(a[0],b.at(-1))+dist(a.at(-1),b[0]);if(reverse<direct)b=b.slice().reverse();
+  let gap1=dist(a[0],b[0]),gap2=dist(a.at(-1),b.at(-1)),max=Math.max(la,lb);
+  if(Math.max(gap1,gap2)>Math.min(112,max*.52)||Math.min(gap1,gap2)>max*.26)return null;
+  let q=polygon(a.concat(b.slice().reverse())),ar=Math.abs(area(q)),extent=bounds(q);
+  if(q.length<3||ar<Math.max(45,Math.min(la,lb)*1.6)||ar>extent.w*extent.h*.95)return null;
+  // Avoid lofting self-crossing paths or unrelated lines into a giant patch.
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  for(let k=0;k<q.length;k++){let l=(k+1)%q.length;for(let m=k+2;m<q.length;m++){let n=(m+1)%q.length;if(n===k)continue;let u=cross(q[k],q[l],q[m]),v=cross(q[k],q[l],q[n]),w=cross(q[m],q[n],q[k]),z=cross(q[m],q[n],q[l]);if(u*v<-.01&&w*z<-.01)return null}}
+  return {q,score:(gap1+gap2)/Math.max(1,max)+Math.abs(la-lb)/max*.25};
+ }
+ function tryPair(i,j,role){if(i===j||used.has(i)||used.has(j)||snapshot[i]?.surfaceGroup||snapshot[j]?.surfaceGroup)return false;let pair=pairPolygon(i,j);if(!pair)return false;push(role,pair.q,[i,j],{solid:true,loft:true});return true}
+ // Explicit Gemini component groups are suggestions, constrained by existing sketch topology.
+ for(let g of volumeGroups){if(g.indices?.length===2)tryPair(g.indices[0],g.indices[1],g.role==='body'?'body':g.role==='frame'?'frame':'form')}
+ // Deterministic fallback finds plausible contour pairs even before AI finishes.
+ let candidates=[];
+ for(let i=0;i<snapshot.length;i++){if(used.has(i)||snapshot[i].surfaceGroup||['ring','hub','pod','blade'].includes(snapshot[i].visualRole))continue;let a=samples[i];if(a.length<2||length(a)<42)continue;
+ for(let j=i+1;j<snapshot.length;j++){if(used.has(j)||snapshot[j].surfaceGroup||['ring','hub','pod','blade'].includes(snapshot[j].visualRole))continue;let b=samples[j];if(b.length<2||length(b)<42)continue;let pair=pairPolygon(i,j);if(!pair)continue;
+ let hostFraction=pair.q.filter(v=>parts.some(p=>p.solid&&inside(v,p.q))).length/pair.q.length;
+ // Only lift a matching pair into a major volume if it extends beyond the existing surfaces.
+ if(hostFraction>.82&&snapshot[i].visualRole!=='motif'&&snapshot[j].visualRole!=='motif')continue;
+ candidates.push({i,j,score:pair.score+(hostFraction*.22)})}}
+ candidates.sort((a,b)=>a.score-b.score);for(let c of candidates)if(c.score<.74)tryPair(c.i,c.j,'form');
+
  // Classify untagged lines conservatively. A large near-circular outline is a ring, not a filled disk.
  for(let i=0;i<snapshot.length;i++){if(used.has(i))continue;let q=samples[i];if(q.length<2)continue;let b=bounds(q),small=Math.min(b.w,b.h),large=Math.max(b.w,b.h),closed=near(q[0],q.at(-1)),circular=closed&&small>20&&small/Math.max(large,1)>.76&&q.length>12,style=map.get(i);
   const intent=snapshot[i].visualRole,hosted=parts.some(p=>p.solid&&['body','shell','frame','panel'].includes(p.role)&&q.every(v=>inside(v,p.q)));
-  if(intent==='detail'||intent==='motif'){push('detail',q,[i],{closed,accent:intent==='motif'});continue}
+  if(intent==='detail'||intent==='motif'){
+   if(closed&&large>22&&Math.abs(area(q))>70&&(!hosted||style?.role==='form')){push('form',polygon(q),[i],{solid:true,loft:true});continue}
+   const outside=q.filter(v=>!parts.some(p=>p.solid&&['body','shell','frame','panel','form'].includes(p.role)&&inside(v,p.q))).length/q.length;
+   // Unpaired free-space contours are sculpted tapered forms, not decorative wires.
+   if(!closed&&(outside>.14||style?.role==='form'||style?.role==='rib')&&large>18){push('rib',q,[i],{solid:false,accent:intent==='motif'});continue}
+   push('detail',q,[i],{closed,accent:intent==='motif'});continue}
   if(intent==='hub'||intent==='pod'||intent==='blade'){if(closed&&q.length>=4&&Math.abs(area(q))>3){push(intent,polygon(q),[i],{solid:true});continue}push('detail',q,[i],{closed});continue}
   if((intent==='ring'||circular)&&closed&&small>5){if(hosted&&intent!=='ring'){push('detail',q,[i],{closed:true});continue}push('ring',polygon(q),[i],{center:[b.x,b.y],size:small,opening:intent==='ring'});continue}
   if(hosted){push('detail',q,[i],{closed});continue}
@@ -193,10 +228,10 @@ function interpret(snapshot,samples,styles){
    if(['body','shell','panel','detail'].includes(style?.role)&&small>=20&&role!=='blade')role=style.role;
    push(role,polygon(q),[i],{solid:role!=='detail'});continue
   }
-  push('detail',q,[i],{closed:false});
+  push(large>18?'rib':'detail',q,[i],{closed:false});
  }
  // Resolve concentric outlines as nested rings. Only the outermost valid ring cuts the containing shell.
- let rings=parts.filter(p=>p.role==='ring'),solids=parts.filter(p=>p.solid&&['body','shell','panel'].includes(p.role));
+ let rings=parts.filter(p=>p.role==='ring'),solids=parts.filter(p=>p.solid&&['body','shell','panel','form'].includes(p.role));
  for(let r of rings){r.nested=rings.some(s=>s!==r&&s.size>r.size+3&&near(s.center,r.center,Math.max(3,r.size*.1))&&r.q.every(v=>inside(v,s.q)));if(r.nested||!r.opening)continue;
   let host=solids.filter(s=>r.q.every(v=>inside(v,s.q))).sort((a,b)=>Math.abs(area(a.q))-Math.abs(area(b.q)))[0];if(host){host.holes=host.holes||[];if(!host.holes.some(k=>k.some(v=>inside(v,r.q))||r.q.some(v=>inside(v,k)))){host.holes.push(r.q);r.host=host}}
  }
@@ -220,17 +255,17 @@ function bandPolygon(q,width,closed=false){
  for(let i=0;i<n;i++){let p=a[i],u=a[closed?(i+n-1)%n:Math.max(0,i-1)],v=a[closed?(i+1)%n:Math.min(n-1,i+1)],dx=v[0]-u[0],dy=v[1]-u[1],len=Math.hypot(dx,dy)||1;l.push([p[0]-dy/len*width,p[1]+dx/len*width]);r.push([p[0]+dy/len*width,p[1]-dx/len*width])}
  return closed?[l,r]:[l.concat(r.reverse())]
 }
-function buildScene(snapshot,samples,styles){
+function buildScene(snapshot,samples,styles,volumeGroups=[]){
  disposeGroup(modelGroup);disposeGroup(overlayGroup);modelGroup=new THREE.Group();overlayGroup=new THREE.Group();scene.add(modelGroup,overlayGroup);
- let result=interpret(snapshot,samples,styles),parts=result.parts;
- const depths={body:25,shell:6,frame:9,blade:2,panel:5,pod:8,hub:4,detail:1};
- const bodyParts=parts.filter(p=>p.solid&&['body','shell','panel','frame'].includes(p.role));
+ let result=interpret(snapshot,samples,styles,volumeGroups),parts=result.parts;
+ const depths={body:25,shell:6,frame:9,blade:2,panel:5,pod:8,hub:4,form:12,detail:1};
+ const bodyParts=parts.filter(p=>p.solid&&['body','shell','panel','frame','form'].includes(p.role));
  const surfaces=[],ray=new THREE.Raycaster(),direction=new THREE.Vector3(0,0,-1);
  function surfaceFinish(p){let c=new THREE.Color(p.finish),base=new THREE.Color(p.role==='body'?'#465b55':p.role==='shell'?'#566d60':'#657d73');return '#'+base.lerp(c,.28).getHexString()}
- for(let p of bodyParts){let m=extrusion(p.q,p.holes||[],depths[p.role],0,p.role==='body'?3:p.role==='shell'?1.1:.8,surfaceFinish(p),p.role);if(m)surfaces.push(m)}
+ for(let p of bodyParts){let m=extrusion(p.q,p.holes||[],depths[p.role],0,p.role==='body'?3:p.role==='form'?2:p.role==='shell'?1.1:.8,surfaceFinish(p),p.role);if(m)surfaces.push(m)}
  modelGroup.updateMatrixWorld(true);
  function topAt(q){ray.set(new THREE.Vector3(q[0],q[1],250),direction);let hit=ray.intersectObjects(surfaces,false)[0];return hit?{z:hit.point.z,mesh:hit.object}: {z:0,mesh:null}}
- for(let p of parts){if(bodyParts.includes(p)||p.role==='detail')continue;
+ for(let p of parts){if(bodyParts.includes(p)||p.role==='detail'||p.role==='rib')continue;
   if(p.role==='ring'){
    let [a,b]=bandPolygon(p.q,Math.max(2,Math.min(4.5,p.size*.04)),true);if(!a||!b)continue;let outer=Math.abs(area(a))>Math.abs(area(b))?a:b,inner=outer===a?b:a;
    let base=p.host?Math.max(0,depths[p.host.role]-3):topAt(p.q[0]).z;
@@ -239,12 +274,26 @@ function buildScene(snapshot,samples,styles){
   if(p.solid){let b=bounds(p.q),z=topAt([b.x,b.y]).z;let m=extrusion(p.q,[],depths[p.role]||3,z+1,.4,p.finish,p.role);if(m){m.updateMatrixWorld(true);surfaces.push(m)}}
  }
  modelGroup.updateMatrixWorld(true);
+ // Open contours become continuous, tapered 3D visual masses with elliptical cross-sections.
+ let sculptedCount=0;
+ for(let p of parts.filter(p=>p.role==='rib')){
+  let q=p.q.filter((v,i,a)=>!i||!near(v,a[i-1],.15));if(q.length<2)continue;
+  let span=Math.max(bounds(q).w,bounds(q).h),width=Math.min(15,Math.max(3.4,span*.047)),height=Math.min(13,Math.max(3.8,width*.8)),sides=12,verts=[],faces=[];
+  for(let i=0;i<q.length;i++){let [x,y]=q[i],a=q[Math.max(0,i-1)],b=q[Math.min(q.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,t=i/(q.length-1),taper=.20+.80*Math.pow(Math.sin(Math.PI*t),.55),nx=-dy/len,ny=dx/len;
+   let z=topAt([x,y]).z+height*taper*.32;
+   for(let k=0;k<sides;k++){let theta=k*2*Math.PI/sides,w=Math.cos(theta)*width*taper;verts.push(x+nx*w,y+ny*w,z+Math.sin(theta)*height*taper)}
+   if(i)for(let k=0;k<sides;k++){let j=(k+1)%sides,c=(i-1)*sides,d=i*sides;faces.push(c+k,c+j,d+k,c+j,d+j,d+k)}
+  }
+  for(let k=1;k<sides-1;k++){faces.push(0,k+1,k);let t=(q.length-1)*sides;faces.push(t,t+k,t+k+1)}
+  let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(faces);geo.computeVertexNormals();
+  let color=new THREE.Color('#607d6e').lerp(new THREE.Color(p.finish),.32),mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.18,side:THREE.DoubleSide}));mesh.name='sculpted_biomorphic_form';modelGroup.add(mesh);mesh.updateMatrixWorld(true);surfaces.push(mesh);sculptedCount++;
+ }
  // Surface details follow the actual rendered mesh, including bevels and thinner side surfaces.
  // Build physical raised ribbons, not a flat overlay; they remain part of the OBJ export.
  let detailCount=0;
  for(let p of parts.filter(p=>p.role==='detail')){
   let q=p.q.slice();if(p.closed&&!near(q[0],q.at(-1),.1))q.push(q[0]);
-  let vertices=[],indices=[],width=p.accent?1.05:.85,prev=null;
+  let vertices=[],indices=[],width=p.accent?1.55:1.15,prev=null;
   for(let i=1;i<q.length;i++){
    let a=q[i-1],b=q[i],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<.1)continue;
    let n=Math.max(1,Math.ceil(length/2.5)),nx=-dy/length*width,ny=dx/length*width;
@@ -261,14 +310,14 @@ function buildScene(snapshot,samples,styles){
  for(let q of samples){if(q.length<2)continue;let points=q.map(([x,y])=>new THREE.Vector3(x,y,35));let g=new THREE.BufferGeometry().setFromPoints(points);let line=new THREE.Line(g,new THREE.LineBasicMaterial({color:'#c6f184',transparent:true,opacity:.7,depthTest:false}));line.renderOrder=100;overlayGroup.add(line)}
  overlayGroup.visible=overlayOn;
  let box=new THREE.Box3().setFromObject(modelGroup);if(box.isEmpty())throw Error('No renderable concept surfaces');center=box.getCenter(new THREE.Vector3());radius=Math.max(box.getSize(new THREE.Vector3()).length()*.5,1);
- $('semanticSummary').textContent=result.represented+' / '+snapshot.length+' sketch paths interpreted · '+parts.filter(p=>p.role==='ring').length+' rings · '+parts.reduce((n,p)=>n+(p.holes?.length||0),0)+' surface openings · '+parts.filter(p=>p.solid).length+' solid component groups · '+detailCount+' surface detail paths';
+ $('semanticSummary').textContent=result.represented+' / '+snapshot.length+' sketch paths interpreted · '+parts.filter(p=>p.role==='ring').length+' rings · '+parts.reduce((n,p)=>n+(p.holes?.length||0),0)+' surface openings · '+parts.filter(p=>p.solid).length+' solid component groups · '+detailCount+' surface detail paths · '+(sculptedCount+parts.filter(p=>p.loft).length)+' sculpted forms';
  $('exportModel').disabled=false;drawModel();
 }
 function drawModel(){if(!renderer||!center)return;let rect=canvas.getBoundingClientRect();if(rect.width<2||rect.height<2)return;renderer.setSize(rect.width,rect.height,false);camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();let distance=radius*3.0*viewZoom/Math.min(1,camera.aspect),c=Math.cos(viewPitch);camera.position.set(center.x+distance*c*Math.sin(viewYaw),center.y-distance*c*Math.cos(viewYaw),center.z+distance*Math.sin(viewPitch));camera.lookAt(center);renderer.render(scene,camera)}
 $('modelBtn').onclick=async()=>{let snapshot=visibleConcept();if(!snapshot.length){$('status').textContent='Generate a concept or draw a sketch first';return}if(snapshot.length>120){$('status').textContent='3D preview supports up to 120 visible paths';return}
  let run=++modelRun;$('modelModal').classList.remove('hidden');$('modelStatus').textContent='Interpreting '+snapshot.length+' visible paths into surfaces, openings and details…';$('semanticSummary').textContent='';$('exportModel').disabled=true;center=null;viewYaw=.45;viewPitch=.65;viewZoom=1;overlayOn=false;$('wireModel').textContent='Show sketch overlay';
  try{await init3D();if(run!==modelRun)return;let samples=snapshot.map(p=>{try{return samplePath(p)}catch{return []}});buildScene(snapshot,samples,[]);$('modelStatus').textContent='Concept model ready · refining visual roles and finishes with Gemini…';
- let sketch=snapshot.map((p,index)=>({index,kind:p.kind,role:p.surfaceRole||p.visualRole||'',pts:p.pts.filter((_,i)=>p.pts.length<=24||i===0||i===p.pts.length-1||i%Math.ceil(p.pts.length/22)===0).map(q=>[q.x,q.y])}));try{let j=await ai({mode:'model',topic:visualPreview?.topic||lastConcept?.topic||referenceTopic||'Civilian educational concept',qualities:visualPreview?.qualities||lastConcept?.qualities||selectedQualities(),visualQualities:visualPreview?.visuals||lastConcept?.visualQualities||selectedVisual(),visualInfluence:visualPreview?visualLevel():(lastConcept?.visualInfluence??visualLevel()),sketch});if(run!==modelRun)return;buildScene(snapshot,samples,j.styles||[]);$('modelStatus').textContent=j.description||'Semantic concept model ready'}catch(e){if(run===modelRun)$('modelStatus').textContent='Concept model ready · AI finishing unavailable: '+e.message}
+ let sketch=snapshot.map((p,index)=>({index,kind:p.kind,role:p.surfaceRole||p.visualRole||'',pts:samples[index].filter((_,i,a)=>a.length<=22||i===0||i===a.length-1||i%Math.ceil(a.length/20)===0).map(([x,y])=>[x+450,350-y])}));try{let j=await ai({mode:'model',topic:visualPreview?.topic||lastConcept?.topic||referenceTopic||'Civilian educational concept',qualities:visualPreview?.qualities||lastConcept?.qualities||selectedQualities(),visualQualities:visualPreview?.visuals||lastConcept?.visualQualities||selectedVisual(),visualInfluence:visualPreview?visualLevel():(lastConcept?.visualInfluence??visualLevel()),sketch});if(run!==modelRun)return;buildScene(snapshot,samples,j.styles||[],j.volumeGroups||[]);$('modelStatus').textContent=j.description||'Semantic concept model ready'}catch(e){if(run===modelRun)$('modelStatus').textContent='Concept model ready · AI finishing unavailable: '+e.message}
  }catch(e){if(run===modelRun){$('modelStatus').textContent='3D viewer could not start: '+e.message+' · Return to the sketch and try a WebGL-enabled browser.';$('exportModel').disabled=true}}
 };
 $('closeModel').onclick=()=>{modelRun++;$('modelModal').classList.add('hidden')};
