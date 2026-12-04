@@ -24,8 +24,56 @@ function resetQualities(){qualityData=[];chosenQuality.clear();referenceTopic=''
 function selectedQualities(){return qualityData.filter((q,i)=>chosenQuality.has(i))}
 function showQualities(data){qualityData=data;chosenQuality.clear();let root=$('qualityList');root.replaceChildren();for(let [i,q] of data.entries()){let card=node('div');card.className='quality-card';let lab=node('label'),check=node('input');check.type='checkbox';lab.append(check,node('strong',q.quality));card.append(lab);for(let [k,v] of [['Natural feature',q.feature],['Why it matters',q.why],['Design opportunity',q.translation],['Caution',q.caveat]]){let p=node('p');p.append(node('b',k+': '),document.createTextNode(v||''));card.append(p)}check.onchange=()=>{if(check.checked)chosenQuality.add(i);else chosenQuality.delete(i);seq++;$('makeSketch').disabled=!chosenQuality.size;clearAI();$('sketchReason').classList.add('hidden')};root.append(card)}}
 $('analyseRef').onclick=async()=>{let b=$('analyseRef'),run=++seq;clearAI();resetQualities();b.disabled=true;out.classList.remove('hidden');out.textContent='Identifying design qualities…';try{let url=chosen?.url||($('file').files[0]?refURL:null),topic=chosen?.name||$('file').files[0]?.name||query.value.trim();if(!url)throw Error('Select a real image or upload a photograph first.');let image;try{image=await encodePhoto(url)}catch{throw Error('Could not read this photograph. Download it from its source and upload it, or choose another.')}let j=await ai({mode:'qualities',topic,image});if(run!==seq)return;referenceTopic=topic;out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);if(!qualityData.length)out.textContent+=' No suitable qualities returned. Try another reference.'}catch(e){if(run===seq)out.textContent=e.message}finally{b.disabled=false}};
-$('makeSketch').onclick=async()=>{let b=$('makeSketch'),run=++seq,chosen=selectedQualities();if(!chosen.length)return;clearAI();b.disabled=true;let reason=$('sketchReason');reason.classList.remove('hidden');reason.textContent='Translating your selected qualities into editable drone geometry…';try{let j=await ai({mode:'sketch',topic:referenceTopic,qualities:chosen});if(run!==seq)return;reason.textContent=j.application||'Review the dashed concept lines.';proposed=(j.paths||[]).map(p=>({id:id(),kind:p.kind,pts:p.pts.map(([x,y])=>({x,y})),weight:1,smooth:false}));for(let p of proposed)$('aiGhost').append(shape(p,'#c6f184',true));$('applySketch').disabled=$('dismissSketch').disabled=!proposed.length;if(proposed.length){traceVisible=false;$('trace').setAttribute('visibility','hidden');$('traceBtn').textContent='Overlay on canvas';$('status').textContent='Quality-led sketch · preview only';render()}else reason.textContent+=' No usable geometry returned.'}catch(e){if(run===seq)reason.textContent=e.message}finally{b.disabled=!chosenQuality.size}};
-$('applySketch').onclick=()=>{if(!proposed.length)return;paths.push(...proposed);clearAI();suggestion=null;selected=null;commit();setTool('select');$('status').textContent='Suggested lines accepted · editable'};
+
+function droneScaffold(type){
+ const arr=[],add=(kind,pts,weight=1)=>arr.push({id:id(),kind,pts:pts.map(([x,y])=>({x,y})),weight,smooth:false});
+ const line=(a,b,w)=>add('line',[a,b],w),curve=(a,b,c,d,w)=>add('bezier',[a,b,c,d],w),ellipse=(x,y,rx,ry,w)=>add('ellipse',[[x-rx,y-ry],[x+rx,y+ry]],w);
+ const poly=(pts,w)=>add('line',pts,w);
+ const sym=(fn)=>{for(const side of [-1,1])fn((x,y)=>[450+side*x,y],side)};
+ // Illustrative industrial-design symbols in arbitrary canvas coordinates.
+ curve([450,176],[411,176],[395,214],[397,280],1.2);
+ curve([397,280],[390,372],[412,472],[450,498],1.2);
+ curve([450,498],[488,472],[510,372],[503,280],1.2);
+ curve([503,280],[505,214],[489,176],[450,176],1.2);
+ poly([[420,251],[429,222],[471,222],[480,251],[470,270],[430,270],[420,251]],.75);
+ curve([417,410],[432,425],[468,425],[483,410],.75);
+ ellipse(450,202,12,7,.8);
+ if(type==='swept'){
+   sym((p)=>{
+     curve(p(47,262),p(115,232),p(215,206),p(300,228),1.2);
+     curve(p(300,228),p(272,285),p(180,341),p(53,399),1.2);
+     curve(p(53,399),p(41,371),p(45,306),p(47,262),1);
+     curve(p(70,280),p(142,265),p(218,248),p(273,239),.7);
+     line(p(178,323),p(195,300),.7);
+   });
+   ellipse(395,449,12,29,.8);ellipse(505,449,12,29,.8);
+ }else if(type==='enclosed'){
+   sym((p)=>{
+     curve(p(42,218),p(120,152),p(244,169),p(277,240),1.2);
+     curve(p(277,240),p(320,313),p(310,406),p(261,467),1.2);
+     curve(p(261,467),p(195,526),p(108,523),p(43,456),1.2);
+     for(const y of [260,435]){
+       const [x]=p(194,y);ellipse(x,y,47,47,1);ellipse(x,y,35,35,.6);ellipse(x,y,7,7,.8);
+     }
+   });
+ }else{
+   sym((p)=>{
+     poly([p(48,247),p(125,212),p(188,207)],1.15);
+     poly([p(53,288),p(132,243),p(189,230)],.9);
+     poly([p(48,413),p(121,449),p(189,449)],1.15);
+     poly([p(52,377),p(132,420),p(189,426)],.9);
+     for(const y of [218,438]){
+       const [x]=p(227,y);ellipse(x,y,49,49,1);ellipse(x,y,7,7,.8);
+       curve([x-31,y-10],[x-15,y-18],[x+15,y+18],[x+31,y+10],.75);
+       curve([x-31,y-10],[x-17,y+2],[x+17,y-2],[x+31,y+10],.75);
+     }
+   });
+ }
+ return arr;
+}
+
+$('makeSketch').onclick=async()=>{let b=$('makeSketch'),run=++seq,chosen=selectedQualities();if(!chosen.length)return;clearAI();b.disabled=true;let reason=$('sketchReason');reason.classList.remove('hidden');reason.textContent='Translating your selected qualities into editable drone geometry…';try{let j=await ai({mode:'sketch',topic:referenceTopic,qualities:chosen});if(run!==seq)return;reason.textContent=j.application||'Review the dashed concept lines.';const accents=(j.paths||[]).map(p=>({id:id(),kind:p.kind,pts:p.pts.map(([x,y])=>({x,y})),weight:.65,smooth:false}));proposed=j.archetype&&accents.length?[...droneScaffold(j.archetype),...accents]:[];if(proposed.length)reason.textContent=(j.application||'Review the nature-inspired motifs.')+'\n\nStarting form: '+({multirotor:'Open-frame drone',swept:'Swept-wing drone',enclosed:'Enclosed-body drone'}[j.archetype])+'. The scaffold and biological accents are individual editable lines. Add, reshape or remove any feature.';for(let p of proposed)$('aiGhost').append(shape(p,'#c6f184',true));$('applySketch').disabled=$('dismissSketch').disabled=!proposed.length;if(proposed.length){traceVisible=false;$('trace').setAttribute('visibility','hidden');$('traceBtn').textContent='Overlay on canvas';$('status').textContent='Quality-led sketch · preview only';render()}else reason.textContent+=' No usable geometry returned.'}catch(e){if(run===seq)reason.textContent=e.message}finally{b.disabled=!chosenQuality.size}};
+$('applySketch').onclick=()=>{if(!proposed.length)return;if(paths.length&&!confirm('Add this new concept to your existing sketch? Cancel to keep the current drawing and dismiss or clear it separately.'))return;paths.push(...proposed);clearAI();suggestion=null;selected=null;commit();setTool('select');$('status').textContent='Drone concept accepted · all lines editable'};
 $('dismissSketch').onclick=()=>{clearAI();render()};
 
 
