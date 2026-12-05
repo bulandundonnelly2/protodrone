@@ -675,16 +675,16 @@ $('bioPhoto').onclick=e=>{const q=lensQualities().find(x=>lensId(x)===lensKey);i
 $('bioClearMark').onclick=()=>{referenceMarks.delete(lensKey);syncLens()};
 function syncLens(){
  const qs=lensQualities(),sel=$('lensQuality'),signature=JSON.stringify(qs);
- if(signature!==lensSignature){lensSignature=signature;sel.replaceChildren();for(const q of qs){const opt=node('option',q.quality+' · '+referenceDisplay(q));opt.value=lensId(q);sel.append(opt)}if(!qs.some(q=>lensId(q)===lensKey))lensKey=qs.length?lensId(qs[0]):'';sel.value=lensKey}
+ if(signature!==lensSignature){lensSignature=signature;sel.replaceChildren();const none=node('option','None selected');none.value='';sel.append(none);for(const q of qs){const opt=node('option',q.quality+' · '+referenceDisplay(q));opt.value=lensId(q);sel.append(opt)}if(!qs.some(q=>lensId(q)===lensKey))lensKey='';sel.value=lensKey}
  const q=qs.find(x=>lensId(x)===lensKey),linked=paths.filter(p=>p.lensLinks?.includes(lensKey)),p=paths.find(x=>x.id===selected);
- $('lensContent').textContent=q?'Observe → connect → investigate.':'Analyse a natural reference and select qualities to begin.';
- sel.disabled=!q;$('lensLink').disabled=!q||!p||creativeStage>2;$('lensUnlink').disabled=!q||!p?.lensLinks?.includes(lensKey)||creativeStage>2;
+ $('lensContent').textContent=q?'Observe → connect → investigate.':qs.length?'Select a natural quality to highlight its possible connection, or leave None selected.':'Analyse a natural reference and select qualities to begin.';
+ sel.disabled=!qs.length;$('lensLink').disabled=!q||!p||creativeStage>2;$('lensUnlink').disabled=!q||!p?.lensLinks?.includes(lensKey)||creativeStage>2;
  for(const id of ['lensDiscovery','lensConnection','lensInvestigation'])$(id).replaceChildren();
  $('lensHypothesis').disabled=$('lensObservation').disabled=!q;
  const notes=lensNotes.get(lensKey)||{};
  if(document.activeElement!==$('lensHypothesis'))$('lensHypothesis').value=notes.hypothesis||'';
  if(document.activeElement!==$('lensObservation'))$('lensObservation').value=notes.observation||'';
- syncBiologicalConnection(q);if(!q){drawLensHighlight();return}
+ syncBiologicalConnection(q);if(!q){$('lensIsolate').checked=false;drawLensHighlight();return}
  const d=$('lensDiscovery'),c=$('lensConnection'),i=$('lensInvestigation');
  d.append(node('h4','01 / Discover'));lensRow(d,'AI-proposed visual observation · review original image',q.feature||q.description);lensRow(d,'AI explanation · verify with a source',q.why||'Visual observation only; identify a scientific mechanism before claiming a functional benefit.');
  c.append(node('h4','02 / Connect'));lensRow(c,'Design hypothesis',q.translation);lensRow(c,'Geometry connection',linked.length?linked.length+' manually linked sketch paths.':suggestedLensPaths().length?suggestedLensPaths().length+' suggested sketch paths · review the highlighted region.':'No reliable biological connection established. Leave unlinked if uncertain.');
@@ -715,12 +715,16 @@ function restoreLensVisibility(){
 function suggestedLensPaths(){
  const q=lensQualities().find(q=>lensId(q)===lensKey);if(!q)return [];
  const t=[q.quality,q.feature,q.description].filter(Boolean).join(' ').toLowerCase();
+ const translation=(q.translation||'').toLowerCase();
+ const norm=v=>String(v||'').trim().toLowerCase();
+ const exact=paths.filter(p=>p.inspirationKeys?.includes(lensKey)&&p.spatial?.feature&&[q.quality,q.feature,q.description].some(v=>norm(v)&&norm(v)===norm(p.spatial.feature)));if(exact.length)return exact;
  const roles=new Set();
- if(/wing|winglet|swept|crescent|fin|feather|airfoil|tapered arm|cantilever/.test(t)){roles.add('shell');roles.add('frame');roles.add('blade')}
- if(/fuselage|body|nose|streamlin|silhouette|torpedo|tapered body/.test(t))roles.add('body');
+ if(/\bwing\b|winglet|swept|crescent|\bfin\b|feather|airfoil|tapered arm|cantilever|patagium|gliding membrane|splayed limb|radial limb|limbs radiating|lateral membrane/.test(t)){roles.add('shell');roles.add('frame');roles.add('blade')}
+ if(/fuselage|\bbody\b|nose|streamlin|silhouette|torpedo|tapered body|snout|dorsal volume|domed dorsal|central mass/.test(t))roles.add('body');
  if(/rotor|propeller|rotation|circular|duct/.test(t)){roles.add('ring');roles.add('hub');roles.add('blade')}
  if(/branch|rib|vein|texture|serrat|pattern|cellular|lattice/.test(t)){roles.add('motif');roles.add('rib')}
  if(/pod|payload|sensor|housing/.test(t))roles.add('pod');
+ if(!roles.size){if(/\bwing\b|winglet|lifting surface|lateral fairing|swept wing|wing membrane/.test(translation))roles.add('shell');else if(/fuselage|nose|body shell|central body/.test(translation))roles.add('body');else if(/frame arm|structural arm|support arm/.test(translation))roles.add('frame');}
  if(!roles.size)return [];
  // Limit automatic suggestions to accepted generated geometry from the same reference/quality; do not attribute unrelated user-added parts.
  return paths.filter(p=>p.inspirationKeys?.includes(lensKey)&&(roles.has(p.surfaceRole)||roles.has(p.visualRole)));
@@ -739,13 +743,14 @@ function drawLensHighlight(){
  for(const m of meshes)if(m.userData.sourceIds?.some(id=>ids.has(id)))lensMeshes.add(m);
  // Geometry without a direct source association remains explicitly unresolved.
  const matchedIds=new Set([...lensMeshes].flatMap(m=>m.userData.sourceIds||[])),unmatched=linked.filter(p=>!matchedIds.has(p.id));
- status.textContent=lensMeshes.size?(automatic?'Suggested match · ':'Student-linked · ')+lensMeshes.size+' physical mesh regions highlighted. '+(unmatched.length?unmatched.length+' linked paths have no directly associated solid.':''):'No physical component is associated with these lines yet. Define a form in Sketch.';
+ status.textContent=lensMeshes.size?(automatic?'Suggested match · ':'Student-linked · ')+lensMeshes.size+' physical mesh regions highlighted. '+(unmatched.length?unmatched.length+' linked paths have no directly associated solid.':''):'No solid component match. Amber curves indicate linked sketch geometry only; define a form in Sketch.';
  isolate.disabled=!lensMeshes.size;if(lensMeshes.size)status.textContent+=' · Double-click highlighted component to reopen its information.';
  lensGroup=new THREE.Group();scene.add(lensGroup);
  const bounds=new THREE.Box3();
  for(const m of lensMeshes){
   const highlight=new THREE.Mesh(m.geometry.clone(),new THREE.MeshStandardMaterial({color:'#a7e957',emissive:'#5c8522',emissiveIntensity:.35,roughness:.65,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   highlight.matrixAutoUpdate=false;highlight.matrix.copy(m.matrixWorld);lensGroup.add(highlight);bounds.expandByObject(m);
+  if(displayMode==='wire'){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,28),new THREE.LineBasicMaterial({color:'#d8ff9e',depthTest:false,transparent:true,opacity:.9}));edge.matrixAutoUpdate=false;edge.matrix.copy(m.matrixWorld);edge.renderOrder=12;lensGroup.add(edge)}
  }
  if(isolate.checked&&lensMeshes.size){
   for(const m of meshes)m.visible=lensMeshes.has(m);
@@ -759,7 +764,7 @@ function drawLensHighlight(){
   $('lensCalloutText').textContent=referenceDisplay(q)+' → '+(q?.translation||'Student-linked physical region');
  }
  // Keep unresolved curves visible as dashed construction markers, not as claimed solids.
- for(const p of unmatched){const pts=samplePath(p).map(([x,y])=>new THREE.Vector3(x,y,0));if(pts.length<2)continue;const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:'#d6c998',dashSize:5,gapSize:4,depthTest:false}));line.computeLineDistances();lensGroup.add(line)}
+ for(const p of unmatched){const source=lineSketchGroup?.children.find(l=>l.name==='editable_source_curve'&&l.userData.sourceIds?.includes(p.id));if(source){const marker=new THREE.Line(source.geometry.clone(),new THREE.LineBasicMaterial({color:'#f5d78a',depthTest:false}));marker.matrixAutoUpdate=false;marker.matrix.copy(source.matrixWorld);marker.renderOrder=13;lensGroup.add(marker);continue}const pts=samplePath(p).map(([x,y])=>new THREE.Vector3(x,y,0));if(pts.length<2)continue;const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:'#d6c998',dashSize:5,gapSize:4,depthTest:false}));line.computeLineDistances();lensGroup.add(line)}
  drawModel();
 }
 $('lensQuality').onchange=()=>{lensKey=$('lensQuality').value;dismissedLensKeys.delete(lensKey);syncLens()};
