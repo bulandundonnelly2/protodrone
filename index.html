@@ -142,14 +142,14 @@ function refreshVisualPreview(){
 }
 function windowlessShape(p){let e=shape({...p,weight:Math.max(p.spatial?2.4:1.35,p.weight)},p.spatial?'#d4fa94':'#b9df91',false);if(p.spatial){let title=el('title',{});title.textContent=(p.spatial.feature||'Spatial feature')+' · '+p.spatial.orientation;e.append(title)}return e}
 $('makeSketch').onclick=async()=>{let b=$('makeSketch'),run=++seq,chosen=selectedQualities(),visuals=selectedVisual();if(!chosen.length&&!visuals.length)return;if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();b.disabled=true;let reason=$('sketchReason');reason.classList.remove('hidden');reason.textContent='Translating functional and visual qualities into editable drone geometry…';
- try{let topic=[...new Set([...chosen,...visuals].map(q=>q.source))].join('; '),dir=direction();let j=await ai({mode:'sketch',topic,qualities:chosen,visualQualities:visuals,visualInfluence:visualLevel(),direction:dir});if(run!==seq)return;
- let convert=(p,w)=>({id:id(),kind:p.kind,pts:p.pts.map(([x,y])=>({x,y})),weight:w,smooth:false,...(p.spatial?{spatial:p.spatial}: {})});
+ try{let topic=[...new Set([...chosen,...visuals].map(q=>q.source))].join('; '),dir=direction();const functional=chosen.map((q,i)=>({...q,linkId:'F'+i})),visual=visuals.map((q,i)=>({...q,linkId:'V'+i})),linkMap=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)]));let j=await ai({mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:visualLevel(),direction:dir});if(run!==seq)return;
+ let convert=(p,w)=>({id:id(),kind:p.kind,pts:p.pts.map(([x,y])=>({x,y})),weight:w,smooth:false,inspirationKeys:[...new Set((Array.isArray(p.links)?p.links:[]).map(k=>linkMap.get(k)).filter(Boolean))],provenanceVersion:2,...(p.spatial?{spatial:p.spatial}: {})});
  let accents=(j.paths||[]).slice(0,Math.round(4+dir.detail*.12)).map(p=>({...convert(p,.65),visualRole:'detail'})),visualPaths=(j.visualPaths||[]).map(p=>({...convert(p,.8),visualRole:'motif'})),form=dir.form==='auto'?j.archetype:dir.form;
  if(!j.archetype){reason.textContent='No usable concept returned. Try another reference.';return}
  visualPreview={base:styleConcept([...droneScaffold(form),...accents],j.formStyle||{},dir),visualPaths:styleConcept(visualPaths,j.formStyle||{},dir),profile:j.visualProfile||{},visuals,qualities:chosen,topic,form,application:(j.application||'Review the concept lines.')+'\nStarting form: '+({multirotor:'Open-frame drone',swept:'Swept-wing drone',enclosed:'Enclosed-body drone'}[form])+'.'};
  traceVisible=false;$('trace').setAttribute('visibility','hidden');$('traceBtn').textContent='Overlay on canvas';refreshVisualPreview();
  }catch(e){if(run===seq)reason.textContent=e.message}finally{syncQualityButtons()}};
-$('applySketch').onclick=()=>{if(!proposed.length)return;if(paths.length&&!confirm('Add this new concept to your existing sketch? Cancel to keep the current drawing and dismiss or clear it separately.'))return;if(visualPreview)lastConcept={qualities:visualPreview.qualities,visualQualities:visualPreview.visuals,visualInfluence:visualLevel(),topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form};if(visualPreview){const keys=[...visualPreview.qualities,...visualPreview.visuals].map(lensId);for(const p of proposed)p.inspirationKeys=keys.slice()}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent='Drone concept accepted · all lines editable'};
+$('applySketch').onclick=()=>{if(!proposed.length)return;if(paths.length&&!confirm('Add this new concept to your existing sketch? Cancel to keep the current drawing and dismiss or clear it separately.'))return;if(visualPreview)lastConcept={qualities:visualPreview.qualities,visualQualities:visualPreview.visuals,visualInfluence:visualLevel(),topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form};if(visualPreview){for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2}}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent='Drone concept accepted · all lines editable'};
 $('dismissSketch').onclick=()=>{clearAI();refreshVisualLabel();render()};
 
 
@@ -214,7 +214,7 @@ function joinFormCurves(){
  for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length;for(let k=i+2;k<outline.length;k++){const l=(k+1)%outline.length;if(l===i)continue;const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(cross(outline[i],outline[j],outline[k])*cross(outline[i],outline[j],outline[l])<-.01&&cross(outline[k],outline[l],outline[i])*cross(outline[k],outline[l],outline[j])<-.01){$('status').textContent='Curves intersect; choose a simpler pair';syncFormTools();return}}}
  // Store a new editable closed outline; leave source curves as construction.
  a.formIntent={type:'construction'};b.formIntent={type:'construction'};
- const joined={id:id(),kind:'line',pts:[...outline,outline[0]].map(([x,y])=>({x:x+450,y:350-y})),weight:1.2,smooth:false,formIntent:{type:'solid',thickness:+$('formThickness').value}};
+ const joined={id:id(),kind:'line',provenanceVersion:2,inspirationKeys:[...new Set([...(a.provenanceVersion===2?a.inspirationKeys||[]:[]),...(b.provenanceVersion===2?b.inspirationKeys||[]:[])])],lensLinks:[...new Set([...(a.lensLinks||[]),...(b.lensLinks||[])])],pts:[...outline,outline[0]].map(([x,y])=>({x:x+450,y:350-y})),weight:1.2,smooth:false,formIntent:{type:'solid',thickness:+$('formThickness').value}};
  paths.push(joined);selected=joined.id;commit();$('status').textContent='Joined outline created · original curves retained';
 }
 function visibleConcept(){const byId=new Map();for(const p of [...paths,...proposed,...(suggestion?[suggestion]:[])])if(p&&Array.isArray(p.pts)&&p.pts.length>=2)byId.set(p.id,p);return clone([...byId.values()])}
@@ -684,7 +684,7 @@ function syncLens(){
  syncBiologicalConnection(q);if(!q){$('lensIsolate').checked=false;drawLensHighlight();return}
  const d=$('lensDiscovery'),c=$('lensConnection'),i=$('lensInvestigation');
  d.append(node('h4','01 / Discover'));lensRow(d,'AI-proposed visual observation · review original image',q.feature||q.description);lensRow(d,'AI explanation · verify with a source',q.why||'Visual observation only; identify a scientific mechanism before claiming a functional benefit.');
- c.append(node('h4','02 / Connect'));lensRow(c,'Design hypothesis',q.translation);lensRow(c,'Geometry connection',linked.length?linked.length+' manually linked sketch paths.':suggestedLensPaths().length?suggestedLensPaths().length+' suggested sketch paths · review the highlighted region.':'No reliable biological connection established. Leave unlinked if uncertain.');
+ c.append(node('h4','02 / Connect'));lensRow(c,'Proposed design hypothesis · not proof of representation',q.translation);lensRow(c,'Geometry connection',linked.length?linked.length+' manually linked sketch paths.':suggestedLensPaths().length?suggestedLensPaths().length+' explicitly linked generated sketch paths · AI-proposed visual correspondence.':'Biological principle identified, but not represented in the current design.');
  i.append(node('h4','03 / Investigate'));lensRow(i,'Evidence status',q.visualOnly?'Visual interpretation only · no functional benefit established':'Untested design hypothesis · no independently verified scientific source attached');lensRow(i,'Limitations',q.caveat||'Appearance alone cannot establish technological benefit.');
  if(linked.length){let length=0;for(const p of linked){const pts=samplePath(p);for(let j=1;j<pts.length;j++)length+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1])}lensRow(i,'Measured sketch geometry',length.toFixed(1)+' total curve-length units (arbitrary scale; not physical performance).')}
  lensRow(i,'Investigation','Compare non-flying classroom models, change one variable, record a repeatable observation, and explain what the evidence does and does not establish.');
@@ -710,21 +710,8 @@ function restoreLensVisibility(){
  if(overlayGroup)overlayGroup.visible=overlayOn;
 }
 function suggestedLensPaths(){
- const q=lensQualities().find(q=>lensId(q)===lensKey);if(!q)return [];
- const t=[q.quality,q.feature,q.description].filter(Boolean).join(' ').toLowerCase();
- const translation=(q.translation||'').toLowerCase();
- const norm=v=>String(v||'').trim().toLowerCase();
- const exact=paths.filter(p=>p.inspirationKeys?.includes(lensKey)&&p.spatial?.feature&&[q.quality,q.feature,q.description].some(v=>norm(v)&&norm(v)===norm(p.spatial.feature)));if(exact.length)return exact;
- const roles=new Set();
- if(/\bwing\b|winglet|swept|crescent|\bfin\b|feather|airfoil|tapered arm|cantilever|patagium|gliding membrane|splayed limb|radial limb|limbs radiating|lateral membrane/.test(t)){roles.add('shell');roles.add('frame');roles.add('blade')}
- if(/fuselage|\bbody\b|nose|streamlin|silhouette|torpedo|tapered body|snout|dorsal volume|domed dorsal|central mass/.test(t))roles.add('body');
- if(/rotor|propeller|rotation|circular|duct/.test(t)){roles.add('ring');roles.add('hub');roles.add('blade')}
- if(/branch|rib|vein|texture|serrat|pattern|cellular|lattice/.test(t)){roles.add('motif');roles.add('rib')}
- if(/pod|payload|sensor|housing/.test(t))roles.add('pod');
- if(!roles.size){if(/\bwing\b|winglet|lifting surface|lateral fairing|swept wing|wing membrane/.test(translation))roles.add('shell');else if(/fuselage|nose|body shell|central body/.test(translation))roles.add('body');else if(/frame arm|structural arm|support arm/.test(translation))roles.add('frame');}
- if(!roles.size)return [];
- // Limit automatic suggestions to accepted generated geometry from the same reference/quality; do not attribute unrelated user-added parts.
- return paths.filter(p=>p.inspirationKeys?.includes(lensKey)&&(roles.has(p.surfaceRole)||roles.has(p.visualRole)));
+ if(!lensKey)return [];
+ return paths.filter(p=>p.provenanceVersion===2&&p.inspirationKeys?.includes(lensKey));
 }
 function drawLensHighlight(){
  const root=$('lensOverlay');root.replaceChildren();
@@ -735,12 +722,12 @@ function drawLensHighlight(){
  if(!active){if(creativeStage>=3)drawModel();return}
  const manual=paths.filter(p=>p.lensLinks?.includes(lensKey)),linked=manual.length?manual:suggestedLensPaths(),automatic=!manual.length,ids=new Set(linked.map(p=>p.id));
  for(const p of linked)root.append(shape({...p,weight:4},'#c6f184'));
- if(!linked.length)status.textContent='No reliable automatic connection established. Link a sketch line only if you can explain the relationship.';else if(automatic)status.textContent='Possible visual correspondence · keyword-based suggestion, not verified evidence.';if(!THREE||!scene||!modelGroup||creativeStage<3||!linked.length){if(creativeStage>=3)drawModel();return}
+ if(!linked.length)status.textContent='Biological principle identified, but not represented in the current design. Generate a new sketch or manually link a genuinely corresponding curve.';else if(automatic)status.textContent='Explicit AI-generated geometry link · review the correspondence; scientific benefit not verified.';if(!THREE||!scene||!modelGroup||creativeStage<3||!linked.length){if(creativeStage>=3)drawModel();return}
  modelGroup.updateMatrixWorld(true);const meshes=[];modelGroup.traverse(m=>{if(m.isMesh)meshes.push(m)});
  for(const m of meshes)if(m.userData.sourceIds?.some(id=>ids.has(id)))lensMeshes.add(m);
  // Geometry without a direct source association remains explicitly unresolved.
  const matchedIds=new Set([...lensMeshes].flatMap(m=>m.userData.sourceIds||[])),unmatched=linked.filter(p=>!matchedIds.has(p.id));
- status.textContent=lensMeshes.size?(automatic?'Suggested match · ':'Student-linked · ')+lensMeshes.size+' physical mesh regions highlighted. '+(unmatched.length?unmatched.length+' linked paths have no directly associated solid.':''):'No solid component match. Amber curves indicate linked sketch geometry only; define a form in Sketch.';
+ status.textContent=lensMeshes.size?(automatic?'AI-linked geometry · ':'Student-linked · ')+lensMeshes.size+' physical mesh regions highlighted. '+(unmatched.length?unmatched.length+' linked paths have no directly associated solid.':''):'No solid component match. Amber curves indicate linked sketch geometry only; define a form in Sketch.';
  isolate.disabled=!lensMeshes.size;if(lensMeshes.size)status.textContent+=' · Double-click highlighted component to reopen its information.';
  lensGroup=new THREE.Group();scene.add(lensGroup);
  const bounds=new THREE.Box3();
@@ -757,7 +744,7 @@ function drawLensHighlight(){
  if(lensMeshes.size&&!bounds.isEmpty()){
   lensAnchor=bounds.getCenter(new THREE.Vector3());
   const q=lensQualities().find(q=>lensId(q)===lensKey);
-  $('lensCalloutTitle').textContent=(automatic?'Possible connection · ':'User-linked · ')+(q?.quality||'Linked component');
+  $('lensCalloutTitle').textContent=(automatic?'AI-linked visual interpretation · ':'User-linked · ')+(q?.quality||'Linked component');
   $('lensCalloutText').textContent=referenceDisplay(q)+' → '+(q?.translation||'Student-linked physical region');
  }
  // Keep unresolved curves visible as dashed construction markers, not as claimed solids.
