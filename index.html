@@ -266,7 +266,7 @@ function interpret(snapshot,samples,styles,volumeGroups=[]){
 }
 async function init3D(){if(renderer)return;if(!THREE)THREE=await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:false});renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
  scene=new THREE.Scene();scene.background=new THREE.Color('#12231e');camera=new THREE.PerspectiveCamera(42,1,.1,10000);camera.up.set(0,0,1);
- scene.add(new THREE.HemisphereLight('#d6eee4','#35453d',1.8));for(let [x,y,z,intensity,col] of [[-400,-200,700,2.5,'#ffffff'],[500,200,300,1.0,'#b8d9c5'],[0,500,450,1.5,'#e5efce']]){let l=new THREE.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l)}
+ scene.add(new THREE.HemisphereLight('#f1f5ff','#c4ccd2',2.0));for(let [x,y,z,intensity,col] of [[-400,-200,700,2.4,'#ffffff'],[500,200,300,1.3,'#e5edff'],[0,500,450,1.6,'#ffffff'],[-300,100,-500,1.8,'#e6edf5'],[400,-400,-250,.9,'#ffffff']]){let l=new THREE.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l)}
 }
 function disposeGroup(g){if(!g)return;g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(let m of Array.isArray(o.material)?o.material:[o.material])m.dispose()}});scene.remove(g)}
 function outline(q,clockwise,Cls=THREE.Shape){let a=polygon(q);if((area(a)<0)!==clockwise)a.reverse();let s=new Cls();s.moveTo(...a[0]);for(let p of a.slice(1))s.lineTo(...p);s.closePath();return s}
@@ -296,9 +296,9 @@ function sculptSurface(q,holes,height,finish,role){
  for(let t of tri)for(let i=0;i<3;i++){let a=flat[t[i]],b=flat[t[(i+1)%3]];maxEdge=Math.max(maxEdge,Math.hypot(a[0]-b[0],a[1]-b[1]))}
  const budgetLevel=Math.max(1,Math.floor(Math.log(Math.max(4,24000/(2*Math.max(1,tri.length))))/Math.log(4)));const level=Math.max(1,Math.min(4,budgetLevel,Math.ceil(Math.log2(Math.max(1,maxEdge/15))))),div=2**level;
  const edges=[];for(let r of loops)for(let i=0;i<r.length;i++){let a=r[i],b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1];edges.push([a[0],a[1],dx,dy,dx*dx+dy*dy])}
- const verts=[],faces=[],locked=[],cache=new Map(),shapeWidth=Math.max(6,Math.min(box.w,box.h)*.38),rim=role==='body'?2.0:role==='form'?1.1:.75;
+ const verts=[],faces=[],locked=[],cache=new Map(),shapeWidth=Math.max(6,Math.min(box.w,box.h)*.42),rim=role==='body'?2.4:role==='form'?1.5:1.25;
  function distance(x,y){let best=Infinity;for(let [ax,ay,dx,dy,l] of edges){let t=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0,d=(x-ax-t*dx)**2+(y-ay-t*dy)**2;if(d<best)best=d}return Math.sqrt(best)}
- function vert(p,side){let [x,y]=p,key=side+':'+x.toFixed(5)+':'+y.toFixed(5);if(cache.has(key))return cache.get(key);let d=distance(x,y),t=Math.min(1,d/shapeWidth),rise=Math.sin(t*Math.PI/2)**.65,longitudinal=Math.max(0,1-Math.pow(Math.min(1,Math.abs(y-box.y)/Math.max(1,box.h*.5)),2)),bellyFactor=role==='body'?.82:role==='shell'?.48:.60,belly=height*bellyFactor*Math.pow(rise,1.15)*(.45+.55*longitudinal),z=side===1?rim+height*rise:-rim-belly,i=verts.length/3;verts.push(x,y,z);locked.push(d<.01);cache.set(key,i);return i}
+ function vert(p,side){let [x,y]=p,key=side+':'+x.toFixed(5)+':'+y.toFixed(5);if(cache.has(key))return cache.get(key);let d=distance(x,y),t=Math.min(1,d/shapeWidth),rise=Math.sin(t*Math.PI/2)**.78,longitudinal=Math.max(0,1-Math.pow(Math.min(1,Math.abs(y-box.y)/Math.max(1,box.h*.5)),2)),bellyFactor=role==='body'?.82:role==='shell'?.48:.60,belly=height*bellyFactor*Math.pow(rise,1.15)*(.45+.55*longitudinal),z=side===1?rim+height*rise:-rim-belly,i=verts.length/3;verts.push(x,y,z);locked.push(d<.01);cache.set(key,i);return i}
  const mid=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
  function face(a,b,c,l){if(l){let ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);face(a,ab,ca,l-1);face(ab,b,bc,l-1);face(ca,bc,c,l-1);face(ab,bc,ca,l-1);return}
  let ar=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(ar)<1e-9)return;if(ar<0)[b,c]=[c,b];faces.push(vert(a,1),vert(b,1),vert(c,1),vert(a,-1),vert(c,-1),vert(b,-1))}
@@ -318,10 +318,10 @@ function buildScene(snapshot,samples,styles,volumeGroups=[]){
  refineSource={snapshot,samples,styles,volumeGroups};
  disposeGroup(modelGroup);disposeGroup(overlayGroup);disposeGroup(lineSketchGroup);lineSketchGroup=null;modelGroup=new THREE.Group();overlayGroup=new THREE.Group();scene.add(modelGroup,overlayGroup);
  let result=interpret(snapshot,samples,styles,volumeGroups),parts=result.parts;
- const depths={body:30,shell:8,frame:7,blade:2,panel:5,pod:8,hub:4,form:12,detail:1};
+ const depths={body:40,shell:14,frame:9,blade:2,panel:5,pod:10,hub:4,form:15,detail:1};
  const bodyParts=parts.filter(p=>p.solid&&['body','shell','panel','frame','form'].includes(p.role));
  const surfaces=[],ray=new THREE.Raycaster(),direction=new THREE.Vector3(0,0,-1);
- function surfaceFinish(p){let c=new THREE.Color(p.finish),base=new THREE.Color('#57756b');return '#'+base.lerp(c,.12).getHexString()}
+ function surfaceFinish(p){return p.role==='body'?'#b7bec3':p.role==='shell'?'#aeb7be':p.role==='form'?'#a7b0b8':'#969fa7'}
  for(let p of bodyParts){let m=['body','shell','form'].includes(p.role)?sculptSurface(p.q,p.holes||[],depths[p.role],surfaceFinish(p),p.role):extrusion(p.q,p.holes||[],depths[p.role],0,.8,surfaceFinish(p),p.role);if(m)surfaces.push(m)}
  modelGroup.updateMatrixWorld(true);
  function topAt(q){ray.set(new THREE.Vector3(q[0],q[1],250),direction);let hit=ray.intersectObjects(surfaces,false)[0];return hit?{z:hit.point.z,mesh:hit.object}: {z:0,mesh:null}}
@@ -352,6 +352,7 @@ function buildScene(snapshot,samples,styles,volumeGroups=[]){
  }
  for(let p of parts.filter(p=>p.role==='rib')){
   let q=p.q.filter((v,i,a)=>!i||!near(v,a[i-1],.15));if(q.length<2)continue;
+  if(q.filter(v=>topAt(v).mesh).length<q.length*.85)continue;
   let span=Math.max(bounds(q).w,bounds(q).h),width=Math.min(18,Math.max(3.4,span*.063)),height=Math.min(10,Math.max(3,width*.55)),sides=20,verts=[],faces=[],heights=q.map(baseAt);for(let pass=0;pass<3+Math.round(surfaceRefinement*5);pass++)heights=heights.map((v,i,a)=>(a[Math.max(0,i-1)]+2*v+a[Math.min(a.length-1,i+1)])/4);
   for(let i=0;i<q.length;i++){let [x,y]=q[i],a=q[Math.max(0,i-1)],b=q[Math.min(q.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,t=i/(q.length-1),taper=.07+.93*Math.pow(Math.sin(Math.PI*t),.65+.35*surfaceRefinement),nx=-dy/len,ny=dx/len;
    let z=heights[i]+height*taper*.48;
@@ -371,13 +372,13 @@ function buildScene(snapshot,samples,styles,volumeGroups=[]){
   for(let i=1;i<q.length;i++){
    let a=q[i-1],b=q[i],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<.1)continue;
    let n=Math.max(1,Math.ceil(length/2.5)),nx=-dy/length*width,ny=dx/length*width;
-   for(let k=0;k<=n;k++){if(k===0&&prev)continue;let t=k/n,x=a[0]+dx*t,y=a[1]+dy*t,left=[x+nx,y+ny],right=[x-nx,y-ny],l=topAt(left),r=topAt(right),mid=topAt([x,y]),lift=p.accent?2.8:2.1,z=Math.max(l.z,r.z,mid.z)+lift;
+   for(let k=0;k<=n;k++){if(k===0&&prev)continue;let t=k/n,x=a[0]+dx*t,y=a[1]+dy*t,left=[x+nx,y+ny],right=[x-nx,y-ny],l=topAt(left),r=topAt(right),mid=topAt([x,y]),lift=p.accent?1.25:.9,z=Math.max(l.z,r.z,mid.z)+lift;if(!mid.mesh||!l.mesh||!r.mesh){prev=null;continue}
     let ix=vertices.length/3;vertices.push(left[0],left[1],z,right[0],right[1],z,left[0],left[1],z-2.4,right[0],right[1],z-2.4);
     if(prev!==null){let j=prev;indices.push(j,j+1,ix, j+1,ix+1,ix, j+2,ix+2,j+3,j+3,ix+2,ix+3,j,ix,j+2,j+2,ix,ix+2,j+1,j+3,ix+1,j+3,ix+3,ix+1)}prev=ix;
    }
   }
   if(!indices.length)continue;let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
-  let c=new THREE.Color(p.accent?'#9ebc9e':'#92aba1'),mat=new THREE.MeshStandardMaterial({color:c,roughness:.65,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  let c=new THREE.Color(p.accent?'#919da6':'#87919a'),mat=new THREE.MeshStandardMaterial({color:c,roughness:.65,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   let mesh=new THREE.Mesh(geo,mat);mesh.name=p.accent?'biomorphic_surface_accent':'raised_surface_detail';modelGroup.add(mesh);detailCount++;
  }
  // Independent top-view sketch overlay allows users to check source fidelity.
@@ -385,7 +386,7 @@ function buildScene(snapshot,samples,styles,volumeGroups=[]){
  overlayGroup.visible=overlayOn;
  // Project actual surface edges, rather than a flat copy of plan-view paths.
  lineSketchGroup=new THREE.Group();scene.add(lineSketchGroup);modelGroup.updateMatrixWorld(true);
- modelGroup.traverse(m=>{if(!m.isMesh)return;let edge=new THREE.EdgesGeometry(m.geometry,20);edge.applyMatrix4(m.matrixWorld);let line=new THREE.LineSegments(edge,new THREE.LineBasicMaterial({color:'#c6f184',transparent:true,opacity:.9,toneMapped:false}));lineSketchGroup.add(line)});
+ modelGroup.traverse(m=>{if(!m.isMesh)return;let edge=new THREE.EdgesGeometry(m.geometry,28);edge.applyMatrix4(m.matrixWorld);let line=new THREE.LineSegments(edge,new THREE.LineBasicMaterial({color:'#c6f184',transparent:true,opacity:.9,toneMapped:false}));lineSketchGroup.add(line)});
  updateSketchDisplay();
  let box=new THREE.Box3().setFromObject(modelGroup);if(box.isEmpty())throw Error('No renderable concept surfaces');center=box.getCenter(new THREE.Vector3());radius=Math.max(box.getSize(new THREE.Vector3()).length()*.5,1);
  $('semanticSummary').textContent=result.represented+' / '+snapshot.length+' sketch paths interpreted · '+parts.filter(p=>p.role==='ring').length+' rings · '+parts.reduce((n,p)=>n+(p.holes?.length||0),0)+' surface openings · '+parts.filter(p=>p.solid).length+' solid component groups · '+detailCount+' surface detail paths · '+(sculptedCount+parts.filter(p=>p.loft).length)+' sculpted forms · contoured skins';
@@ -398,7 +399,7 @@ function updateSketchDisplay(){
  if(modelGroup)modelGroup.visible=displayMode!=='wire';
  if(modelGroup)modelGroup.traverse(m=>{if(!m.isMesh)return;for(let mat of Array.isArray(m.material)?m.material:[m.material]){
  if(!mat.userData.originalColor&&mat.color)mat.userData.originalColor=mat.color.clone();
- if(mat.color&&mat.userData.originalColor)mat.color.copy(displayMode==='wire'?new THREE.Color('#132820'):mat.userData.originalColor);mat.transparent=displayMode==='surface';mat.opacity=displayMode==='surface'?.32:1;mat.depthWrite=displayMode!=='surface';mat.needsUpdate=true;
+ if(mat.color&&mat.userData.originalColor){mat.color.copy(mat.userData.originalColor);if(displayMode==='solid'&&!/^sculpted_(body|shell|form)$/.test(m.name))mat.color.lerp(new THREE.Color('#a1aab1'),.8)}if(displayMode==='solid'){mat.roughness=.62;mat.metalness=.04}mat.transparent=displayMode==='surface';mat.opacity=displayMode==='surface'?.32:1;mat.depthWrite=displayMode!=='surface';mat.needsUpdate=true;
  }});
  for(const [id,mode] of [['sketch3DMode','wire'],['surfaceMode','surface'],['solidMode','solid']]){$(id).classList.toggle('active',displayMode===mode);$(id).setAttribute('aria-pressed',String(displayMode===mode))}
 }
@@ -411,7 +412,7 @@ function drawModel(){
  const scale=Math.min(1.5,window.devicePixelRatio||1,Math.sqrt(1600000/(rect.width*rect.height)));
  let w=Math.max(2,Math.round(rect.width*scale)),h=Math.max(2,Math.round(rect.height*scale));
  if(w!==bufferW||h!==bufferH){renderer.setSize(w,h,false);bufferW=w;bufferH=h;camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix()}
- let distance=radius*3.0*viewZoom/Math.min(1,camera.aspect),c=Math.cos(viewPitch);
+ let distance=radius*(displayMode==='solid'?2.95:3.0)*viewZoom/Math.min(1,camera.aspect),c=Math.cos(viewPitch);
  camera.position.set(center.x+distance*c*Math.sin(viewYaw),center.y-distance*c*Math.cos(viewYaw),center.z+distance*Math.sin(viewPitch));camera.lookAt(center);renderer.render(scene,camera)
  }catch(e){$('modelStatus').textContent='3D rendering interrupted. Return to your sketch or reset the view to retry.';console.warn('BIO/FLIGHT render',e)}
  })
