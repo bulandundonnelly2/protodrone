@@ -387,6 +387,30 @@ function buildScene(snapshot,samples,styles,volumeGroups=[]){
  // Project actual surface edges, rather than a flat copy of plan-view paths.
  lineSketchGroup=new THREE.Group();scene.add(lineSketchGroup);modelGroup.updateMatrixWorld(true);
  modelGroup.traverse(m=>{if(!m.isMesh)return;let edge=new THREE.EdgesGeometry(m.geometry,28);edge.applyMatrix4(m.matrixWorld);let line=new THREE.LineSegments(edge,new THREE.LineBasicMaterial({color:'#c6f184',transparent:true,opacity:.9,toneMapped:false}));lineSketchGroup.add(line)});
+ // Descriptive cross-sections cut directly through the existing solid mesh.
+ // These are display-only curves, not extra physical components.
+ modelGroup.traverse(m=>{
+ if(!m.isMesh||!/^sculpted_(body|shell|form)$/.test(m.name))return;
+ const g=m.geometry,p=g.attributes.position,idx=g.index;
+ if(!p||!idx)return;
+ g.computeBoundingBox();const b=g.boundingBox;
+ const axes=m.name==='sculpted_body'?[[1,[.22,.4,.6,.78]],[0,[.5]]]:[[0,[.28,.55,.78]],[1,[.5]]];
+ const a=new THREE.Vector3(),c=new THREE.Vector3(),d=new THREE.Vector3();
+ for(const [axis,fractions] of axes)for(const f of fractions){
+ const cut=b.min.getComponent(axis)+(b.max.getComponent(axis)-b.min.getComponent(axis))*f,segments=[],seen=new Set();
+ for(let i=0;i<idx.count;i+=3){
+ a.fromBufferAttribute(p,idx.getX(i));c.fromBufferAttribute(p,idx.getX(i+1));d.fromBufferAttribute(p,idx.getX(i+2));
+ const points=[];for(const [u,v] of [[a,c],[c,d],[d,a]]){
+ const du=u.getComponent(axis)-cut,dv=v.getComponent(axis)-cut;
+ if((du<0&&dv>=0)||(dv<0&&du>=0)){const t=du/(du-dv);points.push(u.clone().lerp(v,t))}
+ }
+ if(points.length!==2||points[0].distanceToSquared(points[1])<1e-8)continue;
+ const keys=points.map(q=>q.toArray().map(n=>n.toFixed(3)).join(',')).sort();const key=keys.join('|');if(seen.has(key))continue;seen.add(key);
+ for(const q of points){q.applyMatrix4(m.matrixWorld);segments.push(q.x,q.y,q.z)}
+ }
+ if(segments.length){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(segments,3));const line=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:'#a8d888',transparent:true,opacity:.56,toneMapped:false}));line.name='descriptive_section';lineSketchGroup.add(line)}
+ }
+ });
  updateSketchDisplay();
  let box=new THREE.Box3().setFromObject(modelGroup);if(box.isEmpty())throw Error('No renderable concept surfaces');center=box.getCenter(new THREE.Vector3());radius=Math.max(box.getSize(new THREE.Vector3()).length()*.5,1);
  $('semanticSummary').textContent=result.represented+' / '+snapshot.length+' sketch paths interpreted · '+parts.filter(p=>p.role==='ring').length+' rings · '+parts.reduce((n,p)=>n+(p.holes?.length||0),0)+' surface openings · '+parts.filter(p=>p.solid).length+' solid component groups · '+detailCount+' surface detail paths · '+(sculptedCount+parts.filter(p=>p.loft).length)+' sculpted forms · contoured skins';
