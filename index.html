@@ -385,7 +385,7 @@ function buildScene(snapshot,samples,styles,volumeGroups=[]){
  overlayGroup.visible=overlayOn;
  // Project actual surface edges, rather than a flat copy of plan-view paths.
  lineSketchGroup=new THREE.Group();scene.add(lineSketchGroup);modelGroup.updateMatrixWorld(true);
- modelGroup.traverse(m=>{if(!m.isMesh)return;let edge=new THREE.EdgesGeometry(m.geometry,28);edge.applyMatrix4(m.matrixWorld);let line=new THREE.LineSegments(edge,new THREE.LineBasicMaterial({color:'#c6f184',transparent:true,opacity:.9}));lineSketchGroup.add(line)});
+ modelGroup.traverse(m=>{if(!m.isMesh)return;let edge=new THREE.EdgesGeometry(m.geometry,20);edge.applyMatrix4(m.matrixWorld);let line=new THREE.LineSegments(edge,new THREE.LineBasicMaterial({color:'#c6f184',transparent:true,opacity:.9,toneMapped:false}));lineSketchGroup.add(line)});
  updateSketchDisplay();
  let box=new THREE.Box3().setFromObject(modelGroup);if(box.isEmpty())throw Error('No renderable concept surfaces');center=box.getCenter(new THREE.Vector3());radius=Math.max(box.getSize(new THREE.Vector3()).length()*.5,1);
  $('semanticSummary').textContent=result.represented+' / '+snapshot.length+' sketch paths interpreted · '+parts.filter(p=>p.role==='ring').length+' rings · '+parts.reduce((n,p)=>n+(p.holes?.length||0),0)+' surface openings · '+parts.filter(p=>p.solid).length+' solid component groups · '+detailCount+' surface detail paths · '+(sculptedCount+parts.filter(p=>p.loft).length)+' sculpted forms · contoured skins';
@@ -395,6 +395,7 @@ $('surfaceRefine').oninput=()=>{$('surfaceRefineValue').textContent=$('surfaceRe
 $('surfaceRefine').onchange=()=>{surfaceRefinement=Number($('surfaceRefine').value)/100;clearTimeout(refineTimer);refineTimer=setTimeout(()=>{if(!refineSource||contextLost||$('modelModal').classList.contains('hidden'))return;const {snapshot,samples,styles,volumeGroups}=refineSource;try{buildScene(snapshot,samples,styles,volumeGroups)}catch(e){$('modelStatus').textContent='Surface refinement interrupted; recreate the concept to retry.'}},180)};
 function updateSketchDisplay(){
  if(lineSketchGroup)lineSketchGroup.visible=displayMode!=='solid';
+ if(modelGroup)modelGroup.visible=displayMode!=='wire';
  if(modelGroup)modelGroup.traverse(m=>{if(!m.isMesh)return;for(let mat of Array.isArray(m.material)?m.material:[m.material]){
  if(!mat.userData.originalColor&&mat.color)mat.userData.originalColor=mat.color.clone();
  if(mat.color&&mat.userData.originalColor)mat.color.copy(displayMode==='wire'?new THREE.Color('#132820'):mat.userData.originalColor);mat.transparent=displayMode==='surface';mat.opacity=displayMode==='surface'?.32:1;mat.depthWrite=displayMode!=='surface';mat.needsUpdate=true;
