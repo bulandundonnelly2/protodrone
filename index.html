@@ -555,7 +555,7 @@ function syncLens(){
  if(!q){drawLensHighlight();return}
  const d=$('lensDiscovery'),c=$('lensConnection'),i=$('lensInvestigation');
  d.append(node('h4','01 / Discover'));lensRow(d,'Natural observation',q.feature||q.description);lensRow(d,'AI explanation · verify with a source',q.why||'Visual observation only; identify a scientific mechanism before claiming a functional benefit.');
- c.append(node('h4','02 / Connect'));lensRow(c,'Design hypothesis',q.translation);lensRow(c,'Student-linked geometry',linked.length+' sketch paths. '+(linked.length?'Links indicate your intended connection, not verified performance.':'Select an editable sketch line and link it to this quality.'));
+ c.append(node('h4','02 / Connect'));lensRow(c,'Design hypothesis',q.translation);lensRow(c,'Geometry connection',linked.length?linked.length+' manually linked sketch paths.':suggestedLensPaths().length?suggestedLensPaths().length+' suggested sketch paths · review the highlighted region.':'No confident match. Select a sketch line to link manually.');
  i.append(node('h4','03 / Investigate'));lensRow(i,'Evidence status','Untested design hypothesis');lensRow(i,'Limitations',q.caveat||'Appearance alone cannot establish technological benefit.');
  if(linked.length){let length=0;for(const p of linked){const pts=samplePath(p);for(let j=1;j<pts.length;j++)length+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1])}lensRow(i,'Measured sketch geometry',length.toFixed(1)+' total curve-length units (arbitrary scale; not physical performance).')}
  lensRow(i,'Investigation','Compare non-flying classroom models, change one variable, record a repeatable observation, and explain what the evidence does and does not establish.');
@@ -580,6 +580,18 @@ function restoreLensVisibility(){
  if(lineSketchGroup)for(const l of lineSketchGroup.children)l.visible=l.name!=='editable_source_curve'||displayMode==='wire';
  if(overlayGroup)overlayGroup.visible=overlayOn;
 }
+function suggestedLensPaths(){
+ const q=lensQualities().find(q=>lensId(q)===lensKey);if(!q)return [];
+ const t=[q.quality,q.feature,q.description,q.translation].filter(Boolean).join(' ').toLowerCase();
+ const roles=new Set();
+ if(/wing|winglet|swept|crescent|fin|feather|airfoil|tapered arm|cantilever/.test(t)){roles.add('shell');roles.add('frame');roles.add('blade')}
+ if(/fuselage|body|nose|streamlin|silhouette|torpedo|tapered body/.test(t))roles.add('body');
+ if(/rotor|propeller|rotation|circular|duct/.test(t)){roles.add('ring');roles.add('hub');roles.add('blade')}
+ if(/branch|rib|vein|texture|serrat|pattern|cellular|lattice/.test(t)){roles.add('motif');roles.add('rib')}
+ if(/pod|payload|sensor|housing/.test(t))roles.add('pod');
+ if(!roles.size)return [];
+ return paths.filter(p=>roles.has(p.surfaceRole)||roles.has(p.visualRole));
+}
 function drawLensHighlight(){
  const root=$('lensOverlay');root.replaceChildren();
  if(lensGroup){disposeGroup(lensGroup);lensGroup=null}
@@ -587,14 +599,14 @@ function drawLensHighlight(){
  const status=$('lensMatchStatus'),isolate=$('lensIsolate');isolate.disabled=true;status.textContent='';
  const active=$('lensHighlight').checked&&$('technologyLens').open&&lensKey;
  if(!active){if(creativeStage>=3)drawModel();return}
- const linked=paths.filter(p=>p.lensLinks?.includes(lensKey)),ids=new Set(linked.map(p=>p.id));
+ const manual=paths.filter(p=>p.lensLinks?.includes(lensKey)),linked=manual.length?manual:suggestedLensPaths(),automatic=!manual.length,ids=new Set(linked.map(p=>p.id));
  for(const p of linked)root.append(shape({...p,weight:4},'#c6f184'));
- if(!THREE||!scene||!modelGroup||creativeStage<3||!linked.length){if(creativeStage>=3)drawModel();return}
+ if(!linked.length)status.textContent='No confident automatic match. Link a sketch line to specify the region.';else if(automatic)status.textContent='Suggested component match · review or override in Sketch.';if(!THREE||!scene||!modelGroup||creativeStage<3||!linked.length){if(creativeStage>=3)drawModel();return}
  modelGroup.updateMatrixWorld(true);const meshes=[];modelGroup.traverse(m=>{if(m.isMesh)meshes.push(m)});
  for(const m of meshes)if(m.userData.sourceIds?.some(id=>ids.has(id)))lensMeshes.add(m);
  // Geometry without a direct source association remains explicitly unresolved.
  const matchedIds=new Set([...lensMeshes].flatMap(m=>m.userData.sourceIds||[])),unmatched=linked.filter(p=>!matchedIds.has(p.id));
- status.textContent=lensMeshes.size?lensMeshes.size+' physical mesh regions highlighted. '+(unmatched.length?unmatched.length+' linked paths have no directly associated solid.':''):'No physical component is associated with these lines yet. Define a form in Sketch.';
+ status.textContent=lensMeshes.size?(automatic?'Suggested match · ':'Student-linked · ')+lensMeshes.size+' physical mesh regions highlighted. '+(unmatched.length?unmatched.length+' linked paths have no directly associated solid.':''):'No physical component is associated with these lines yet. Define a form in Sketch.';
  isolate.disabled=!lensMeshes.size;
  lensGroup=new THREE.Group();scene.add(lensGroup);
  const bounds=new THREE.Box3();
@@ -610,7 +622,7 @@ function drawLensHighlight(){
  if(lensMeshes.size&&!bounds.isEmpty()){
   lensAnchor=bounds.getCenter(new THREE.Vector3());
   const q=lensQualities().find(q=>lensId(q)===lensKey);
-  $('lensCalloutTitle').textContent=q?.quality||'Linked component';
+  $('lensCalloutTitle').textContent=(automatic?'Suggested · ':'')+(q?.quality||'Linked component');
   $('lensCalloutText').textContent=q?.translation||'Student-linked physical region';
  }
  // Keep unresolved curves visible as dashed construction markers, not as claimed solids.
