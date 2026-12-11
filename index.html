@@ -183,20 +183,65 @@ for(const [lens,names] of Object.entries(natureTopics)){
 topicPicker.onchange=()=>{if(!topicPicker.value)return;query.value=topicPicker.value;photoLens=topicPicker.selectedOptions[0].parentNode.label;topicPicker.value='';search()};
 $('manualReferenceControls').append(topicPicker);
 let photoLens='All',reviewSeq=0;
+// Request named Commons files through imageinfo so licences and current thumbnails stay attached.
+const trainStudies=[
+ ['Closeup of a Shinkansen 500 "Nozomi" 2009-08-07.jpg','Follow the taper from the cab to the tip.'],
+ ['Side view of N700-7000 series train.jpg','Trace the roofline into the nose.'],
+ ['E5 Series Shinkansen.JPG','Compare the nose length with the height of the cab.'],
+ ['Series-E6 Z14 Komachi.jpg','Look for the curve where the windscreen meets the body.'],
+ ['Shinkansen 500 "Nozomi".jpg','Compare the rounded body with the pointed front.'],
+ ['Shinkansen N700.jpg','Trace the transition from the nose into the carriage.'],
+ ['Shinkansen (bullet train) ： The Hayabusa super express (Series E5 train).JPG','Compare the front profile with the other trains.'],
+ ['Akita Shinkansen - E6 series.jpg','Follow the continuous outline of the train.']
+];
+function bulletTrain(q){
+ return /\b(?:shinkansen|bullet train)\b|新幹線/i.test(q)&&!/\b(?:station|bridge|track|platform|interior|map|logo|viaduct|tunnel)\b/i.test(q);
+}
+function trainSeries(q){return q.match(/\b(?:E[1-8]|N?700[A-S]?|500|300|800)\b/i)?.[0].toUpperCase()}
+function trainSeeds(q){
+ const series=trainSeries(q);
+ return trainStudies.filter(([file])=>!series||trainSeries(file)===series);
+}
+function subjectWords(text){
+ return text.toLowerCase().replace(/<[^>]*>/g,' ').match(/[\p{L}\p{N}]+/gu)||[];
+}
+function subjectRank(name,info,subject,train,seed){
+ const lower=name.toLowerCase(),metadata=String(info.extmetadata?.ImageDescription?.value||'').slice(0,1200);
+ const context=lower+' '+metadata.toLowerCase();
+ if(train){
+  const series=trainSeries(subject);
+  if(series&&trainSeries(name)!==series)return null;
+  if(seed>=0)return 50-seed*2;
+  if(!/\.jpe?g$/i.test((info.url||'').split('?')[0])&&info.mime!=='image/jpeg')return null;
+  if(/\b(?:interior|inside|signage|station|platform|viaduct|bridge|tunnel|tracks?|ticket|crossing|poster|model|anime|robot|shinkalion|manga|game|toys?|construction|depot|museum|timetable|route|seat|bento|goods|plaque|advertisement|merchandise|elevated)\b|駅|橋|車内|高架|ロゴ|シンカリオン/i.test(lower))return null;
+  if(!/\b(?:shinkansen|hayabusa|nozomi|komachi|bullet train|series|train)\b|新幹線/i.test(lower))return null;
+  if(!trainSeries(name)&&!/\b(?:nose|front|cab|hayabusa|nozomi|komachi|bullet train)\b/i.test(lower))return null;
+  return 12+(/\b(?:nose|front|profile|side view|cab|closeup)\b/i.test(lower)?9:0);
+ }
+ const terms=subjectWords(subject).filter(w=>w.length>1&&!/^(?:the|of|in|and|close|up|macro|top|down|view|side|front|photo|photograph|photography|isolated|high|resolution|flight)$/.test(w));
+ if(!terms.length)return 0;
+ const hits=terms.filter(w=>lower.includes(w)).length;
+ if(!hits&&!terms.some(w=>context.includes(w)))return null;
+ if(/\b(?:station|viaduct|bridge|platform|tunnel|parking|railway|airport|building|street|monument|souvenir|signage)\b/i.test(lower)&&!terms.some(w=>/^(?:station|viaduct|bridge|platform|tunnel|parking|railway|airport|building|street|monument|souvenir|signage)$/.test(w)))return null;
+ return hits===terms.length?15:hits?7:1;
+}
 function shortlist(pages,subject,lens,focus){
- const ranked=[],seen=new Set(),words=subject.toLowerCase().split(/\s+/).filter(w=>w.length>2);
+ const ranked=[],seen=new Set(),train=bulletTrain(subject);
  for(const page of pages){
   const i=page.imageinfo?.[0];if(!validPhoto(i))continue;
   const name=page.title.replace(/^File:/,'').replace(/\.[^.]+$/,'').replace(/_/g,' ');
   if(/\b(logo|poster|stamp|postcard|map|collage|montage|diagram|drawing|illustration|statue|toy|clipart|screenshot|painting|icon|vector)\b/i.test(name)||/page \d+ from/i.test(name))continue;
   if(i.width&&i.height&&(Math.max(i.width,i.height)<400||Math.max(i.width/i.height,i.height/i.width)>3))continue;
-  const key=name.toLowerCase().replace(/[\W\d_]+/g,'');
+  const seed=train?trainStudies.findIndex(([file])=>file===page.title.replace(/^File:/,'').replace(/_/g,' ')):-1;
+  const relevance=subjectRank(name,i,subject,train,seed);
+  if(relevance===null)continue;
+  const key=name.toLowerCase().replace(/\s*\(?\d{5,}\)?$/,'').replace(train?/[^\p{L}\p{N}]+/gu:/[^\p{L}]+/gu,'');
   if(seen.has(i.url)||key.length>5&&seen.has(key))continue;
   seen.add(i.url);seen.add(key);
   const idx=viewRules.findIndex(r=>r[1].test(name)),rule=viewRules[idx];
   const category=rule?.[0]||lens;
-  const score=words.filter(w=>name.toLowerCase().includes(w)).length*3+(rule?2:0)+(rule&&category===focus?5:0)+(page.target?3:0)-(page.index||0)*.12;
-  ranked.push({name,i,idx,score,tip:rule?.[2]||photoLenses[category][1]});
+  const score=relevance+(rule?2:0)+(rule&&category===focus?5:0)+(page.target?3:0)-(page.index||0)*.12;
+  ranked.push({name,i,idx,score,tip:trainStudies[seed]?.[1]||rule?.[2]||photoLenses[category][1]});
  }
  const counts={},out=[];
  while(ranked.length){
@@ -206,8 +251,12 @@ function shortlist(pages,subject,lens,focus){
  }
  return out;
 }
-async function commonsPhotos(term,target){
- const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:'filetype:bitmap '+term,gsrnamespace:'6',gsrlimit:target?'12':'24',prop:'imageinfo',iiprop:'url|mime|extmetadata|size',iiurlwidth:'480',iiextmetadatafilter:'Artist|LicenseShortName',format:'json',origin:'*'});
+async function commonsPhotos(term,target,seeds=[]){
+ const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:'filetype:bitmap '+term,gsrnamespace:'6',gsrlimit:target?'12':'24',prop:'imageinfo',iiprop:'url|mime|extmetadata|size',iiurlwidth:'480',iiextmetadatafilter:'Artist|LicenseShortName|ImageDescription',format:'json',origin:'*'});
+ if(seeds.length){
+  for(const key of ['generator','gsrsearch','gsrnamespace','gsrlimit'])p.delete(key);
+  p.set('titles',seeds.map(([file])=>'File:'+file).join('|'));
+ }
  const r=await fetch('https://commons.wikimedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(8000)});
  if(!r.ok)throw Error();const j=await r.json();if(j.error)throw Error();
  return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index).map(page=>({...page,target}));
@@ -247,7 +296,9 @@ async function search(){
  results.append(filters);
  const extra=photoLenses[focus][0];
  const target=extra&&!q.toLowerCase().includes(extra)?q+' '+extra:'';
- const calls=await Promise.allSettled([commonsPhotos(q,false),...(target?[commonsPhotos(target,true)]:[])]);
+ const train=bulletTrain(q),seeds=train?trainSeeds(q):[];
+ const specific=train?q+' train '+(focus==='Shape'?'nose':'exterior'):target;
+ const calls=await Promise.allSettled([commonsPhotos(q,false),...(specific?[commonsPhotos(specific,true)]:[]),...(seeds.length?[commonsPhotos(q,false,seeds)]:[])]);
  if(run!==searchSeq)return;
  const pages=calls.slice().reverse().flatMap(c=>c.value||[]);
  let items=shortlist(pages,q,lens,focus),used=q;
