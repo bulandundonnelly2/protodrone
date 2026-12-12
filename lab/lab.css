@@ -355,3 +355,93 @@ body:not(.pd-home) .canvasHead #presentationMode{font-family:Arial,sans-serif}
   body:not(.pd-home)>header .brand svg{display:none}
   body:not(.pd-home)>header #studioTourToggle i{display:none}
 }
+
+/* Review an accepted Studio model alongside its own references. */
+.stagebar #studioReview{border-color:#c2fb72;background:#c2fb72;color:#0e1915;font-weight:650;padding-inline:12px;white-space:nowrap}
+.stagebar #studioReview:hover{background:#d9ffa3}
+.stagebar #studioReview[hidden]{display:none!important}
+#pdLab #pdResumeReview,#pdLab #pdExamples,#pdLab #pdConnect,#pdLab #pdOwnReview,#pdLab #pdUnmark{color:var(--green);font-size:13px;font-weight:520}
+#pdLab #pdConnect:hover,#pdLab #pdOwnReview:hover,#pdLab #pdExamples:hover,#pdLab #pdResumeReview:hover{color:white}
+#pdLab #pdOwnReview{white-space:nowrap}
+#pdLab #pdConnect .pd-icon:last-child,#pdLab #pdOwnReview .pd-icon:last-child{width:15px}
+#pdOwnPhoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#pdLab #pdOwnFull{background:#060f0d88;border-color:#fbfffb40;border-radius:8px;padding:8px 12px;font-size:12px}
+#pdLab #pdOwnFull .pd-icon{width:15px;height:15px}
+#pdLab #pdOwnFull:hover{border-color:var(--green)}
+#pdLab .pd-own-source:before{background:linear-gradient(#030e0cb0,transparent 20%,#07100c15 36%,#091210ad 60%,#050b0afe 100%)}
+#pdLab .pd-own-source{background:radial-gradient(ellipse at 45% 35%,#2c4737,#0c1412 80%)}
+.pd-own-source .pd-bio{margin-top:124px}
+#pdLab #pdOwnName{font-size:clamp(32px,3.9vw,74px)}
+#pdLab #pdOwnName.long{font-size:clamp(25px,2.4vw,40px)}
+#pdOwnName,#pdOwnTitle,#pdOwnFeature,#pdOwnProposal,#pdOwnLatin{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;-webkit-line-clamp:3}
+#pdOwnName,#pdOwnTitle,#pdOwnLatin{-webkit-line-clamp:2}
+#pdLab .pd-own-build .pd-titleline{align-items:flex-start;flex-wrap:nowrap;gap:14px}
+#pdLab .pd-own-build .pd-titleline #pdOwnTitle{font-size:clamp(24px,2vw,35px)}
+#pdLab .pd-own-build #pdOwnReview{margin-top:7px}
+#pdLab .pd-own-build .pd-controls{gap:clamp(14px,2.6vw,50px)}
+#pdLab #pdReturn{margin-left:auto}
+#pdOwnMessage:not(:empty){font-size:12px;margin-top:10px;color:#d2dbbd}
+#pdLab .pd-own-dot,#pdPhotoDot{position:absolute;transform:translate(-50%,-50%);background:#12201599;width:28px;height:28px;border:1px solid var(--green);box-shadow:0 0 0 6px #bcff6c22;border-radius:50%;z-index:2}
+.pd-own-dot i,#pdPhotoDot:after{content:'';display:block;background:var(--green);box-shadow:0 0 14px var(--green);width:8px;height:8px;border-radius:50%}
+.pd-own-dot span{position:absolute;right:38px;bottom:36px;white-space:nowrap;background:#081410df;border:1px solid #d0f7a696;border-radius:6px;padding:7px 10px;font-size:12px;max-width:min(16vw,230px);overflow:hidden;text-overflow:ellipsis}
+.pd-own-dot.left span{right:auto;left:38px}
+.pd-own-dot:after{content:'';position:absolute;background:#cffe96;height:1px;width:38px;right:100%;bottom:100%;transform:rotate(43deg);transform-origin:right}
+.pd-own-dot.left:after{left:100%;transform:rotate(-43deg);transform-origin:left}
+.pd-own-library{min-width:0}
+#pdLab #pdTint{font-size:12px;gap:6px;color:var(--sub)}
+#pdLab #pdTint[aria-pressed=true]{color:var(--green)}
+#pdLab #pdTint .pd-icon{height:15px;width:15px}
+#pdExamples{margin-left:auto}
+.pd-traits{display:flex;gap:13px;flex:1;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#47564b transparent;padding-bottom:6px}
+#pdLab .pd-trait{isolation:isolate;position:relative;border-radius:11px;border:1px solid #ffffff30;min-height:89px;overflow:hidden;padding:15px;justify-content:flex-start;align-items:flex-end;text-align:left;flex:1 0 clamp(210px,18vw,360px);max-width:440px;scroll-snap-align:start;background:#162322}
+.pd-trait img,.pd-trait:before{width:100%;height:100%;position:absolute;inset:0;z-index:-2;object-fit:cover}
+.pd-trait:before{content:'';background:linear-gradient(20deg,#071011fa 5%,#071011cf 40%,#07101124);z-index:-1}
+#pdLab .pd-trait[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);color:var(--green)}
+#pdLab .pd-trait[aria-pressed=true]:before{background:linear-gradient(25deg,#162810fa 5%,#172d14d9 40%,#87c94955)}
+#pdLab .pd-trait:focus-visible{outline-offset:-5px}
+.pd-trait span{min-width:0}
+.pd-trait strong{font-weight:560;font-size:15px;line-height:1.28;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.pd-trait small{display:block;font-size:12px;font-weight:420;color:#dfebe5;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pd-reviewing #pdPage,.pd-reviewing .pd-readerhead{overflow-wrap:anywhere}
+.pd-reviewing #pdPage .pd-photo-wrap{position:relative}
+#pdMarkPhoto{display:block;width:100%;height:auto;border-radius:10px;cursor:crosshair}
+#pdPhotoDot{pointer-events:none;display:grid;place-items:center}
+#pdPickPlan .pd-plan{height:clamp(210px,31vh,340px)}
+#pdPickPlan [data-curve]{cursor:pointer;pointer-events:stroke}
+#pdPickPlan [data-curve].picked{stroke:#79d2ff;stroke-width:4}
+#pdPickPlan [data-curve]:hover,#pdPickPlan [data-curve]:focus{stroke:#f9f2aa;stroke-width:4}
+.pd-linkbar,.pd-width{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:13px}
+#pdLab #pdWidth{max-width:116px;min-width:0;background:#172120;color:var(--green);border:1px solid var(--line);border-radius:7px;padding:8px}
+#pdLab #pdTestNotes{display:block;width:100%;margin-top:12px;resize:vertical;border-radius:8px;padding:12px;background:#0a1110;border:1px solid #425651;color:white;font:inherit}
+#pdLab .pd-noplan{height:100%;display:grid;place-items:center;color:#adbfba}
+@media(max-width:1000px){
+  #pdLab .pd-own-build .pd-titleline{display:block}
+  #pdLab .pd-own-build .pd-primary{padding:12px 14px;gap:10px}
+  .pd-reviewing .pd-viewfoot{flex-wrap:wrap}
+}
+@media(max-width:740px){
+  #pdLab #pdResumeReview{order:3;width:100%;justify-content:flex-start}
+  #pdLab .pd-libhead{flex-wrap:wrap}
+  #pdLab .pd-own-library .pd-libhead{column-gap:9px}
+  #pdLab #pdExamples,#pdLab #pdTint{font-size:11px;gap:4px}
+  #pdLab #pdExamples svg{display:none}
+  .pd-own-dot span{max-width:33vw}
+  #pdLab #pdOwnName{font-size:36px}
+  #pdLab .pd-trait{min-height:90px;padding:12px}
+  #pdLab #pdOwnTitle{font-size:22px}
+  .stagebar #studioReview{flex-basis:100%}
+  .pd-own-source .pd-bio{margin-top:140px}
+}
+body:not([data-stage="4"]):not([data-stage="5"]) .stagebar #studioReview{background:none;color:var(--lime);border-color:#729652;font-weight:500}
+#pdLab.pd-reviewing .pd-viewbar .pd-kicker{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+#pdLab.pd-reviewing .pd-viewbar .pd-kicker .pd-icon{margin-right:8px}
+#pdBrowse{display:flex;gap:6px}
+#pdLab #pdBrowse button{height:28px;width:31px;border:1px solid #445351;border-radius:6px}
+#pdPrevTrait svg{transform:rotate(180deg)}
+#pdLab #pdBrowse .pd-icon{height:15px;width:15px}
+#pdLab.pd-reviewing .pd-library{padding-block:clamp(10px,1.75vh,28px);gap:10px}
+@media(max-width:480px){
+  #pdLab.pd-reviewing .pd-viewbar .pd-kicker{font-size:0}
+  #pdLab.pd-reviewing .pd-viewbar .pd-kicker .pd-icon{margin-right:0}
+  .pd-own-library #pdTint{order:4}
+}

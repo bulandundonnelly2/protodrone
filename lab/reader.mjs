@@ -158,7 +158,7 @@ export function reader({state,data,changed,fill}){
       <h3>02 &nbsp; Change the part</h3><p>Drag the drone to orbit or use the arrow keys. Double-click or press Home to reset. Move the slider, then switch to Baseline to see the unmodified airframe. The Plan view shows the rotor sweep circles.</p>
       <h3>03 &nbsp; Combine ideas</h3><p>Use + on a card to keep its adaptation when you switch studies. The current study is always included. Unpin with the tick. Try a dragonfly frame with owl-inspired blade edges.</p>
       <h3>04 &nbsp; Challenge the idea</h3><p>Open Engineering review to inspect dimensions, explore hover assumptions and set a test plan. Export study saves a printable HTML report. The reference propeller measurements do not validate your design.</p>
-      <h3>05 &nbsp; Develop a prototype</h3><p>Edit in studio creates a snapshot of the lab design. Adjust paths, inspect the wireframe and save the project. Returning to the lab preserves the original parameters. Freehand edits stay in the studio.</p>
+      <h3>05 &nbsp; Develop a prototype</h3><p>Edit in studio creates a snapshot of the lab design. Adjust paths, inspect the wireframe and save the project. Choose Review in Biomimicry Lab to compare your edited model with its reference. The original lab studies keep their own settings.</p>
       <p>For another species or a challenge of your own, choose Own reference. The lab studies run locally. Analysing new images in the studio uses an external service.</p></div>`;
     if(section==='evidence')page.innerHTML=data().definitions.map(({study})=>
       '<section class="pd-research"><div>'+reference(study)+'<h3>'+study.name+'</h3><i>'+study.latin+'</i></div><div>'+evidence(study)+'</div></section>').join('');

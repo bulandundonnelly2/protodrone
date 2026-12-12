@@ -4,6 +4,7 @@ import {aircraft, keys, measures, parameters} from './geometry.mjs';
 import {defaults, limits, hover, stockLimits, stockDefaults} from './engineering.mjs';
 import {preview, plan} from './viewer.mjs';
 import {reader} from './reader.mjs';
+import {studioReview} from './studio-review.mjs';
 
 const $=id=>document.getElementById('pd'+id);
 const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
@@ -17,6 +18,7 @@ export function start(studio){
   const state={stock:{...stockDefaults},focus:keys[0],pins:[],values:Object.fromEntries(keys.map(k=>[k,parameters[k].value])),inputs:{...defaults}};
   const range=$('Range'), img=$('Specimen'), canvas=$('Model');
   let viewer, lost=false, showPlan=false, detail=false, base=false, current, enlarged=false;
+  let custom=null;
   const active=()=>[...new Set([state.focus,...state.pins])];
   function studyData(){
     const traits=Object.fromEntries(active().map(k=>[k,state.values[k]]));
@@ -25,6 +27,10 @@ export function start(studio){
       aero:hover(state.inputs),definitions:active().map(key=>({key,study:studies[key]}))};
   }
   function draw(rebuild=true){
+    if(custom){
+      custom.draw({showPlan,detail,base,viewer,lost});
+      return;
+    }
     if(rebuild)current=studyData();
     const paths=base?current.original:current.geometry;
 
@@ -58,6 +64,7 @@ export function start(studio){
     $('Clear').hidden=!state.pins.length;
   }
   function mark(){
+    if(custom){custom.mark();return}
     if(!img.naturalWidth||!img.clientWidth)return;
     const s=studies[state.focus], [u,v]=s.anchor, [px,py]=s.position.split(' ').map(n=>parseFloat(n)/100);
     const w=img.clientWidth,h=img.clientHeight, scale=Math.max(w/img.naturalWidth,h/img.naturalHeight);
@@ -112,7 +119,7 @@ export function start(studio){
   $('3d').onclick=()=>{showPlan=detail=false;viewer?.reset();draw(false)};
   $('Detail').onclick=()=>{detail=true;showPlan=false;viewer?.reset();draw(false)};
   $('Plan').onclick=()=>{showPlan=true;detail=false;draw(false)};
-  $('Baseline').onclick=()=>{base=!base;draw(false)};
+  $('Baseline').onclick=()=>{base=!base;if(custom)detail=false;draw(false)};
   $('ZoomIn').onclick=()=>viewer?.magnify(1.22);
   $('ZoomOut').onclick=()=>viewer?.magnify(.82);
   $('Reset').onclick=()=>viewer?.reset();
@@ -145,11 +152,50 @@ export function start(studio){
   };
   const open=reader({state,data:()=>current,changed:()=>{base=false;draw()},fill});
   $('Full').onclick=$('Point').onclick=()=>open('photo');
-  $('Help').onclick=()=>open('help');
+  $('Help').onclick=()=>custom?custom.inspect('help'):open('help');
   $('Evidence').onclick=()=>open('evidence');
   $('Review').onclick=()=>open('geometry');
   choose(state.focus);
   function fallback(){lost=true;draw(false)}
   preview(canvas,fallback).then(v=>{viewer=v;draw(false)}).catch(fallback);
-  return {restore,study:k=>keys.includes(k)?studies[k]:null,resize:()=>{mark();viewer?.render()}};
+  const library=document.querySelector('.pd-library'),source=document.querySelector('.pd-source'),build=document.querySelector('.pd-build');
+  const backToReview=$('ResumeReview');
+  backToReview.onclick=()=>location.hash='review';
+  let prior;
+  function review(study){
+    if(enlarged)expand();
+    prior={showPlan,detail,base};
+    base=detail=false;showPlan=study.metadata.stage==='Sketch';
+    viewer?.reset();
+    const controller=studioReview(study,{
+      fill,studio,
+      redraw({reset=false,planOnly=false}={}){
+        if(!custom)return;
+        if(reset){base=detail=false;viewer?.reset()}
+        if(planOnly){showPlan=true;detail=base=false}
+        draw(false);
+      }
+    });
+    custom=controller;
+    $('Lab').classList.add('pd-reviewing');
+    source.hidden=build.hidden=library.hidden=true;
+    source.after(custom.source);build.after(custom.build);library.after(custom.library);
+    custom.start();
+  }
+  function endReview(){
+    if(!custom)return;
+    if(enlarged)expand();
+    viewer?.release();
+    custom.destroy();custom=null;
+    $('Lab').classList.remove('pd-reviewing');
+    source.hidden=build.hidden=library.hidden=false;
+    $('Detail').disabled=$('Baseline').disabled=false;
+    $('Baseline').title='Switch between the original airframe and your design';
+    $('Detail').title='Isolate the adapted component';
+    ({showPlan,detail,base}=prior);
+    viewer?.reset();draw(false);
+  }
+  return {restore,review,endReview,reviewing:()=>!!custom,study:k=>keys.includes(k)?studies[k]:null,
+    resize:()=>{backToReview.hidden=!studio.canReview();mark();viewer?.render()}};
+
 }
