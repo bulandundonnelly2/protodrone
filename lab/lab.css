@@ -445,3 +445,30 @@ body:not([data-stage="4"]):not([data-stage="5"]) .stagebar #studioReview{backgro
   #pdLab.pd-reviewing .pd-viewbar .pd-kicker .pd-icon{margin-right:0}
   .pd-own-library #pdTint{order:4}
 }
+
+/* Editable layouts and individual parts share the existing Sketch flyout. */
+#layoutPicker{background:#101c1b;border:1px solid #334b44;border-radius:8px;padding:10px;margin:10px 0}
+#layoutPicker>div{display:flex;gap:6px;margin-top:6px}
+#layoutPicker select{flex:1;min-width:0;padding:6px 5px}
+#layoutPicker label{display:block;font-size:11px;font-weight:550;color:#c2d3cf}
+#layoutPicker #cellChoice{margin-top:10px}
+#layoutPicker output{float:right;color:var(--lime)}
+#layoutPicker input{width:100%}
+#addFrame{color:var(--lime);padding:5px 10px}
+#removePart{margin-top:10px;width:100%}
+#bladeChoice{margin-top:8px}
+#bladeChoice select{width:100%}
+#componentContext [hidden],#layoutPicker [hidden]{display:none!important}
+#pdLab #pdParts{border:1px solid #54605e;border-radius:6px;padding:5px 9px;gap:6px;font-size:12px;margin-left:auto}
+#pdLab #pdParts[aria-pressed=true],#partDetail[aria-pressed=true]{color:var(--lime,#c2fb72);border-color:#86ac62;background:#233527}
+#pdLab #pdParts .pd-icon{width:14px;height:14px}
+#pdLab #pdParts:not([hidden])+#pdHint{margin-left:9px}
+#partDetail[hidden]{display:none!important}
+@media(max-width:1200px){#pdLab #pdParts:not([hidden])+#pdHint{display:none}}
+@media(max-width:480px){#pdLab #pdParts{font-size:11px;padding:5px}#pdLab #pdParts svg{display:none}}
+#placeOnCanvas{width:100%;margin:10px 0 6px}
+#addComponents[hidden]{display:none!important}
+#addComponents[aria-expanded=true]{color:var(--lime,#c2fb72);border-color:#86ac62;background:#233527}
+@media(max-width:1200px){
+  #componentContext:not([hidden])~#lineContext{display:none}
+}

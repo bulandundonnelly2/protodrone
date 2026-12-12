@@ -102,7 +102,7 @@ export function footprint(group,rows=640){
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity,lo=Infinity,hi=-Infinity;
   const meshes=[];
   group.traverse(m=>{
-    if(!m.isMesh)return;
+    if(!m.isMesh||m.userData.fitting)return;
     const p=m.geometry.attributes.position,a=m.matrixWorld.elements,xy=[];
     for(let i=0;i<p.count;i++){
       const u=p.getX(i),v=p.getY(i),w=p.getZ(i);
