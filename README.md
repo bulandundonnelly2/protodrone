@@ -22,7 +22,7 @@ Recognised symbols from older generated sketches can show these fittings too. Un
 
 ## Review your own model
 
-1. In Design Studio, accept a generated sketch or open a saved project. At Sculpt or Skin, choose **Review in Biomimicry Lab**. You can also open the review from an accepted sketch and use Plan on devices without WebGL.
+1. In Design Studio, accept a generated sketch or open a saved project. At Sculpt or Skin, choose **Review in Biomimicry Lab**. You can also open the review from an accepted sketch. On devices without WebGL, Studio and Lab use the same model with software rendering. Highlights are approximate, cast shadows are omitted and rotation may be slower. The SVG plan is still available if a canvas renderer cannot start.
 2. Choose a trait to switch between the original photographs and see associated curves or surfaces. **Detail** isolates those links. Turn **Highlight links** off to see the original finish. An unlinked trait has no attributed geometry.
 3. Choose **Reference & links** to mark a point on the full photo or select plan curves and save manual associations. Photo marks, path links and test notes are part of the Studio project.
 4. Compare the current shape and **Baseline**. The influence slider previews a variation, leaving the accepted geometry unchanged. New sketches retain their displacement from the initial scaffold. Earlier files can compare separable details or use a clearly labelled curve comparison when the original displacement is unavailable.

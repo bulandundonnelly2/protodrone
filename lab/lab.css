@@ -472,3 +472,4 @@ body:not([data-stage="4"]):not([data-stage="5"]) .stagebar #studioReview{backgro
 @media(max-width:1200px){
   #componentContext:not([hidden])~#lineContext{display:none}
 }
+#pdLab:has(.pd-lightbox.enlarged) .pd-library{visibility:hidden}
