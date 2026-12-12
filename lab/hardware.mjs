@@ -27,8 +27,20 @@ export function lightScene(T,scene,renderer){
     scene.add(light);
   }
   const key=scene.children.find(c=>c.isDirectionalLight);
+  if(!renderer.shadowMap)return;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
   key.castShadow=true; key.shadow.mapSize.set(1024,1024);
   Object.assign(key.shadow.camera,{left:-390,right:390,top:390,bottom:-390,near:50,far:1800});
   key.shadow.normalBias=.55; key.shadow.bias=-.0004;
+}
+
+// WebGL is optional. Keep the editor, model and exports on the same meshes
+// even in a browser with GPU acceleration disabled.
+export async function createRenderer(T,canvas,alpha){
+  const options={alpha,antialias:true,powerPreference:'low-power'};
+  let context;
+  try{context=canvas.getContext('webgl2',options)}catch{}
+  if(context)return new T.WebGLRenderer({canvas,context,...options});
+  const {softwarePreview}=await import('./software-preview.mjs');
+  return softwarePreview(T,canvas,alpha);
 }

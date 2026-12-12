@@ -1,4 +1,4 @@
-import {lightScene} from './hardware.mjs';
+import {createRenderer,lightScene} from './hardware.mjs';
 import {visiblePart} from './component-detail.mjs';
 import {buildAirframe} from './model.mjs';
 import {points} from './geometry.mjs';
@@ -34,7 +34,7 @@ export function plan(paths, {detail, id='drone', title='Airframe plan'}={}) {
 // Lighting is fixed in world space. Render on demand only.
 export async function preview(canvas,onLost){
   const T=await import('../assets/vendor/three.module.min.js');
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
+  const renderer=await createRenderer(T,canvas,true);
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.1,4000);
   camera.up.set(0,0,1);
   const model=new T.Group();
