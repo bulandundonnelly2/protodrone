@@ -70,11 +70,16 @@ export async function preview(canvas,onLost){
     renderer.render(scene,camera);
   }
   function render(){ if(!frame)frame=requestAnimationFrame(draw) }
-  function set(paths,detail){
-    isolated=detail;
+  function release(){
+    // Studio meshes below borrow geometry from the review copy, never from
+    // the Studio editor. The review disposes its own geometry on exit.
     const mats=new Set();
-    for(const m of model.children){m.geometry.dispose();mats.add(m.material)}
+    for(const m of model.children){if(!m.userData.borrowed)m.geometry.dispose();mats.add(m.material)}
     mats.forEach(m=>m.dispose());model.clear();
+    coords=[];
+  }
+  function set(paths,detail){
+    isolated=detail;release();
     buildAirframe(T,model,paths);
     // Rotate an isolated part in the plane for a legible close-up.
     if (detail && ['arm','blade'].includes(paths[0].lab.kind)) {
@@ -82,7 +87,31 @@ export async function preview(canvas,onLost){
       const rotation=new T.Matrix4().makeRotationZ(.31-angle);
       for(const m of model.children)m.applyMatrix4(rotation);
     }
-    coords=[];
+    fit();
+  }
+  function setStudio(group,selected,detail,tint){
+    isolated=detail;release();
+    group.updateMatrixWorld(true);
+    for(const source of group.children){
+      const hit=source.userData.sourceIds?.some(id=>selected.has(id));
+      if(!source.isMesh||(detail&&!hit))continue;
+      const mat=source.material.clone();
+      if(tint&&!hit&&source.name.startsWith('bio_')&&mat.emissiveIntensity===.42){
+        mat.color.set(0xa6b4b6);mat.emissiveIntensity=0;
+      }
+      if(hit&&tint){
+        mat.color.set(0xb6f450);mat.map=null;
+        mat.emissive?.set(0x638d12);mat.emissiveIntensity=.45;
+      }
+      const mesh=new T.Mesh(source.geometry,mat);
+      mesh.userData.borrowed=true;
+      source.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
+      mesh.castShadow=true;mesh.receiveShadow=true;
+      model.add(mesh);
+    }
+    fit();
+  }
+  function fit(){
     for(const m of model.children){
       m.updateMatrix();
       const a=m.geometry.attributes.position;
@@ -114,5 +143,5 @@ export async function preview(canvas,onLost){
   };
   canvas.addEventListener('webglcontextlost',onLost);
   new ResizeObserver(render).observe(canvas);
-  return {set,reset,magnify,render};
+  return {set,setStudio,release,reset,magnify,render};
 }

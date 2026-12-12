@@ -12,6 +12,17 @@ A biomimicry lab and editable drone concept studio for designers, biologists and
 
 The lab is a controlled starting point. Studio edits do not retroactively alter its calculations. Reopening a saved project restores the initial lab parameters as well as the edited studio geometry. Opening a new study over an existing project asks before replacing it.
 
+## Review your own model
+
+1. In Design Studio, accept a generated sketch or open a saved project. At Sculpt or Skin, choose **Review in Biomimicry Lab**. You can also open the review from an accepted sketch and use Plan on devices without WebGL.
+2. Choose a trait to switch between the original photographs and see associated curves or surfaces. **Detail** isolates those links. Turn **Highlight links** off to see the original finish. An unlinked trait has no attributed geometry.
+3. Choose **Reference & links** to mark a point on the full photo or select plan curves and save manual associations. Photo marks, path links and test notes are part of the Studio project.
+4. Compare the current shape and **Baseline**. The influence slider previews a variation, leaving the accepted geometry unchanged. New sketches retain their displacement from the initial scaffold. Earlier files can compare separable details or use a clearly labelled curve comparison when the original displacement is unavailable.
+5. Open **Engineering review** for same-scale plans and whole-model measurements. Enter an assumed width for the accepted design to apply one scale to both shapes. Export a self-contained HTML report with that scale and the active comparison.
+6. **Return to studio** restores the same editing stage. Save the project before closing or refreshing. The review is a view of the open project and does not upload the model or call Gemini.
+
+The projected area is the union of orthographic mesh triangles over 640 rows. It includes the modelled parts and excludes construction lines and empty rotor circles. Linked curve lengths are sampled from the plan separately. These are concept geometry checks. Physical performance requires independent validation.
+
 ## Local development
 
 Serve the repository over HTTP with `python3 -m http.server 8000`. The lab, project files and 3D view work without API keys or build steps. Use `/#studio` to start in the existing studio. Remote photo discovery needs network access. AI features for new references require the existing Vercel function and its server-side Gemini configuration.

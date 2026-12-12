@@ -95,6 +95,7 @@ export function layout(logo){
   <section class="pd-library" aria-labelledby="pdLibTitle">
     <div class="pd-libhead">
       <h2 id="pdLibTitle">Explore nature</h2>
+      <button id="pdResumeReview" hidden>Review my design ↗</button>
       <span id="pdMix">Use + to combine adaptations</span>
       <button id="pdClear" hidden>Clear pins</button>
     </div>
