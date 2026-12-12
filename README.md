@@ -12,6 +12,14 @@ A biomimicry lab and editable drone concept studio for designers, biologists and
 
 The lab is a controlled starting point. Studio edits do not retroactively alter its calculations. Reopening a saved project restores the initial lab parameters as well as the edited studio geometry. Opening a new study over an existing project asks before replacing it.
 
+## Recreate or change the example in Studio
+
+1. Start in **Design studio** on a blank canvas. Open **Components**, choose **Lattice quad**, set **Cells per arm** to **6** and select **Insert**. These are the same 47 editable paths and the same mesh builder used by the Dragonfly example. To include its photo, reference links and study settings, start with **Edit in studio** from the Lab instead.
+2. Try **Swept wing**, **Enclosed body** or **Open frame** on a fresh canvas, or place individual parts from the same menu. Layouts and parts work locally. Each part can be moved, rotated, scaled, mirrored, duplicated and removed. Shift-drag a path to move it separately. Drag the handles to edit an outline. Select a pusher pod or ducted fan to change its blade count.
+3. Select **Create wireframe** and **Create solid sculpt**. In Sculpt and Lab review, the **Components** switch appears when the sketch supports extra fittings. Turn it off to inspect the underlying form. Use **Edit sketch** to change the source geometry and rebuild. Saving a project preserves both the editable curves and the display choice.
+
+Recognised symbols from older generated sketches can show these fittings too. Unlabelled freehand curves retain their original interpretation. Fittings such as motor internals, lens rings and hatch fasteners are visual details of their parent part. They are generated together and cannot be adjusted individually. OBJ includes the visible fittings. DXF and review measurements use the underlying geometry. Check clearances, attachments and physical performance separately before making decisions about construction.
+
 ## Review your own model
 
 1. In Design Studio, accept a generated sketch or open a saved project. At Sculpt or Skin, choose **Review in Biomimicry Lab**. You can also open the review from an accepted sketch and use Plan on devices without WebGL.

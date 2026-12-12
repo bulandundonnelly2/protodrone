@@ -1,3 +1,4 @@
+import {hasParts} from './component-detail.mjs';
 import {icon,tool} from './layout.mjs';
 import {comparison,pathIds,reindex} from './comparison.mjs';
 import {nameOf,esc,credit,planView,engineering,description,testFor,exportReport} from './studio-report.mjs';
@@ -55,6 +56,13 @@ export function studioReview(study,{studio,redraw,fill}){
     <div class="pd-traits" role="group" aria-label="Reference features"></div>`);
   const kicker=document.querySelector('.pd-viewbar .pd-kicker').lastChild;
   const defaultKicker=kicker.textContent;
+  let components=study.showParts;
+  const partsButton=document.createElement('button');
+  partsButton.id='pdParts';partsButton.title='Switch between the editable components and the underlying form';
+  partsButton.innerHTML=icon('box')+'Components';
+  partsButton.hidden=true;
+  partsButton.onclick=()=>{components=!components;study.setParts(components);redraw()};
+  $('Hint').before(partsButton);
   const comparisonModel=comparison(study.original,study.metadata.accepted);
   const dialog=$('Reader'),page=$('Page'),download=$('Download'),defaultDownload=download.onclick;
   let trait,ref,pending,percent=100,tint=true,assumedWidth=null,activeView;
@@ -63,7 +71,7 @@ export function studioReview(study,{studio,redraw,fill}){
     if(!cache.has(value)){
       const paths=comparisonModel.at(value);
       const result=study.build(paths,reindex(study.recipe,study.original,paths));
-      const solidIds=new Set(result.group?.children.flatMap(m=>m.userData.sourceIds||[])||[]);
+      const solidIds=new Set(result.group?.children.filter(m=>!m.userData.fitting).flatMap(m=>m.userData.sourceIds||[])||[]);
       cache.set(value,{...result,paths,solidIds,percent:value});
     }
     return cache.get(value);
@@ -127,10 +135,12 @@ export function studioReview(study,{studio,redraw,fill}){
     const canOrbit=!lost&&!!viewer&&!!view.group?.children.length;
     const two=showPlan||!canOrbit||(detail&&!solids.length);
     const highlighted=tint||detail;
+    partsButton.hidden=two||!hasParts(view.group);
+    press(partsButton,components);
     if(two){
       viewer?.release();
       $('Blueprint').innerHTML=planView(view,highlighted?ids:new Set(),{detail});
-    }else viewer.setStudio(view.group,ids,detail,tint);
+    }else viewer.setStudio(view.group,ids,detail,tint,components);
     $('Model').hidden=two;$('Blueprint').hidden=!two;
     document.querySelector('.pd-zoom').hidden=two;
     for(const [k,v] of cache)if(k!==100&&k!==0&&k!==target){v.dispose?.();cache.delete(k)}
@@ -163,7 +173,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('ReadTitle').textContent=({help:'Review a Studio design',engineering:'Engineering review',links:trait.quality})[mode];
     download.hidden=mode!=='engineering';
     if(mode==='help'){
-      page.innerHTML='<div class="pd-help"><h3>Study your design</h3><p>Choose a trait to see the source and the geometry associated with it. Highlight links colours the relevant surfaces. Switch it off to inspect your finish.</p><h3>Trace a decision</h3><p>Reference & links lets you mark a feature on the photograph and link it to a curve. Your marks and manual links are stored with the Studio project.</p><h3>Compare the shape</h3><p>'+esc(comparisonModel.explanation)+'</p><p>Engineering review compares the whole model, even when Detail is active. Return to studio keeps your original geometry. Save project there to keep your work.</p></div>';
+      page.innerHTML='<div class="pd-help"><h3>Study your design</h3><p>Components shows the fittings generated from your sketch parts. Turn it off to see the underlying sculpt used for measurements. Choose a trait to see the source and the geometry associated with it. Highlight links colours the relevant surfaces. Switch it off to inspect your finish.</p><h3>Trace a decision</h3><p>Reference & links lets you mark a feature on the photograph and link it to a curve. Your marks and manual links are stored with the Studio project.</p><h3>Compare the shape</h3><p>'+esc(comparisonModel.explanation)+'</p><p>Engineering review compares the whole model, even when Detail is active. Return to studio keeps your original geometry. Save project there to keep your work.</p></div>';
     }else if(mode==='links')showLinks();
     else showEngineering();
     page.scrollTop=0;
@@ -283,7 +293,7 @@ export function studioReview(study,{studio,redraw,fill}){
     });
   }
   function destroy(){
-    kicker.textContent=defaultKicker;
+    partsButton.remove();kicker.textContent=defaultKicker;
     clearTimeout(pending);resize.disconnect();download.onclick=defaultDownload;
     if(dialog.open)dialog.close();page.replaceChildren();
     for(const view of cache.values())view.dispose?.();

@@ -3,7 +3,7 @@ import {points} from './geometry.mjs';
 
 // Used by the lab and the editor. Derive geometry directly from each editable outline.
 // Each mesh keeps the IDs of the curves it came from for picking, the Lens and OBJ export.
-const ink=0x161e24, graphite=0x3a4449, alu=0x9aa7aa, ivory=0xe0e6e3, lime=0xb3f53d;
+import {ink,graphite,alu,ivory,lime,motor,lens} from './hardware.mjs';
 const centre = q => q.reduce(([x,y],[u,v])=>[x+u/q.length,y+v/q.length],[0,0]);
 const shift = (q,k) => {
   const [x,y]=centre(q);
@@ -33,7 +33,7 @@ export function buildAirframe(T, group, paths) {
   let sources = [], label;
   const materials = new Map();
   function put(geo,c,x=0,y=0,z=0,metal=.32,rough=.37) {
-    const key=[c,metal,rough].join('/');
+    const key=[label,c,metal,rough].join('/');
     if (!materials.has(key)) materials.set(key,new T.MeshStandardMaterial({
       color:c, metalness:metal, roughness:rough, side:T.DoubleSide,
       ...(c===lime?{emissive:0x618609,emissiveIntensity:.42}:{})
@@ -65,26 +65,17 @@ export function buildAirframe(T, group, paths) {
     sources=[p.id];
     const q=openPoints(p),[x,y]=centre(q);
     const active=!!p.lab.trait;
+    const scale=Math.min(3,Math.max(.1,Number(p.partScale)||1));
+    const rotation=-(Number(p.partAngle)||0)*Math.PI/180;
     if(label==='shaft' && q.length===2){
       const s=Math.max(.1,Math.min(3,Math.abs(q[0][0]-x)/19));
       const band=(z,r,h,c,r2=r,n,metal)=>cyl(x,y,z,r*s,h,c,r2*s,n,metal);
-      band(-18,14,12,ink,20); band(-6,21,6,graphite);
-      band(0,22,9,ivory,21); band(9,19.5,4,ink);
-      band(13,18,2,lime); band(15,18,15,graphite,17.5,48,.65);
-      for(let j=0;j<16;j++){
-        const t=j*Math.PI/8;
-        cyl(x+17*s*Math.cos(t),y+17*s*Math.sin(t),17,1.3*s,10,ink,1.3*s,6);
-      }
-      band(30,18,2.6,alu,17); band(32.6,17.1,3,ink,11);
-      band(35,9,7,ink); band(42,12,2.4,alu,11);
-      band(44.4,11,5,ivory,7);band(49.4,4,1.5,ink,4,6);
-      // Four short landing feet under the motor mounts.
-      band(-39,6.5,22,graphite,10); band(-43,7,5,ink,7);
+      motor(band,t=>cyl(x+17*s*Math.cos(t),y+17*s*Math.sin(t),17,1.3*s,10,ink,1.3*s,6));
     }
     if(label==='arm'||label==='deck'){
       const cuts=[];
       for(const h of openings){
-        if(h.lab.part!==p.lab.part || h.dnaBatches?.[0]!==p.dnaBatches?.[0]) continue;
+        if(h.partGroup!==p.partGroup || h.lab.part!==p.lab.part || h.dnaBatches?.[0]!==p.dnaBatches?.[0]) continue;
         const poly=openPoints(h);
         if(poly.length<3 || !poly.every(pt=>inside(pt,q)) || intersects(poly,q) ||
           cuts.some(old=>poly.some(pt=>inside(pt,old)) || old.some(pt=>inside(pt,poly)) || intersects(poly,old))) continue;
@@ -98,11 +89,13 @@ export function buildAirframe(T, group, paths) {
         slab(shift(q,1.06),26,4,ink);
         slab(q,30,4,active ? lime : graphite,.15,cuts);
         if(!active){
+          const a=rotation, k=scale;
+          const local=(u,v)=>[x+k*(u*Math.cos(a)-v*Math.sin(a)),y+k*(u*Math.sin(a)+v*Math.cos(a))];
           for(let j=0;j<6;j++) for(const sign of [-1,1]){
-            const y0=y+10+j*6;
-            slab([[5,0],[27,4],[27,6],[5,2]].map(([u,v])=>[x+sign*u,y0+v]),34,.8,ink,.1);
+            const y0=10+j*6;
+            slab([[5,0],[27,4],[27,6],[5,2]].map(([u,v])=>local(sign*u,y0+v)),34,.8,ink,.1);
           }
-          slab([[-3,-38],[3,-38],[3,-19],[-3,-19]].map(([u,v])=>[x+u,y+v]),34,.85,lime,.1);
+          slab([[-3,-38],[3,-38],[3,-19],[-3,-19]].map(([u,v])=>local(u,v)),34,.85,lime,.1);
         }
       }
     }
@@ -122,7 +115,7 @@ export function buildAirframe(T, group, paths) {
         const u=b[0]+(c[0]-b[0])*f, v=b[1]+(c[1]-b[1])*f;
         const beta=(stations[j][2]*(1-f)+(stations[j+1]||stations[j])[2]*f)*Math.PI/180;
         const width=Math.hypot(u-a[0],v-a[1]),rise=Math.tan(beta)*width;
-        const nominal=i?p.lab.diameter*12.7*(stations[j][1]*(1-f)+(stations[j+1]||stations[j])[1]*f)*Math.cos(beta):width;
+        const nominal=i?scale*p.lab.diameter*12.7*(stations[j][1]*(1-f)+(stations[j+1]||stations[j])[1]*f)*Math.cos(beta):width;
         for(let k=0;k<sides;k++){
           const t=2*k*Math.PI/sides,alpha=.5-.5*Math.cos(t);
           vertices.push(a[0]+alpha*(u-a[0]),a[1]+alpha*(v-a[1]),
@@ -181,17 +174,19 @@ export function buildAirframe(T, group, paths) {
       shell(-2,30,1,active ? lime : ivory);
       for(let side of [1,-1]) {
         const [a,b]=q[side===1?5:14];
-        cyl(a-side*6,b+2,22,2.1,1.6,ink,2.1,8);
+        const c=scale*Math.cos(rotation),s=scale*Math.sin(rotation);
+        cyl(a-side*6*c-2*s,b-side*6*s+2*c,22,2.1*scale,1.6,ink,2.1*scale,8);
         const [u,v]=q[side===1?2:17];
-        cyl(u-side*5,v,22,2.1,1.5,ink,2.1,8);
+        cyl(u-side*5*c,v-side*5*s,22,2.1*scale,1.5,ink,2.1*scale,8);
       }
     }
     if(label==='optic'&&q.length>2){
       slab(q,-30,28,graphite,2);
-      for(const [dy,r,h,c] of [[-18,13,5,ink],[-23,11,4,alu],[-26,9.5,3,ink],[-28,7,2,0x234b5b],[-29,4,1,ink]]){
-        const lens=cyl(x,y+dy,-13,r,h,c,r,36,.38);
-        lens.rotation.x=Math.PI/2;
-      }
+      const angle=rotation, k=scale;
+      lens((d,r,h,c)=>{
+        const glass=cyl(x+d*k*Math.sin(angle),y-d*k*Math.cos(angle),-13,r*k,h*k,c,r*k,36,.38);
+        glass.rotation.set(Math.PI/2,0,angle,'ZXY');
+      });
     }
   }
   return openings.filter(p=>!used.has(p.id));

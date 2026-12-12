@@ -1,3 +1,5 @@
+import {lightScene} from './hardware.mjs';
+import {visiblePart} from './component-detail.mjs';
 import {buildAirframe} from './model.mjs';
 import {points} from './geometry.mjs';
 
@@ -37,17 +39,7 @@ export async function preview(canvas,onLost){
   camera.up.set(0,0,1);
   const model=new T.Group();
   scene.add(model);
-  scene.add(new T.HemisphereLight(0xf4ffff,0x7c9494,1.48));
-  for(const [x,y,z,colour,intensity] of [[-400,-280,600,0xfff7ec,2.6],[220,640,220,0xdcefff,3.6],[620,-50,60,0xb8d2ef,1.1],[-260,-50,-150,0xc9e3ff,.7]]){
-    const light=new T.DirectionalLight(colour,intensity);
-    light.position.set(x,y,z);
-    scene.add(light);
-  }
-  const key=scene.children.find(c=>c.isDirectionalLight);
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
-  key.castShadow=true; key.shadow.mapSize.set(1024,1024);
-  Object.assign(key.shadow.camera,{left:-390,right:390,top:390,bottom:-390,near:50,far:1800});
-  key.shadow.normalBias=.55; key.shadow.bias=-.0004;
+  lightScene(T,scene,renderer);
   const defaults={yaw:.49,pitch:.455,zoom:1};
   let {yaw,pitch,zoom}=defaults, drag, frame, coords=[], isolated=false;
   function draw(){
@@ -79,6 +71,7 @@ export async function preview(canvas,onLost){
     coords=[];
   }
   function set(paths,detail){
+    changeView(false);
     isolated=detail;release();
     buildAirframe(T,model,paths);
     // Rotate an isolated part in the plane for a legible close-up.
@@ -89,17 +82,26 @@ export async function preview(canvas,onLost){
     }
     fit();
   }
-  function setStudio(group,selected,detail,tint){
+  let forward=false;
+  function changeView(next){
+    if(forward===next)return;
+    forward=next;reset();
+  }
+  function setStudio(group,selected,detail,tint,assembled){
+    changeView(group.children.some(m=>m.name==='sculpted_body'&&m.userData.componentBody));
     isolated=detail;release();
     group.updateMatrixWorld(true);
     for(const source of group.children){
       const hit=source.userData.sourceIds?.some(id=>selected.has(id));
-      if(!source.isMesh||(detail&&!hit))continue;
+      if(!source.isMesh||!visiblePart(source,assembled)||(detail&&!hit))continue;
       const mat=source.material.clone();
-      if(tint&&!hit&&source.name.startsWith('bio_')&&mat.emissiveIntensity===.42){
+      if(selected.size&&tint&&!hit&&source.name.startsWith('bio_')&&mat.emissiveIntensity===.42){
         mat.color.set(0xa6b4b6);mat.emissiveIntensity=0;
       }
-      if(hit&&tint){
+      if(hit&&tint&&source.userData.fitting){
+        mat.color.lerp(new T.Color(0xb6f450),.28);
+        mat.emissive?.set(0x638d12);mat.emissiveIntensity=.24;
+      }else if(hit&&tint){
         mat.color.set(0xb6f450);mat.map=null;
         mat.emissive?.set(0x638d12);mat.emissiveIntensity=.45;
       }
@@ -120,7 +122,7 @@ export async function preview(canvas,onLost){
     }
     render();
   }
-  function reset(){({yaw,pitch,zoom}=defaults);render()}
+  function reset(){({yaw,pitch,zoom}=forward?{yaw:2.55,pitch:.61,zoom:1}:defaults);render()}
   function orbit(x,y){
     yaw+=x;pitch=Math.max(-1.53,Math.min(1.56,pitch+y));render();
   }
