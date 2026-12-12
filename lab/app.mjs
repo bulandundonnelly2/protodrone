@@ -1,0 +1,155 @@
+import {studies} from './studies.mjs';
+import {layout, icon} from './layout.mjs';
+import {aircraft, keys, measures, parameters} from './geometry.mjs';
+import {defaults, limits, hover, stockLimits, stockDefaults} from './engineering.mjs';
+import {preview, plan} from './viewer.mjs';
+import {reader} from './reader.mjs';
+
+const $=id=>document.getElementById('pd'+id);
+const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
+const within=(v,[min,max,step])=>Number.isFinite(v)&&v>=min&&v<=max&&Math.abs((v-min)/step-Math.round((v-min)/step))<1e-6;
+export function fill(el){
+  el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%');
+}
+
+export function start(studio){
+  $('Lab').innerHTML=layout(document.querySelector('header .brand svg').outerHTML);
+  const state={stock:{...stockDefaults},focus:keys[0],pins:[],values:Object.fromEntries(keys.map(k=>[k,parameters[k].value])),inputs:{...defaults}};
+  const range=$('Range'), img=$('Specimen'), canvas=$('Model');
+  let viewer, lost=false, showPlan=false, detail=false, base=false, current, enlarged=false;
+  const active=()=>[...new Set([state.focus,...state.pins])];
+  function studyData(){
+    const traits=Object.fromEntries(active().map(k=>[k,state.values[k]]));
+    const geometry=aircraft(state.inputs,traits), original=aircraft(state.inputs,{});
+    return {state,traits,geometry,original,measures:measures(geometry),baseline:measures(original),
+      aero:hover(state.inputs),definitions:active().map(key=>({key,study:studies[key]}))};
+  }
+  function draw(rebuild=true){
+    if(rebuild)current=studyData();
+    const paths=base?current.original:current.geometry;
+
+    const two=showPlan||lost;
+    const kind=studies[state.focus].detail;
+    const part=paths.find(p=>p.lab.kind===kind);
+    const subset=detail?[part,...paths.filter(p=>p.lab.kind==='opening'&&p.lab.part===part.lab.part)]:paths;
+    canvas.hidden=two;
+    $('Blueprint').hidden=!two&&!!viewer;
+    if(two||!viewer)$('Blueprint').innerHTML=plan(subset);
+    else viewer.set(subset,detail);
+    document.querySelector('.pd-zoom').hidden=two||!viewer;
+    pressed($('3d'),!two&&!detail);pressed($('Plan'),two&&!detail);pressed($('Detail'),detail);pressed($('Baseline'),base);
+    $('3d').disabled=lost;
+    $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':'Top view · mm'):icon('orbit')+'Drag to rotate';
+    const count=active().length;
+    const [name,val,unit]=current.measures[state.focus][0],initial=current.baseline[state.focus][0][1];
+    $('Caption').textContent=(base?'Baseline · ':'')+name+'  '+initial.toFixed(1)+(base?'':' → '+val.toFixed(1))+' '+unit;
+    $('Edit').disabled=base;
+    $('Edit').title=base?'Switch off Baseline first':'Open this concept as editable sketch paths';
+    $('Value').textContent=state.values[state.focus]+parameters[state.focus].unit;
+    range.value=state.values[state.focus];fill(range);
+    for(const b of document.querySelectorAll('[data-pin]')){
+      const k=b.dataset.pin,on=state.pins.includes(k);
+      pressed(b,on);
+      b.innerHTML=icon(on?'check':'plus');
+      b.title=(on?'Unpin ':'Pin ')+studies[k].part.toLowerCase()+(on?'':' to combine with other studies');
+      b.setAttribute('aria-label',b.title);
+    }
+    $('Mix').textContent=state.pins.length?state.pins.length+' pinned · '+count+' active':'Use + to combine adaptations';
+    $('Clear').hidden=!state.pins.length;
+  }
+  function mark(){
+    if(!img.naturalWidth||!img.clientWidth)return;
+    const s=studies[state.focus], [u,v]=s.anchor, [px,py]=s.position.split(' ').map(n=>parseFloat(n)/100);
+    const w=img.clientWidth,h=img.clientHeight, scale=Math.max(w/img.naturalWidth,h/img.naturalHeight);
+    const x=px*w+(u-px)*img.naturalWidth*scale, y=py*h+(v-py)*img.naturalHeight*scale;
+    const point=$('Point');
+    point.hidden=x<20||x>w-20||y<85||y>h-170;
+    point.style.left=x+'px';point.style.top=y+'px';point.classList.toggle('left',x<w/2);
+  }
+  function choose(key){
+    state.focus=key;base=false;viewer?.reset();
+    const s=studies[key], p=parameters[key];
+    img.src=s.photo;img.alt=s.alt;img.style.setProperty('--align',s.position);
+    $('Name').textContent=s.name;$('Latin').textContent=s.latin;
+    $('Point').lastElementChild.textContent=s.feature;
+    $('Observation').textContent=s.observation;$('Proposal').textContent=s.proposal;
+    $('Title').textContent=s.part;$('Parameter').textContent=p.label;
+    Object.assign(range,{min:p.min,max:p.max,step:p.step});
+    document.querySelectorAll('[data-pick]').forEach(b=>pressed(b,b.dataset.pick===key));
+    $('Message').textContent='';
+    draw();mark();
+  }
+  function restore(saved){
+    if(!keys.includes(saved.focus))return;
+    state.notes=typeof saved.notes==='string'?saved.notes.slice(0,1500):'';
+    state.pins=keys.filter(k=>Array.isArray(saved.pins)&&saved.pins.includes(k));
+    for(const k of keys){
+      const p=parameters[k], v=saved.values?.[k];
+      state.values[k]=within(v,[p.min,p.max,p.step])?v:p.value;
+    }
+    for(const k in stockDefaults){
+      const v=saved.stock?.[k];
+      state.stock[k]=within(v,stockLimits[k])?v:stockDefaults[k];
+    }
+    for(const k in defaults){
+      const v=saved.inputs?.[k];
+      state.inputs[k]=within(v,limits[k])?v:defaults[k];
+    }
+    choose(saved.focus);
+  }
+  img.onload=mark;new ResizeObserver(mark).observe(img);
+  range.oninput=()=>{state.values[state.focus]=+range.value;base=false;draw()};
+  $('Clear').onclick=()=>{state.pins=[];base=false;draw()};
+  for(const b of document.querySelectorAll('[data-pin]'))b.onclick=()=>{
+    const key=b.dataset.pin, i=state.pins.indexOf(key);
+    if(i===-1)state.pins.push(key);else state.pins.splice(i,1);
+    base=false;draw();
+  };
+  for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{
+    choose(b.dataset.pick);
+    if(matchMedia('(max-width:740px)').matches)img.parentElement.scrollIntoView({block:'start'});
+  };
+  $('3d').onclick=()=>{showPlan=detail=false;viewer?.reset();draw(false)};
+  $('Detail').onclick=()=>{detail=true;showPlan=false;viewer?.reset();draw(false)};
+  $('Plan').onclick=()=>{showPlan=true;detail=false;draw(false)};
+  $('Baseline').onclick=()=>{base=!base;draw(false)};
+  $('ZoomIn').onclick=()=>viewer?.magnify(1.22);
+  $('ZoomOut').onclick=()=>viewer?.magnify(.82);
+  $('Reset').onclick=()=>viewer?.reset();
+  const expand=()=>{
+    enlarged=!enlarged;$('View').classList.toggle('enlarged',enlarged);
+    const title=enlarged?'Close enlarged view':'Enlarge drone view';
+    $('Expand').setAttribute('aria-label',title);$('Expand').title=title;
+    $('Expand').innerHTML=icon(enlarged?'close':'expand');
+    for(const node of document.querySelectorAll('.pd-nav,.pd-source,.pd-library,.pd-build'))node.inert=enlarged;
+    $('Expand').focus({preventScroll:true});
+  };
+  $('Expand').onclick=expand;
+  document.addEventListener('keydown',e=>{if(enlarged&&e.key==='Escape')expand()});
+  $('Studio').onclick=()=>studio.openStudio(false);
+  window.addEventListener('hashchange',()=>{if(enlarged)expand()});
+  $('Custom').onclick=()=>studio.openStudio(true);
+  $('Open').onclick=studio.openFile;
+  $('Open').setAttribute('aria-label','Open project');
+  $('Edit').onclick=async()=>{
+    const {definitions,geometry,aero}=current;
+    const application=definitions.map(({key,study})=>study.part+' · '+parameters[key].label+' '+state.values[key]+parameters[key].unit).join(' / ')+
+      '. Initial study only. '+state.inputs.mass+' g, '+state.inputs.diameter+' in, '+state.inputs.rpm+' rpm. '+
+      (aero.ideal?'Ideal induced hover power '+aero.ideal.toFixed(1)+' W.':'Rotor discs touch or overlap.')+
+      ' Manual edits require a new engineering review.';
+    $('Lab').inert=true;
+    $('Message').textContent='Preparing editable curves…';
+    try{await studio.openLabStudy({geometry,definitions,state:structuredClone(state),application});$('Message').textContent=''}
+    catch(e){$('Message').textContent=e.message}
+    finally{$('Lab').inert=false}
+  };
+  const open=reader({state,data:()=>current,changed:()=>{base=false;draw()},fill});
+  $('Full').onclick=$('Point').onclick=()=>open('photo');
+  $('Help').onclick=()=>open('help');
+  $('Evidence').onclick=()=>open('evidence');
+  $('Review').onclick=()=>open('geometry');
+  choose(state.focus);
+  function fallback(){lost=true;draw(false)}
+  preview(canvas,fallback).then(v=>{viewer=v;draw(false)}).catch(fallback);
+  return {restore,study:k=>keys.includes(k)?studies[k]:null,resize:()=>{mark();viewer?.render()}};
+}
