@@ -1,6 +1,7 @@
 import {esc,credit as referenceCredit,nameOf,planView,testFor} from './studio-report.mjs';
 import {credit} from './layout.mjs';
 import {studies} from './studies.mjs';
+import {abstractDiagram,guideOverlay,guideFor,ruleTitle,featureTitle} from './photo-guide.mjs';
 import {pathIds} from './comparison.mjs';
 
 // Illustrated anatomical guides on the bundled photographs. Coordinates are
@@ -27,10 +28,21 @@ export function narrative(ctx){
     return {...s,key,pin:s.anchor,credit:credit(s),rule:principles[key][0]};
   }
   const {trait,ref,curated,pin}=ctx;
-  return {name:nameOf(ref),latin:ref?.scientific,photo:ref?.image,credit:referenceCredit(ref),
-    feature:curated?.feature||trait.quality,part:trait.quality,observation:trait.feature||trait.notes?.observation,
-    rule:'Translate the feature',transfer:trait.translation||'Mark a feature and link it to a curve in Reference & links.',
-    evidence:trait.why||curated?.evidence,limit:trait.caveat||curated?.limit||'A visual correspondence is a hypothesis. Check it against the original reference and a physical sample.',
+  const key=curated?Object.keys(studies).find(key=>studies[key]===curated):null;
+  const guide=guideFor(trait);
+  const connection=pathIds(trait).size;
+  const feature=curated?.feature||featureTitle(trait);
+  const description=trait.feature||trait.notes?.observation||'';
+  return {key,custom:!key,guide,canEdit:!!(ref?.image&&trait.key&&!key),
+    origin:trait.notes?.photoGuide?'Saved trace':'Suggested trace',
+    name:nameOf(ref),latin:ref?.scientific,photo:ref?.image,credit:referenceCredit(ref),
+    feature,part:trait.quality,observation:description,
+    rule:curated?principles[key][0]:ruleTitle(trait),
+    transfer:curated?.transfer||trait.translation||trait.explanation||'Use the contour to choose a shape or proportion to explore.',
+    proposal:curated?.proposal||(connection?
+      'The highlighted '+(connection===1?'curve links':'curves link')+' this feature to your current sketch. '+(trait.explanation||trait.caveat||'Compare the design with the original observation.'):
+      'No sketch curves are linked to this feature yet. Use Reference & links to select them.'),
+    evidence:trait.explanation||curated?.evidence,limit:trait.caveat||curated?.limit||'A visual correspondence is a hypothesis. Check it against the original reference and a physical sample.',
     test:testFor(trait),pin:pin?[pin.x,pin.y]:null};
 }
 export function linkedIds(ctx,view,one=false){
@@ -43,15 +55,15 @@ export function linkedIds(ctx,view,one=false){
 }
 export function photo(n){
   if(!n.photo)return '<div class="wb-no-photo">Add a reference in Inspire</div>';
-  const guide=traces[n.key];
-  const line=guide?`<svg viewBox="${guide[0]}" aria-hidden="true"><path d="${guide[1]}" pathLength="1"/></svg>`:'';
-  const mark=n.pin?`<i style="left:${100*n.pin[0]}%;top:${100*n.pin[1]}%"></i>`:'';
+  const guide=n.key?traces[n.key]:null;
+  const line=n.guide?guideOverlay(n.guide.lines):guide?`<svg viewBox="${guide[0]}" aria-hidden="true"><path d="${guide[1]}" pathLength="1"/></svg>`:'';
+  const mark=n.pin&&!n.guide?`<i style="left:${100*n.pin[0]}%;top:${100*n.pin[1]}%"></i>`:'';
   return `<div class="wb-plate"><img src="${esc(n.photo)}" alt="${esc(n.name)}">${line}${mark}</div>`;
 }
 export function principle(n,view,ids){
-  if(!n.key)return tracePlan(view,ids);
+  if(!n.key)return abstractDiagram(n.guide,view,ids,n.aspect);
   if(n.key==='dragonfly'){
-    const count=view.paths.filter(p=>ids.has(p.id)&&p.lab.kind==='opening').length;
+    const count=view.paths.filter(p=>ids.has(p.id)&&p.lab?.kind==='opening').length;
     if(count)return latticeDiagram(count,!matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   const path=principles[n.key][1];

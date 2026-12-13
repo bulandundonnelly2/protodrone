@@ -1309,7 +1309,7 @@ function dnaAccepted(){const ids=new Set(paths.flatMap(p=>p.dnaBatches||[]));ret
 function dnaAcceptedTraits(){const map=new Map();for(const {record:r} of dnaAccepted())for(const q of [...(r.qualities||[]),...(r.visualQualities||[]).map(v=>({...v,visualOnly:true}))])map.set(lensId(q),q);for(const p of paths)for(const key of [...(p.provenanceVersion===2?p.inspirationKeys||[]:[]),...(p.lensLinks||[])])if(dnaRegistry.has(key)&&!map.has(key))map.set(key,dnaRegistry.get(key));return [...map.values()]}
 function lensQualities(){const accepted=dnaAcceptedTraits(),current=[...selectedQualities(),...selectedVisual().map(q=>({...q,visualOnly:true}))];return [...new Map([...current,...accepted].map(q=>[lensId(q),q])).values()]}
 function referenceDisplay(q){const ref=q&&biologicalReferences.get(q.referenceId);if(!ref)return 'Natural reference';const english=ref.english?.trim()||'Natural reference (English name uncertain)',extras=[ref.original,ref.scientific].map(x=>x?.trim()).filter(x=>x&&x.toLowerCase()!==english.toLowerCase());return english+(extras.length?' ('+[...new Set(extras)].join(' · ')+')':'')}
-function dnaTraitState(q){const key=lensId(q),ai=paths.filter(p=>p.provenanceVersion===2&&p.inspirationKeys?.includes(key)),manual=paths.filter(p=>p.lensLinks?.includes(key));const linked=new Set([...ai,...manual].map(p=>p.id));return {key,quality:q.quality,kind:q.visualOnly?'Visual character':'Potential functional principle',referenceId:q.referenceId||null,source:q.source||'',reference:referenceDisplay(q),feature:q.feature||q.description||'',translation:q.translation||'',explanation:q.why||'',caveat:q.caveat||'',aiPathIds:ai.map(p=>p.id),manualPathIds:manual.map(p=>p.id),linkedCount:linked.size,markedObservation:referenceMarks.get(key)||null,notes:clone(lensNotes.get(key)||{})}}
+function dnaTraitState(q){const key=lensId(q),ai=paths.filter(p=>p.provenanceVersion===2&&p.inspirationKeys?.includes(key)),manual=paths.filter(p=>p.lensLinks?.includes(key));const linked=new Set([...ai,...manual].map(p=>p.id));return {key,guide:q.guide||null,quality:q.quality,kind:q.visualOnly?'Visual character':'Potential functional principle',referenceId:q.referenceId||null,source:q.source||'',reference:referenceDisplay(q),feature:q.feature||q.description||'',translation:q.translation||'',explanation:q.why||'',caveat:q.caveat||'',aiPathIds:ai.map(p=>p.id),manualPathIds:manual.map(p=>p.id),linkedCount:linked.size,markedObservation:referenceMarks.get(key)||null,notes:clone(lensNotes.get(key)||{})}}
 function dnaSkin(){if(!dnaSkinUsed)return null;const selectedOption=$('skinPattern').selectedOptions[0];return {pattern:selectedOption?.textContent||$('skinPattern').value,patternId:$('skinPattern').value,colour:$('skinColour').value,accent:$('skinAccent').value,finish:$('skinFinish').value,scale:+$('skinScale').value,strength:+$('skinStrength').value,rotation:+$('skinRotation').value,meaning:'Cosmetic finish only; not performance evidence'}}
 function dnaData(){const accepted=dnaAccepted(),traits=dnaAcceptedTraits().map(dnaTraitState),keys=new Set(traits.map(q=>q.key)),draft=[...selectedQualities(),...selectedVisual().map(q=>({...q,visualOnly:true}))].filter(q=>!keys.has(lensId(q))).map(dnaTraitState),references=[...new Set([...traits,...draft].map(q=>q.referenceId).filter(Boolean))].map(id=>{const ref=biologicalReferences.get(id)||{};return {id,name:ref.name||'',english:ref.english||'',original:ref.original||'',scientific:ref.scientific||'',sourceUrl:ref.sourceUrl||'',artist:ref.artist||'',license:ref.license||''}});const groups=new Map();for(const p of paths)if(p.partGroup!==undefined)groups.set(p.partGroup,p.partType||'component');const components={};for(const t of groups.values())components[t]=(components[t]||0)+1;const linked=new Set(traits.flatMap(q=>[...q.aiPathIds,...q.manualPathIds]));return {schema:1,product:'ProtoDrone',stage:['','Inspire','Sketch','Wireframe','Sculpt','Skin'][creativeStage],pathCount:paths.length,linkedPathCount:linked.size,unattributedPathCount:paths.length-linked.size,accepted:accepted.map(({id,record:r})=>({id,topic:r.topic,form:r.form,purpose:r.purpose||null,application:r.application,visualInfluence:r.visualInfluence,direction:r.direction,...(r.labState?{labState:r.labState}:{}),remainingPaths:paths.filter(p=>p.dnaBatches?.includes(id)).length})),traits,draft,references,components,skin:dnaSkin(),purpose:currentPurpose(),functionalReview:{questions:$('functionalNotes').value,scope:'Visual representation only; engineering not assessed.'},coherence:{mode:$('coherenceMode').value,decisions:clone([...coherenceDecisions.values()]),meaning:'Designer-reviewed visual observations, not validated performance.'},evolution:[...new Set(paths.flatMap(p=>p.evolutionIds||[]))].map(k=>evoEvents.get(k)).filter(Boolean),decision:$('dnaDecision').value,scientificStatus:'Conceptual visual correspondence only; untested hypotheses are not validated engineering results.'}}
 function dnaSection(root,title,value){const p=node('p');p.append(node('strong',title+' · '),document.createTextNode(value));root.append(p)}
@@ -2091,7 +2091,7 @@ function labQuestion(q){
 }
 // A custom review owns a separate, disposable model. Reuse the current
 // reconstruction recipe and photo records without navigating away from the editor.
-function studioStudy(){
+async function studioStudy(){
  if(!paths.length||proposed.length||generationRun!==null||projectBusy||drag?.move||drawing||paths.length>120)return null;
  const original=clone(paths),metadata=dnaData(),same=wireReady&&modelGroup&&wireSignature===JSON.stringify(paths);
  const recipe=same?refineSource:null;
@@ -2100,10 +2100,31 @@ function studioStudy(){
  // a generated concept. Keep these choices explicitly unlinked.
  if(!traits.length)traits.push(...metadata.draft);
  const refs=new Map(biologicalReferences);
+ let manualTrait;
  if(!traits.length&&refURL){
-  const ref=refs.get(referenceId)||{name:chosen?.name||$('refName').textContent,image:refURL,artist:chosen?.artist,license:chosen?.license,sourceUrl:chosen?.sourceUrl};
-  refs.set('current',ref);
-  traits.push({referenceId:'current',quality:'Studio sketch',feature:'Compare the reference with your sketch. No biological feature has been linked yet.'});
+  // A freehand design can have a photo and no analysis. Give its observation
+  // a stable identity, but only add the photo to the registry on a user edit.
+  const url=refURL,ref=refs.get(referenceId)||{name:chosen?.name||$('refName').textContent,image:url,artist:chosen?.artist,license:chosen?.license||'User-supplied photograph',sourceUrl:chosen?.sourceUrl};
+  if(!projectImage(ref.image)){
+   try{ref.image=await encodePhoto(url)}catch{ /* Keep an unreadable external image display-only. */ }
+   if(url!==refURL||location.hash!=='#review')return null;
+  }
+  if(projectImage(ref.image)){
+   const rid=referenceId||'manual-'+(seq+1);
+   refs.set(rid,ref);
+   manualTrait={referenceId:rid,source:ref.name,quality:'Photo contour',visualOnly:true,
+    feature:'Choose a visible contour in your photo and connect it to your sketch.',
+    translation:'Follow the changes in direction to find a simpler shape for the sketch.'};
+   traits.push(dnaTraitState(manualTrait));
+  }else{
+   refs.set('current',ref);
+   traits.push({referenceId:'current',quality:'Studio sketch',feature:'Upload the photograph to trace a feature and link it to your sketch.'});
+  }
+ }
+ function keepManualPhoto(){
+  if(!manualTrait||referenceId===manualTrait.referenceId)return;
+  referenceId=manualTrait.referenceId;seq++;
+  biologicalReferences.set(referenceId,refs.get(referenceId));
  }
  if(!traits.length)traits.push({quality:'Studio sketch',feature:'This drawing has no linked photograph. Choose a reference in Inspire to add a biological observation.'});
  const renderable=!!(THREE&&labBuild);
@@ -2118,11 +2139,23 @@ function studioStudy(){
    $('status').textContent='Experiment applied · edit the curves or undo to restore the previous design';
   },
   writeNotes(value){$('functionalNotes').value=value;syncFunctionalLens();syncDNA()},
-  mark(key,point){if(!key)return;if(point)referenceMarks.set(key,point);else referenceMarks.delete(key);syncLens()},
+  suggestTrace(image,trait,label){
+   const topic=trait.referenceId?.startsWith('manual-')?'The most prominent visible contour of the subject':[trait.quality,trait.feature].filter(Boolean).join(' · ');
+   return ai({mode:'trace',image,topic:label||topic});
+  },
+  saveTrace(key,guide){
+   if(!key)return;
+   keepManualPhoto();
+   const notes={...lensNotes.get(key)};
+   if(guide)notes.photoGuide=clone(guide);else delete notes.photoGuide;
+   lensNotes.set(key,notes);syncDNA();
+  },
+  mark(key,point){if(!key)return;keepManualPhoto();if(point)referenceMarks.set(key,point);else referenceMarks.delete(key);syncLens()},
   link(key,ids){
-   const trait=lensQualities().find(q=>lensId(q)===key);
+   const trait=manualTrait&&lensId(manualTrait)===key?manualTrait:lensQualities().find(q=>lensId(q)===key);
    if(!trait||paths.length!==original.length||
       paths.every(p=>!!p.lensLinks?.includes(key)===ids.has(p.id)))return;
+   keepManualPhoto();
    dnaRegistry.set(key,clone(trait));
    function update(p){
     const links=new Set(p.lensLinks||[]);
@@ -2168,7 +2201,8 @@ async function routeWorkspace(){
     // Mesh construction and plan measurements can run without a GPU.
     try{await loadGeometryTools()}catch{ /* The SVG plan is still available. */ }
     if(location.hash!=='#review'||bioLab.reviewing())return;
-    const study=studioStudy();
+    const study=await studioStudy();
+    if(location.hash!=='#review'||bioLab.reviewing())return;
     if(study)bioLab.review(study);
     else window.history.replaceState(null,'','#lab');
    }else if(!reviewing&&bioLab.reviewing())bioLab.endReview();

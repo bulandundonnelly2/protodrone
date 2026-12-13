@@ -3,6 +3,7 @@ import {icon,tool} from './layout.mjs';
 import {comparison,pathIds,reindex} from './comparison.mjs';
 import {nameOf,esc,credit,planView,engineering,description,testFor,exportReport} from './studio-report.mjs';
 import {studies} from './studies.mjs';
+import {guidePoint,featureTitle} from './photo-guide.mjs';
 
 const $=id=>document.getElementById('pd'+id);
 const press=(button,on)=>button.setAttribute('aria-pressed',String(on));
@@ -18,7 +19,7 @@ function knownStudy(t){
 function sourcePoint(trait){
   if(safeMark(trait.markedObservation))return trait.markedObservation;
   const a=knownStudy(trait)?.anchor;
-  return a?{x:a[0],y:a[1]}:null;
+  return a?{x:a[0],y:a[1]}:guidePoint(trait);
 }
 
 export function studioReview(study,{studio,redraw,fill}){
@@ -118,7 +119,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('OwnName').textContent=nameOf(ref);
     $('OwnName').classList.toggle('long',nameOf(ref).length>18);
     $('OwnLatin').textContent=ref?.scientific&&ref.scientific!==nameOf(ref)?ref.scientific:'';
-    $('OwnPoint').lastElementChild.textContent=t.quality;
+    $('OwnPoint').lastElementChild.textContent=featureTitle(t);
     $('OwnTitle').textContent=t.quality;
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
     $('OwnProposal').textContent=t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
@@ -302,6 +303,11 @@ export function studioReview(study,{studio,redraw,fill}){
   function context(t=trait){
     return {study,trait:t,ref:study.refs.get(t.referenceId),curated:knownStudy(t),pin:sourcePoint(t),
       comparison:comparisonModel,accepted,context,
+      saveTrace(guide){
+        t.notes={...t.notes,photoGuide:guide};
+        study.saveTrace(t.key,guide);
+        if(t===trait){$('OwnPoint').lastElementChild.textContent=featureTitle(t);mark()}
+      },
       research(){if(t!==trait)choose(t);inspect('links')}};
   }
   return {start,source,build,library,mark,draw,destroy,inspect,context};

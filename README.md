@@ -4,7 +4,7 @@ A biomimicry lab and editable drone concept studio for designers, biologists and
 
 ## Follow a biological idea into a design
 
-1. Select **Dragonfly → Trace adaptation → Play**. Follow the illustrated wing veins into two rails and diagonal braces. The last step pairs one editable arm outline with its 3D component. The four built-in overlays are explanatory drawings. For your own photos, use **Reference & links** to identify the observation and the associated paths.
+1. Select **Dragonfly → Trace adaptation → Play**. Follow the illustrated wing veins into two rails and diagonal braces. The last step pairs one editable arm outline with its 3D component. The four built-in overlays are explanatory drawings.
 2. Open **Experiment** at six cells per arm. Choose **Set current B as A**, then select ten cells on the plot. Compare the stock estimate and the thinnest web together. The initial A removes the selected adaptation while retaining other pinned features. The plot samples the selected parameter with the others held fixed.
 3. In **Checks**, try a 3 mm minimum web. This is an example threshold for exploring the design. Choose the warning to highlight the affected part. **Component masses** takes user-entered values in grams. Enter a drawing scale for uncalibrated Studio sketches.
 4. Use **Record test results** for physical measurements and conditions. Export CSV or transfer the study to Studio and save the project. Up to 80 readings are retained, with a plan identifier and the settings at the time of entry. **Present → Explode** separates copies of the rendered components and labels them during rotation.
@@ -35,7 +35,14 @@ Recognised symbols from older generated sketches can show these fittings too. Un
 3. Choose **Reference & links** to mark a point on the full photo or select plan curves and save manual associations. Photo marks, path links and test notes are part of the Studio project.
 4. Compare the current shape and **Baseline**. The influence slider previews a variation, leaving the accepted geometry unchanged. New sketches retain their displacement from the initial scaffold. Earlier files can compare separable details or use a clearly labelled curve comparison when the original displacement is unavailable.
 5. Open **Engineering review** for same-scale plans and whole-model measurements. Enter an assumed width for the accepted design to apply one scale to both shapes. Export a self-contained HTML report with that scale and the active comparison.
-6. **Return to studio** restores the same editing stage. Save the project before closing or refreshing. The review is a view of the open project and does not upload the model or call Gemini.
+6. **Return to studio** restores the same editing stage. Save the project before closing or refreshing. Opening the review keeps your model and photo on this device.
+
+### Trace a feature from your own photo
+
+1. Choose a trait in **Review in Biomimicry Lab → Trace adaptation**. **Observe** shows the full photo. Discovery can suggest lines for each visible trait. Check their alignment with **Edit trace**.
+2. For a project without lines, choose **Trace photo**. Drag over the feature to draw up to eight strokes. With a keyboard, focus the photo, move with the arrow keys, add points with Space and finish each stroke with Enter. Drawing works locally. The optional **Suggest trace** button sends the photo and feature description to the analysis service. Choose **Save trace**, then save your Studio project to keep the change.
+3. Select **Play**. **Abstract** simplifies the photo lines, or uses a labelled sketch diagram if the photo has no trace. **Apply** highlights the actual linked curves on your plan. Use **Reference & links** to correct or add associations. Drawing on the photo never changes the sketch.
+4. For a trait with a separately stored shape change, **Compare A** previews the selected change at zero influence. A component size control uses the accepted size as its baseline. These comparisons describe geometry only.
 
 The projected area is the union of orthographic mesh triangles over 640 rows. It includes the modelled parts and excludes construction lines and empty rotor circles. Linked curve lengths are sampled from the plan separately. These are concept geometry checks. Physical performance requires independent validation.
 

@@ -13,7 +13,7 @@ export function credit(ref){
   const link=checkedLink(ref.sourceUrl);
   return [esc(ref.name),esc(ref.artist),esc(ref.license),link&&'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Original source ↗</a>'].filter(Boolean).join(' · ');
 }
-export function planView(data,selected=new Set(),{detail=false,pick=false,box}={}){
+export function planView(data,selected=new Set(),{detail=false,pick=false,box,reveal=false}={}){
   const entries=data.paths.map((p,i)=>({p,q:data.samples[i],active:selected.has(p.id)}))
     .filter(v=>v.q.length>1&&(!detail||v.active));
   const bounds=box||extent(entries.map(e=>e.q));
@@ -32,7 +32,8 @@ export function planView(data,selected=new Set(),{detail=false,pick=false,box}={
     if(!guide&&!p.surfaceGroup&&Math.hypot(q[0][0]-q.at(-1)[0],q[0][1]-q.at(-1)[1])<.5){
       fills.push('<path d="'+shape+'Z" fill="'+(p.lab?.kind==='opening'?'#13201d':active?'#537b37':'#263733')+'"/>');
     }
-    outlines.push({active,markup:'<path d="'+shape+'" fill="none" vector-effect="non-scaling-stroke" stroke="'+c+'" stroke-width="'+(active?2.6:1.05)+'" '+(guide?'stroke-dasharray="5 4"':'')+'/>'});
+    const trace=active&&!guide&&reveal?'pathLength="1" class="pd-draw-link"':'';
+    outlines.push({active,markup:'<path d="'+shape+'" fill="none" vector-effect="non-scaling-stroke" stroke="'+c+'" stroke-width="'+(active?2.6:1.05)+'" '+(guide?'stroke-dasharray="5 4"':trace)+'/>'});
     if(pick)hits.push('<path data-curve="'+p.id+'" d="'+shape+'" stroke="transparent" fill="none" vector-effect="non-scaling-stroke" stroke-width="12"><title>Path '+p.id+'</title></path>');
   }
   for(const group of surfaces.values()){
