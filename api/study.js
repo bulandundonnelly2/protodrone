@@ -13,14 +13,15 @@ function read(value,max){
   return value.trim().replace(/\s+/g,' ');
 }
 function framing(subject,feature,angle){
-  const scene=subject+' '+feature;
-  if(/seal|pinniped/i.test(subject)&&/flipper|caudal|hind foot|hind feet/i.test(feature)&&!/foreflipper|front flipper/i.test(feature)){
+  const focus=feature.split(' · ')[0],scene=subject+' '+focus;
+  if(/\bseals?\b|pinniped/i.test(subject)&&/^(?:paired |webbed |spread )?(?:rear|hind) (?:flipper|foot|feet)/i.test(focus)){
     return 'A living seal swimming in open deep teal water. Show the taper of the rear torso and BOTH paired webbed hind flippers, naturally fanned, clearly separated with water between the tips. No overlapping flippers, no fish tail, no dorsal fin. Show the roots and the complete webbed outlines in focus. '+(angle==='auto'?'Camera directly overhead, body entering from the upper edge, flippers facing down.':angles[angle]);
   }
   if(angle!=='auto')return angles[angle];
-  if(/dorsal fin|bill taper|beak|rostrum/i.test(scene))return 'True side profile. Show the full base, both edges and the tip in crisp silhouette, surrounded by open negative space. No waterline cutting through the feature.';
+  if(/body (?:profile|taper|arch|silhouette)|fusiform|crescent silhouette|arched back/i.test(focus))return angles.profile+' Keep the entire body in frame, including head and tail.';
+  if(/dorsal fin|bill taper|beak|rostrum|profile of the bill/i.test(scene))return 'True side profile. Show the full base, both edges and the tip in crisp silhouette, surrounded by open negative space. No waterline cutting through the feature.';
   if(/veins?|venation|cells?|honeycomb|ribs|scales|feather/i.test(scene))return 'A perpendicular macro study of a small, legible group of neighbouring details with raking light, visible connections and natural imperfections.';
-  if(/wingspan|symmetr|paired/i.test(feature))return angles.overhead;
+  if(/wingspan|symmetr|paired/i.test(focus))return angles.overhead;
   return angles.auto;
 }
 function prompt(subject,feature,angle){
