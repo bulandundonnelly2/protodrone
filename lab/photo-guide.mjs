@@ -14,9 +14,43 @@ export function cleanGuide(input){
   return {label:short(input.label),rule:short(input.rule),lines};
 }
 
+// These checks can rule out an unusable outline. They cannot identify an
+// animal or confirm that a line corresponds to a particular anatomical part.
+export function guideIssue(guide,trait){
+  if(!guide)return '';
+  const points=guide.lines.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const span=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+  if(span<48)return 'The suggested trace covers too little of this photo.';
+  const label=[guide.label,trait?.quality,trait?.feature,trait?.description].join(' ');
+  const outline=/silhouette|contour|profile|triang|curved?|taper|outline|arched|rounded|\bfin\b|scallop|teardrop|serrat/i.test(label);
+  // Include diagonal pointers. The perpendicular spread distinguishes a
+  // straight axis from the two flanks of a silhouette at any rotation.
+  const [x,y]=points[0];
+  const [u,v]=points.reduce((a,b)=>Math.hypot(b[0]-x,b[1]-y)>Math.hypot(a[0]-x,a[1]-y)?b:a);
+  const spread=Math.max(...points.map(([a,b])=>Math.abs((a-x)*(v-y)-(b-y)*(u-x))))/(Math.hypot(u-x,v-y)||1);
+  if(outline&&spread<Math.max(6,span*.035))return 'The suggestion is a single line. It misses the outline.';
+  return '';
+}
+export function suggestedGuide(input,trait){
+  const guide=cleanGuide(input);
+  return guideIssue(guide,trait)?null:guide;
+}
+export function traceReference(trait){
+  const r=trait?.notes?.photoGuide?.reference;
+  if(typeof r?.image!=='string'||r.image.length>2800000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(r.image))return null;
+  const str=s=>typeof s==='string'?s.slice(0,500):'';
+  return {image:r.image,name:str(r.name),artist:str(r.artist),license:str(r.license),sourceUrl:str(r.sourceUrl)};
+}
+export function referenceQuery(ref,trait){
+  const subject=ref?.english||ref?.scientific||'';
+  const detail=(guideFor(trait)?.label||cleanGuide(trait?.guide)?.label||trait?.traceLabel||
+    (trait?.kind==='Visual character'?trait.quality:'')||'').replace(/\b(silhouette|profile|contour|outline)\b/gi,'').trim();
+  return [subject,detail].filter(Boolean).join(' ').trim().slice(0,120);
+}
 export function guideFor(trait){
   const saved=trait?.notes?.photoGuide;
-  return saved?.hidden===true?null:cleanGuide(saved)||cleanGuide(trait?.guide);
+  if(saved?.hidden||saved?.reference&&!traceReference(trait))return null;
+  return cleanGuide(saved)||suggestedGuide(trait?.guide,trait);
 }
 export function guidePoint(trait){
   const lines=guideFor(trait)?.lines;
@@ -25,12 +59,24 @@ export function guidePoint(trait){
   return {x:(line[i][0]+line[j][0])/2000,y:(line[i][1]+line[j][1])/2000};
 }
 export const guidePath=q=>'M'+q.map(([x,y])=>x+' '+y).join('L');
+// Zoom about a point that keeps both ends in frame, even near a photo edge.
+export function traceFocus(guide){
+  const pts=guide.lines.flat();
+  const bounds=[0,1].map(i=>{
+    const values=pts.map(p=>p[i]/1000);
+    return [Math.min(...values),Math.max(...values)];
+  });
+  const scale=Math.min(2.8,.68/Math.max(...bounds.map(([l,r])=>r-l)));
+  if(scale<=1.1)return null;
+  const origin=bounds.map(([l,r])=>Math.min(1,Math.max(0,((l+r)*scale/2-.5)/(scale-1))));
+  return {scale,origin};
+}
 export function guideOverlay(lines){
   return `<svg class="pd-guide" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">${lines.map((q,i)=>
     `<path d="${guidePath(q)}" pathLength="1" style="animation-delay:${i*.12}s"/>`).join('')}</svg>`;
 }
 export function featureTitle(trait){
-  return guideFor(trait)?.label||trait.quality;
+  return guideFor(trait)?.label||cleanGuide(trait?.guide)?.label||trait.traceLabel||trait.quality;
 }
 export function ruleTitle(trait){
   const guide=guideFor(trait);
@@ -67,9 +113,22 @@ function toFrame(lines){
   const k=Math.min(288/(w||1),124/(h||1));
   return lines.map(q=>q.map(([x,y])=>[+(160+(x-l-w/2)*k).toFixed(2),+(80+(y-t-h/2)*k).toFixed(2)]));
 }
+export function sideProfile(view,ids){
+  if(ids?.size!==1)return null;
+  return view.group?.children.find(m=>m.userData.sideProfile&&m.userData.sourceIds?.some(id=>ids.has(id)))?.userData.sideProfile||null;
+}
+export function profileDiagram(profile,reveal){
+  const [root,crest]=toFrame([profile.map(([x,z])=>[x,-z]),profile.map(([x,,z])=>[x,-z])]);
+  return `<svg class="pd-plan pd-side" viewBox="0 0 320 160" role="img" aria-label="Side profile of the linked raised feature">
+    <path d="${guidePath([...crest,...root.slice().reverse()])}Z" fill="#b6f46622"/>
+    <path d="${guidePath(root)}" fill="none" stroke="#a0bab4" stroke-dasharray="3 2"/>
+    <path d="${guidePath(crest)}" fill="none" stroke="#c6ff77" stroke-linecap="round" stroke-linejoin="round" ${reveal?'pathLength="1" class="pd-draw-link"':''}/></svg>`;
+}
 export function abstractDiagram(guide,view,ids,aspect=1){
   // Uncalibrated source coordinates must retain the photo's aspect ratio.
+  const profile=sideProfile(view,ids);
   const source=guide?guide.lines.map(q=>q.map(([x,y])=>[x*aspect,y])):
+    profile?[profile.map(([x,,z])=>[x,-z])]:
     view.samples.filter((q,i)=>ids.has(view.paths[i].id)&&q.length>1).slice(0,16)
       .map(q=>q.filter((_,i)=>i%Math.max(1,Math.ceil(q.length/90))===0||i===q.length-1).map(([x,y])=>[x,-y]));
   if(!source.length)return '<div class="wb-no-photo">Choose a feature and link it to your sketch.</div>';

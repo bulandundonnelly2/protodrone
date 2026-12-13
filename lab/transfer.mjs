@@ -1,7 +1,7 @@
 import {esc,credit as referenceCredit,nameOf,planView,testFor} from './studio-report.mjs';
 import {credit} from './layout.mjs';
 import {studies} from './studies.mjs';
-import {abstractDiagram,guideOverlay,guideFor,ruleTitle,featureTitle} from './photo-guide.mjs';
+import {abstractDiagram,guideOverlay,guideFor,ruleTitle,featureTitle,guideIssue,cleanGuide,traceReference} from './photo-guide.mjs';
 import {pathIds} from './comparison.mjs';
 
 // Illustrated anatomical guides on the bundled photographs. Coordinates are
@@ -30,12 +30,16 @@ export function narrative(ctx){
   const {trait,ref,curated,pin}=ctx;
   const key=curated?Object.keys(studies).find(key=>studies[key]===curated):null;
   const guide=guideFor(trait);
+  const alternate=traceReference(trait);
+  const issue=!guide&&!trait.notes?.photoGuide&&(guideIssue(cleanGuide(trait.guide),trait)||
+    (trait.traceLabel?'The feature needs a clearer view.':''));
   const connection=pathIds(trait).size;
   const feature=curated?.feature||featureTitle(trait);
   const description=trait.feature||trait.notes?.observation||'';
   return {key,custom:!key,guide,canEdit:!!(ref?.image&&trait.key&&!key),
-    origin:trait.notes?.photoGuide?'Saved trace':'Suggested trace',
-    name:nameOf(ref),latin:ref?.scientific,photo:ref?.image,credit:referenceCredit(ref),
+    issue,origin:alternate?'Saved trace · alternate view':trait.notes?.photoGuide?'Saved trace':'Suggested trace',
+    name:nameOf(ref),latin:ref?.scientific,photo:alternate?.image||ref?.image,
+    credit:alternate?'Trace photo · '+referenceCredit(alternate):referenceCredit(ref),
     feature,part:trait.quality,observation:description,
     rule:curated?principles[key][0]:ruleTitle(trait),
     transfer:curated?.transfer||trait.translation||trait.explanation||'Use the contour to choose a shape or proportion to explore.',

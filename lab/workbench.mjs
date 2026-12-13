@@ -1,5 +1,6 @@
 import {icon,tool} from './layout.mjs';
 import {editGuide} from './trace-editor.mjs';
+import {sideProfile,profileDiagram,traceFocus} from './photo-guide.mjs';
 import {preview} from './viewer.mjs';
 import {buildAirframe} from './model.mjs';
 import {esc,planView} from './studio-report.mjs';
@@ -55,6 +56,7 @@ const template=`
 
 function traceText(n){
   const tools=n.custom?`<div class="wb-source-actions">
+      ${n.canEdit?'<button id="wbFind">'+icon('cross')+'Find clearer photo</button>':''}
       ${n.canEdit?'<button id="wbDraw">'+icon('pen')+(n.guide?'Edit trace':'Trace photo')+'</button>':''}
       <button id="wbLinks">Reference &amp; links ${icon('link')}</button>
     </div>`:'';
@@ -62,7 +64,7 @@ function traceText(n){
     <div class="wb-eyebrow">${icon('cross')} <span id="wbPhase"></span></div>
     <div id="wbImage"></div>
     <div class="wb-copy"><div id="wbSourceHint" class="wb-guide-hint" hidden></div><h2 id="wbHeading"></h2><p id="wbLine"></p>
-      ${tools}<div class="wb-credit">${n.credit}</div></div>
+      ${tools}<div class="wb-credit" id="wbCredit">${n.credit}</div></div>
     </div>
     <div class="wb-timeline">
       <div class="wb-steps" role="group" aria-label="Biological translation">
@@ -221,11 +223,16 @@ export function workbench(host,fill){
     const hint=$('SourceHint');
     hint.hidden=!n.custom;
     if(n.custom){
-      hint.textContent=[n.guide?n.origin:n.canEdit?'Trace this feature on the photo':n.pin?'Marked observation':'Observation',
+      hint.textContent=[n.guide?n.origin:n.issue?'Check the photo':n.canEdit?'Trace this feature on the photo':n.pin?'Marked observation':'Observation',
         n.guide?'Simplified photo trace':'Sketch abstraction',ids.size+' linked · plan view'][phase];
       if($('Draw'))$('Draw').hidden=phase!==0;
+      if($('Find')){
+        $('Find').hidden=phase!==0;
+        $('Find').classList.toggle('wb-primary',!n.guide);
+        $('Find').parentElement.classList.toggle('wb-traced',!!n.guide);
+      }
     }
-    $('Line').textContent=[n.observation,n.transfer,n.proposal||n.limit][phase];
+    $('Line').textContent=[n.issue?n.issue+' Use a photo with a clear edge or trace the feature by hand.':n.observation,n.transfer,n.proposal||n.limit][phase];
     const image=$('Image');
     if(image.dataset.step!==String(phase)||phase===1){
       image.innerHTML=phase===0?photo(n):phase===1?principle(n,version,ids):'';
@@ -236,6 +243,7 @@ export function workbench(host,fill){
   }
   function stop(){
     clearInterval(playing);playing=null;
+    $('Image')?.classList.remove('wb-playing');
     if($('Play'))$('Play').innerHTML='Play '+icon('arrow');
   }
   function step(i){
@@ -246,6 +254,13 @@ export function workbench(host,fill){
     if(playing){stop();return}
     delete $('Image').dataset.step;
     step(0);$('Play').textContent='Pause';
+    const focus=n.custom&&n.guide&&traceFocus(n.guide);
+    if(focus){
+      const image=$('Image');
+      image.style.setProperty('--wb-zoom',focus.scale);
+      image.style.setProperty('--wb-origin',focus.origin.map(v=>v*100+'%').join(' '));
+      image.classList.add('wb-playing');
+    }
     playing=setInterval(()=>{step(phase+1);if(phase===2)stop()},3400);
   }
   function showChecks(){
@@ -362,7 +377,7 @@ export function workbench(host,fill){
     $('Reset').hidden=plan;
     $('Base').querySelector('span').textContent=viewA?'Show B':'Compare A';
     $('Caption').textContent=row?row.title+' · '+row.value:
-      (viewA?'A · '+variantName(controls,anchor):tab==='Trace'?ids.size+' linked paths · '+(plan?'Plan view':isolated?'Component detail':'Drag to rotate'):'B · '+currentName());
+      (viewA?'A · '+variantName(controls,anchor):tab==='Trace'?ids.size+' linked '+(ids.size===1?'path':'paths')+' · '+(plan?'Plan view':isolated?'Component detail':'Drag to rotate'):'B · '+currentName());
     const issues=stats.warnings.length;
     $('Flags').hidden=viewA||tab==='Checks';
     $('Flags').dataset.warn=!!issues;
@@ -380,9 +395,12 @@ export function workbench(host,fill){
     if(tab==='Trace'&&phase===2){
       const diagram=$('Image');
       if(n.custom&&ids.size){
-        diagram.innerHTML=planView(v,ids,{reveal:reveal===true});
-        $('SourceHint').textContent=viewA&&!hasCurves?'A · Linked details removed':ids.size+' linked · plan view';
-        $('Line').textContent=viewA&&!hasCurves?'Compare this outline with B to see the details added for this feature.':n.proposal;
+        const profile=sideProfile(v,ids);
+        diagram.innerHTML=profile?profileDiagram(profile,reveal===true):planView(v,ids,{reveal:reveal===true});
+        $('SourceHint').textContent=viewA&&!hasCurves?'A · Linked details removed':profile?'Side profile · solid model':ids.size+' linked · plan view';
+        $('Heading').textContent=profile?n.feature:n.part;
+        $('Line').textContent=profile?'The green curve follows the crest of the raised feature. The dashed line shows where it joins the body.':
+          viewA&&!hasCurves?'Compare this outline with B to see the details added for this feature.':n.proposal;
       }else diagram.innerHTML=tracePlan(v,linkedIds(source,v,true));
     }
   }
@@ -404,15 +422,18 @@ export function workbench(host,fill){
       el.innerHTML=traceText(n);
       photoSize.observe($('Image'));
       $('Play').onclick=play;
-      if($('Draw'))$('Draw').onclick=()=>{
+      const edit=find=>{
         stop();
         editGuide(dialog,source,()=>{
           source=ctx.context(source.trait);n=narrative(source);
+          $('Credit').innerHTML=n.credit;
           $('Draw').innerHTML=icon('pen')+(n.guide?'Edit trace':'Trace photo');
           delete $('Image').dataset.step;
           showPhase();
-        });
+        },find);
       };
+      if($('Draw'))$('Draw').onclick=()=>edit(false);
+      if($('Find'))$('Find').onclick=()=>edit(true);
       if($('Links'))$('Links').onclick=()=>{
         const inspect=source.research;
         close();inspect();

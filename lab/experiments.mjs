@@ -3,6 +3,7 @@ import {extent,pathIds,reindex} from './comparison.mjs';
 import {groupLabParts} from './component-paths.mjs';
 import {components,resizeParts,sampleOutline,analyse} from './design-checks.mjs';
 import {studies} from './studies.mjs';
+import {sideProfile} from './photo-guide.mjs';
 
 export function labPlan(paths){
   const grouped=groupLabParts(paths.map((p,i)=>({...p,id:i+1})));
@@ -84,7 +85,10 @@ export function metrics(ctx,view,control,stats=analyse(view,ctx.book)){
   }else if(samples.length){
     result.push(['Curve length',samples.reduce((v,q)=>v+length(q),0)*s,unit]);
   }
-  if(box)result.push(['Selected width',box.width*s,unit],['Selected length',box.length*s,unit]);
+  const profile=sideProfile(view,control?.ids);
+  if(profile)result.push(['Max. rise',Math.max(...profile.map(([,base,top])=>top-base))*s,unit],
+    ['Attachment chord',profile.at(-1)[0]*s,unit]);
+  else if(box)result.push(['Selected width',box.width*s,unit],['Selected length',box.length*s,unit]);
   result.push(['Overall width',stats.box?stats.box.w*s:null,unit]);
   if(stats.pair)result.push(['Rotor gap',stats.pair.gap*s,unit]);
   return result;

@@ -3,7 +3,7 @@ import {icon,tool} from './layout.mjs';
 import {comparison,pathIds,reindex} from './comparison.mjs';
 import {nameOf,esc,credit,planView,engineering,description,testFor,exportReport} from './studio-report.mjs';
 import {studies} from './studies.mjs';
-import {guidePoint,featureTitle} from './photo-guide.mjs';
+import {guidePoint,featureTitle,traceReference} from './photo-guide.mjs';
 
 const $=id=>document.getElementById('pd'+id);
 const press=(button,on)=>button.setAttribute('aria-pressed',String(on));
@@ -19,7 +19,7 @@ function knownStudy(t){
 function sourcePoint(trait){
   if(safeMark(trait.markedObservation))return trait.markedObservation;
   const a=knownStudy(trait)?.anchor;
-  return a?{x:a[0],y:a[1]}:guidePoint(trait);
+  return a?{x:a[0],y:a[1]}:traceReference(trait)?null:guidePoint(trait);
 }
 
 export function studioReview(study,{studio,redraw,fill}){
