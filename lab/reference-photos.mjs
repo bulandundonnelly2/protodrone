@@ -57,7 +57,7 @@ async function sample(item){
 }
 
 export async function bestPhotos(items,{query,focus,objective,review,isCurrent,analyse}){
-  const tiles=distinctViews((await Promise.all(items.slice(0,12).map(sample))).filter(Boolean));
+  const tiles=distinctViews((await Promise.all(items.filter(item=>subjectMatches(item,query)).slice(0,12).map(sample))).filter(Boolean));
   if(!isCurrent()||!tiles.length)return {picks:[],reviewed:false};
   const local=tiles.slice(0,3).map(v=>v.item);
   if(!review)return {picks:local,reviewed:false};
@@ -69,7 +69,8 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
     ctx.font='bold 20px sans-serif';ctx.fillStyle='white';ctx.fillText(String(j+1),x+127,y+272);
   });
   try{
-    const data=await analyse({mode:'curate',topic:query,objective,lens:focus,image:sheet.toDataURL('image/jpeg',.88)});
+    const data=await analyse({mode:'curate',topic:query,objective,lens:focus,
+      titles:tiles.map(v=>v.item.name.slice(0,140)),image:sheet.toDataURL('image/jpeg',.88)});
     // An explicit empty review means the visible evidence was insufficient.
     // Only a service failure may fall back to local, visibly unverified picks.
     const picks=[],seen=new Set();
@@ -80,4 +81,21 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
     }
     return {picks,reviewed:true};
   }catch{return {picks:local,reviewed:false,unavailable:true}}
+}
+// "Dolphin dorsal fin" must match the subject, not just "dorsal fin".
+// Keep feature-only searches and technical names (e.g. named trains) valid.
+export function subjectMatches(item,query){
+  const words=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+  const detail=/^(?:the|in|of|on|and|a|an|view|front|side|top|down|photo|photograph|close|up|macro|detail|profile|silhouette|contour|dorsal|ventral|fin|flipper|wing|vein|venation|structure|pattern|edge|leading|trailing|notch|tail|feather|scales?|skin|beak|texture|flight|flying|surface|lateral|upper|lower|full|length|curved|outline|shape|tip|spine|body|swept|vertical|horizontal)s?$/;
+  const terms=words(query);
+  if(terms.length<2||!terms.some(t=>detail.test(t))||/shinkansen|bullet train|新幹線/i.test(query))return true;
+  const subjects=terms.filter(t=>!detail.test(t)&&t.length>1);
+  if(!subjects.length)return true;
+  const name=words(item.name);
+  const matches=terms=>subjects.some(s=>terms.some(w=>s===w||s+'s'===w||s===w+'s'));
+  if(matches(name))return true;
+  // Do not let a different named subject through just because it shares the
+  // requested anatomy. Allow descriptions for non-descriptive file names.
+  if(name.some(t=>detail.test(t)&&terms.includes(t)))return false;
+  return matches(words(String(item.i.extmetadata?.ImageDescription?.value||'').slice(0,1200)));
 }
