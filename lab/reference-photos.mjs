@@ -40,12 +40,23 @@ export function distinctViews(candidates){
   return chosen;
 }
 
-async function sample(item){
+// The unqualified Commons term "seal" also retrieves official emblems.
+// Keep explicit searches (including a particular species or object) intact.
+export function photoTerms(query,specific){
+  if(/^seals?$/i.test(query))return ['harbour seal','grey seal'];
+  return specific?[query,specific]:[query];
+}
+
+async function sample(item,signal){
+  if(signal?.aborted)return null;
   const im=new Image();
   im.crossOrigin='anonymous';im.src=item.i.thumburl||item.i.url;
+  const stop=()=>im.removeAttribute('src');
+  signal?.addEventListener('abort',stop,{once:true});
   let timer;
   try{
     await Promise.race([im.decode(),new Promise((_,fail)=>{timer=setTimeout(fail,4500)})]);
+    if(signal?.aborted)return null;
     if(Math.max(im.naturalWidth,im.naturalHeight)<220)return null;
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=64;
@@ -53,14 +64,17 @@ async function sample(item){
     ctx.drawImage(im,0,0,64,64);
     const stats=previewStats(ctx.getImageData(0,0,64,64).data);
     return {im,item,stats,rank:item.score+stats.score};
-  }catch{return null}finally{clearTimeout(timer)}
+  }catch{stop();return null}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
 }
 
-export async function bestPhotos(items,{query,focus,objective,review,isCurrent,analyse}){
-  const tiles=distinctViews((await Promise.all(items.filter(item=>subjectMatches(item,query)).slice(0,12).map(sample))).filter(Boolean));
+export async function bestPhotos(items,{query,focus,objective,review,isCurrent,analyse,signal,onLocal}){
+  const tiles=distinctViews((await Promise.all(items.filter(item=>subjectMatches(item,query)).slice(0,12).map(item=>sample(item,signal)))).filter(Boolean));
   if(!isCurrent()||!tiles.length)return {picks:[],reviewed:false};
   const local=tiles.slice(0,3).map(v=>v.item);
   if(!review)return {picks:local,reviewed:false};
+  onLocal?.(local);
+  if(!isCurrent())return;
   const sheet=document.createElement('canvas');sheet.width=1120;sheet.height=840;
   const ctx=sheet.getContext('2d');ctx.fillStyle='#161d1b';ctx.fillRect(0,0,sheet.width,sheet.height);
   tiles.forEach(({im},j)=>{
@@ -70,7 +84,8 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
   });
   try{
     const data=await analyse({mode:'curate',topic:query,objective,lens:focus,
-      titles:tiles.map(v=>v.item.name.slice(0,140)),image:sheet.toDataURL('image/jpeg',.88)});
+      titles:tiles.map(v=>v.item.name.slice(0,140)),image:sheet.toDataURL('image/jpeg',.88)},signal);
+    if(!isCurrent())return;
     // An explicit empty review means the visible evidence was insufficient.
     // Only a service failure may fall back to local, visibly unverified picks.
     const picks=[],seen=new Set();
@@ -80,7 +95,7 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
       if(picks.length===3)break;
     }
     return {picks,reviewed:true};
-  }catch{return {picks:local,reviewed:false,unavailable:true}}
+  }catch{if(isCurrent())return {picks:local,reviewed:false,unavailable:true}}
 }
 // "Dolphin dorsal fin" must match the subject, not just "dorsal fin".
 // Keep feature-only searches and technical names (e.g. named trains) valid.

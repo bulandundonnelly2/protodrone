@@ -41,6 +41,8 @@ Recognised symbols from older generated sketches can show these fittings too. Un
 
 **Find best views** shows at most three Commons photographs. The browser compares contrast, detail and similarity. By default **Check public previews with Gemini** sends a sheet of up to twelve public thumbnails and the search terms for visual review. Switch it off for local ranking. No uploaded photograph goes into this search. An empty visual review leaves the list empty. A service failure shows local picks.
 
+To change subjects, type a new search and press **Enter** or **Find best views**. Typing cancels the previous search. **Back to current photo** restores the previous selection and its analysis. During a review, **Show local picks now** displays the browser’s shortlist immediately. Studio also uses that shortlist if the review takes longer than nine seconds.
+
 For a small, hidden or poorly traced feature, choose **Find clearer photo** in Trace. Search for the subject and the feature together, or upload another angle. **Use & trace** analyses the chosen public image. Check the result, then **Save trace** to keep that view and its credit with this feature. The original source and sketch links stay in the project.
 
 1. Choose a trait in **Review in Biomimicry Lab → Trace adaptation**. **Observe** shows the full photo. Discovery can suggest lines for each visible trait. Check their alignment with **Edit trace**.

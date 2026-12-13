@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {previewStats,distinctViews,subjectMatches} from '../lab/reference-photos.mjs';
+import {previewStats,distinctViews,subjectMatches,bestPhotos,photoTerms} from '../lab/reference-photos.mjs';
 import {cleanGuide,guideFor,guidePoint,referenceQuery,traceFocus,sideProfile,profileDiagram,traceReference} from '../lab/photo-guide.mjs';
 import {narrative,photo} from '../lab/transfer.mjs';
 import {metrics} from '../lab/experiments.mjs';
@@ -10,6 +10,37 @@ const trait={quality:'Functional geometry',feature:'A triangular dorsal fin',key
   guide:{label:'Dorsal fin silhouette',rule:'Raise a surface',lines:[[[442,310],[442,375],[442,423]]]}};
 const ref={english:'Dolphin',image:'data:image/jpeg;base64,AAAA'};
 const good={...trait.guide,lines:[[[350,550],[400,460],[425,330],[467,482],[575,527]]]};
+test('a generic seal query looks for wildlife and specific subjects keep their own search terms',()=>{
+  assert.deepEqual(photoTerms('Seal','Seal side view'),['harbour seal','grey seal']);
+  assert.deepEqual(photoTerms('elephant seal','elephant seal side view'),['elephant seal','elephant seal side view']);
+  assert.deepEqual(photoTerms('wax seal',''),['wax seal']);
+  assert.deepEqual(photoTerms('owl','owl macro'),['owl','owl macro']);
+});
+
+test('local picks are available during review and cancelled reviews never republish them',async t=>{
+  const data=new Uint8ClampedArray(64*64*4);
+  data.fill(255,data.length/2);
+  const ctx={drawImage(){},fillRect(){},fillText(){},getImageData:()=>({data})};
+  globalThis.document={createElement:()=>({getContext:()=>ctx,toDataURL:()=>''})};
+  globalThis.Image=class {naturalWidth=480;naturalHeight=320;async decode(){}};
+  t.after(()=>{delete globalThis.document;delete globalThis.Image});
+  const item={name:'Harbour seal',i:{url:'seal.jpg'},score:1};
+  for(const failed of [false,true]){
+    const controller=new AbortController(),{signal}=controller;
+    const started=Promise.withResolvers(),review=Promise.withResolvers();
+    let local;
+    const pending=bestPhotos([item],{query:'seal',review:true,signal,isCurrent:()=>!signal.aborted,
+      onLocal:picks=>{local=picks},
+      analyse:(payload,actualSignal)=>{started.resolve(actualSignal);return review.promise}});
+    assert.equal(await started.promise,signal);
+    assert.deepEqual(local,[item]);
+    controller.abort();
+    if(failed)review.reject(Error('Cancelled'));
+    else review.resolve({picks:[{id:1,tip:'Late result'}]});
+    assert.equal(await pending,undefined);
+  }
+});
+
 test('a similar feature on a different named subject is not a match',()=>{
   const match=(name,query)=>subjectMatches({name,i:{}},query);
   assert.equal(match('Harbor porpoise dorsal fin','Dolphin dorsal fin'),false);
