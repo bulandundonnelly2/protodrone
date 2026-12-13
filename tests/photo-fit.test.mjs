@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {previewStats,distinctViews} from '../lab/reference-photos.mjs';
+import {previewStats,distinctViews,subjectMatches} from '../lab/reference-photos.mjs';
 import {cleanGuide,guideFor,guidePoint,referenceQuery,traceFocus,sideProfile,profileDiagram,traceReference} from '../lab/photo-guide.mjs';
 import {narrative,photo} from '../lab/transfer.mjs';
 import {metrics} from '../lab/experiments.mjs';
@@ -10,6 +10,15 @@ const trait={quality:'Functional geometry',feature:'A triangular dorsal fin',key
   guide:{label:'Dorsal fin silhouette',rule:'Raise a surface',lines:[[[442,310],[442,375],[442,423]]]}};
 const ref={english:'Dolphin',image:'data:image/jpeg;base64,AAAA'};
 const good={...trait.guide,lines:[[[350,550],[400,460],[425,330],[467,482],[575,527]]]};
+test('a similar feature on a different named subject is not a match',()=>{
+  const match=(name,query)=>subjectMatches({name,i:{}},query);
+  assert.equal(match('Harbor porpoise dorsal fin','Dolphin dorsal fin'),false);
+  assert.equal(match('Notches on a dolphin dorsal fin','Dolphin dorsal fin'),true);
+  assert.equal(match('Damselfly wing','Dragonfly wing'),false);
+  assert.equal(match('Harbor porpoise dorsal fin','Dorsal fin'),true);
+  assert.equal(match('N700 series','Shinkansen side view'),true);
+  assert.equal(referenceQuery({english:'Dolphin dorsal fin'},trait),'Dolphin dorsal fin');
+});
 
 test('reject a pointer in place of an automatic outline, including in old projects',()=>{
   assert.equal(guideFor(trait),null);
@@ -74,7 +83,11 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
   process.env.GEMINI_API_KEY='fixture';
   t.after(()=>{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key});
   let response={picks:[1,2,3,4,5].map(id=>({id,tip:'Check the outline'}))};
-  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(response)}]}}]})}));
+  let requestBody;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    requestBody=JSON.parse(options.body);
+    return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(response)}]}}]})};
+  });
   const request=mode=>handler({method:'POST',headers:{},body:{mode,image:ref.image,topic:trait.feature}},
     {setHeader(){},json:x=>x});
   assert.equal((await request('curate')).picks.length,3);
@@ -84,6 +97,12 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
   assert.equal((await request('trace')).guide,null);
   response={qualities:[trait]};
   const result=await request('qualities');
+  const schema=requestBody.generationConfig.responseSchema;
+  for(const field of ['qualities','visualQualities']){
+    const item=schema.properties[field].items;
+    assert.ok(item.required.includes('guide'));
+    assert.ok(item.properties.guide.nullable);
+  }
   assert.equal(result.qualities[0].guide,null);
   assert.equal(result.qualities[0].traceLabel,trait.guide.label);
 });

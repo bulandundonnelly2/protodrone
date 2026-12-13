@@ -45,7 +45,7 @@ export function referenceQuery(ref,trait){
   const subject=ref?.english||ref?.scientific||'';
   const detail=(guideFor(trait)?.label||cleanGuide(trait?.guide)?.label||trait?.traceLabel||
     (trait?.kind==='Visual character'?trait.quality:'')||'').replace(/\b(silhouette|profile|contour|outline)\b/gi,'').trim();
-  return [subject,detail].filter(Boolean).join(' ').trim().slice(0,120);
+  return (subject.toLowerCase().includes(detail.toLowerCase())?subject:[subject,detail].filter(Boolean).join(' ')).trim().slice(0,120);
 }
 export function guideFor(trait){
   const saved=trait?.notes?.photoGuide;
