@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import analyse from '../api/analyse.js';
 import {cleanGuide,guideFor,guidePoint,simplify} from '../lab/photo-guide.mjs';
-import {narrative,photo,principle,linkedIds} from '../lab/transfer.mjs';
+import {narrative,photo,linkedIds} from '../lab/transfer.mjs';
 import {planView} from '../lab/studio-report.mjs';
 import {comparison} from '../lab/comparison.mjs';
 import {studyControls,trial,metrics} from '../lab/experiments.mjs';
@@ -35,17 +35,13 @@ test('per-trait corrections survive a JSON round trip and can hide a suggestion'
   assert.deepEqual(guideFor(trait),guide);
 });
 
-test('a custom source, its abstraction and its linked plan are distinct',()=>{
+test('original photos remain unmarked even with a legacy guide and linked plan',()=>{
   const n=narrative(context),ids=linkedIds(context,view);
   assert.equal(n.name,'Damselfly');
   assert.equal(n.rule,guide.rule);
   assert.equal(n.origin,'Suggested trace');
-  assert.match(photo(n),/M100 700L300 540L600 300/);
-  n.aspect=2;
-  const diagram=principle(n,view,ids);
-  assert.match(diagram,/pd-abstract/);
-  assert.match(diagram,/M16 137.6L304 22.4/);
-  assert.doesNotMatch(diagram,/pd-plan/);
+  assert.match(photo(n),/data:image\/png/);
+  assert.doesNotMatch(photo(n),/<svg|<i |<path/);
   const plan=planView(view,ids);
   assert.match(plan,/pd-plan/);
   assert.equal(plan.match(/#c6ff77/g).length,2);
@@ -56,8 +52,6 @@ test('missing guides never fabricate anatomical marks or links',()=>{
   const n=narrative({...context,trait:{...trait,guide:undefined}});
   assert.ok(n.canEdit);
   assert.doesNotMatch(photo(n),/<svg|<i style/);
-  assert.match(principle(n,view,new Set([12])),/from linked sketch curves/);
-  assert.match(principle(n,view,new Set()),/link it to your sketch/);
   assert.ok(!narrative({...context,ref:{}}).canEdit);
 });
 
@@ -74,7 +68,7 @@ test('a zero-influence comparison removes only the selected detail and keeps the
   assert.deepEqual(row,['Overall width',0,'u']);
 });
 
-test('discovery and explicit re-tracing use the same validated photo coordinates',async t=>{
+test('discovery keeps feature text only and tracing requires a generated study',async t=>{
   const key=process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY='fixture';
   t.after(()=>{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key});
@@ -84,16 +78,21 @@ test('discovery and explicit re-tracing use the same validated photo coordinates
     calls.push(JSON.parse(opts.body));
     return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(response)}]}}]})};
   });
-  const request=(mode,image=ref.image)=>analyse({body:{mode,topic:trait.feature,image},headers:{},method:'POST'},
+  const request=(mode,image=ref.image,source)=>analyse({body:{mode,topic:trait.feature,image,source},headers:{},method:'POST'},
     {setHeader(){},status(code){this.code=code;return this},json(data){return {status:this.code||200,data}}});
   const {data}=await request('qualities');
-  assert.deepEqual(data.qualities[0].guide,guide);
-  assert.deepEqual(data.visualQualities[0].guide,guide);
+  for(const trait of [data.qualities[0],data.visualQualities[0]]){
+    assert.equal(trait.traceLabel,guide.label);
+    assert.equal(trait.traceRule,guide.rule);
+    assert.equal(trait.guide,undefined);
+  }
+  const study=()=>request('trace','data:image/jpeg;base64,BBBB','gemini-study');
+  assert.equal((await request('trace')).status,400);
   response={guide};
-  assert.deepEqual((await request('trace')).data,{guide});
-  assert.match(calls[1].system_instruction.parts[0].text,/original photograph/i);
+  assert.deepEqual((await study()).data,{guide});
+  assert.match(calls[1].system_instruction.parts[0].text,/AI-generated study/i);
   response={guide:{lines:[[[1,2],[1200,44]]]}};
-  assert.deepEqual((await request('trace')).data,{guide:null});
+  assert.deepEqual((await study()).data,{guide:null});
   assert.equal((await request('trace','')).status,400);
   assert.equal(calls.length,3);
 });

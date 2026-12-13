@@ -65,6 +65,7 @@ export function start(studio){
   function links(source,build){
     const action=(page,title,name)=>{
       const b=document.createElement('button');b.className='pd-work';
+      if(page==='Trace')b.title='Create or reopen a Gemini study using the subject and feature text';
       b.dataset.work=page;b.innerHTML=icon(name)+title;b.onclick=()=>show(page);
       return b;
     };

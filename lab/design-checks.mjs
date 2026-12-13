@@ -1,3 +1,4 @@
+import {readStudies} from './trace-study.mjs';
 import {area,points} from './geometry.mjs';
 import {inside,intersects,openPoints,acceptedHoles} from './outlines.mjs';
 import {transformPath} from './component-paths.mjs';
@@ -13,7 +14,7 @@ export function readBook(data){
   }
   const results=(Array.isArray(data?.results)?data.results:[]).slice(-80).map(item=>
     Object.fromEntries(['date','design','variant','metric','reading','unit','conditions','geometry','settings'].map(k=>[k,text(item?.[k])])));
-  return {masses,results,scale:finite(data?.scale,.001,1000,null),minimum:finite(data?.minimum,.01,1000,2)};
+  return {masses,results,studies:readStudies(data?.studies),scale:finite(data?.scale,.001,1000,null),minimum:finite(data?.minimum,.01,1000,2)};
 }
 export function sampleOutline(p){
   if(p.kind!=='ellipse')return points(p);

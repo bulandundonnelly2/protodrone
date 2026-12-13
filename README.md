@@ -4,7 +4,7 @@ A biomimicry lab and editable drone concept studio for designers, biologists and
 
 ## Follow a biological idea into a design
 
-1. Select **Dragonfly → Trace adaptation → Play**. Follow the illustrated wing veins into two rails and diagonal braces. The last step pairs one editable arm outline with its 3D component. The four built-in overlays are explanatory drawings.
+1. Select **Dragonfly → Trace adaptation → Play**. Watch the lines emerge on a generated study of wing veins, then compare the pattern with the editable arm rails and braces. Expand **Original photos & research** to inspect the real subject and its sources.
 2. Open **Experiment** at six cells per arm. Choose **Set current B as A**, then select ten cells on the plot. Compare the stock estimate and the thinnest web together. The initial A removes the selected adaptation while retaining other pinned features. The plot samples the selected parameter with the others held fixed.
 3. In **Checks**, try a 3 mm minimum web. This is an example threshold for exploring the design. Choose the warning to highlight the affected part. **Component masses** takes user-entered values in grams. Enter a drawing scale for uncalibrated Studio sketches.
 4. Use **Record test results** for physical measurements and conditions. Export CSV or transfer the study to Studio and save the project. Up to 80 readings are retained, with a plan identifier and the settings at the time of entry. **Present → Explode** separates copies of the rendered components and labels them during rotation.
@@ -37,24 +37,24 @@ Recognised symbols from older generated sketches can show these fittings too. Un
 5. Open **Engineering review** for same-scale plans and whole-model measurements. Enter an assumed width for the accepted design to apply one scale to both shapes. Export a self-contained HTML report with that scale and the active comparison.
 6. **Return to studio** restores the same editing stage. Save the project before closing or refreshing. Opening the review keeps your model and photo on this device.
 
-### Trace a feature from your own photo
+### Choose a reference in Studio
 
 **Find best views** shows at most three Commons photographs. The browser compares contrast, detail and similarity. By default **Check public previews with Gemini** sends a sheet of up to twelve public thumbnails and the search terms for visual review. Switch it off for local ranking. No uploaded photograph goes into this search. An empty visual review leaves the list empty. A service failure shows local picks.
 
 To change subjects, type a new search and press **Enter** or **Find best views**. Typing cancels the previous search. **Back to current photo** restores the previous selection and its analysis. During a review, **Show local picks now** displays the browser’s shortlist immediately. Studio also uses that shortlist if the review takes longer than nine seconds.
 
-For a small, hidden or poorly traced feature, choose **Find clearer photo** in Trace. Search for the subject and the feature together, or upload another angle. **Use & trace** analyses the chosen public image. Check the result, then **Save trace** to keep that view and its credit with this feature. The original source and sketch links stay in the project.
+### Trace an adaptation
 
-1. Choose a trait in **Review in Biomimicry Lab → Trace adaptation**. **Observe** shows the full photo. Discovery can suggest lines for each visible trait. Check their alignment with **Edit trace**.
-2. For a project without lines, choose **Trace photo**. Drag over the feature to draw up to eight strokes. With a keyboard, focus the photo, move with the arrow keys, add points with Space and finish each stroke with Enter. Drawing works locally. The optional **Suggest trace** button sends the photo and feature description to the analysis service. Choose **Save trace**, then save your Studio project to keep the change.
-3. Select **Play**. Small photo traces zoom into view when motion is enabled. **Abstract** simplifies the photo lines, or uses a labelled sketch diagram if the photo has no trace. **Apply** highlights the actual linked curves on your plan. For a single raised feature with a modelled profile it shows the side projection of the crest and its attachment. Use **Reference & links** to correct or add associations. Drawing on the photo never changes the sketch.
+1. Choose **Trace adaptation** in the Lab, or choose a trait in **Review in Biomimicry Lab** and open **Trace adaptation**. On first use for that feature, Gemini receives the subject, feature and camera angle to make a single realistic study. For a manual project, name the subject and feature first. The original photos, credits and observations are in **Original photos & research**. A generated study is an illustration and may contain anatomical errors.
+2. **Observe** shows the complete generated image. A second Gemini request looks for the feature in those pixels. If the view is unclear, use **Change view** to try another angle. A new image replaces the previous study for that feature. **Edit trace** lets you adjust the lines locally. Drag to draw up to eight strokes or focus the image, use the arrow keys and Space to place points, then press Enter. **Suggest trace** sends the generated image for another pass. **Save trace** keeps your changes. Save your Studio project to keep the most recent 24 studies across sessions.
+3. Select **Play**. **Abstract** isolates the lines. **Apply** shows the actual linked sketch or the modelled side profile of a raised feature. A dashed comparison appears only when a linked curve fits the outline using rotation, translation and uniform scaling. A close shape match alone says nothing about performance. Tracing leaves your sketch unchanged.
 4. For a trait with a separately stored shape change, **Compare A** previews the selected change at zero influence. A component size control uses the accepted size as its baseline. These comparisons describe geometry only.
 
 The projected area is the union of orthographic mesh triangles over 640 rows. It includes the modelled parts and excludes construction lines and empty rotor circles. Linked curve lengths are sampled from the plan separately. These are concept geometry checks. Physical performance requires independent validation.
 
 ## Local development
 
-Serve the repository over HTTP with `python3 -m http.server 8000`. The lab, project files and 3D view work without API keys or build steps. Use `/#studio` to start in the existing studio. Remote photo discovery needs network access. AI features for new references require the existing Vercel function and its server-side Gemini configuration.
+Serve the repository over HTTP with `python3 -m http.server 8000`. The lab, project files and 3D view work without API keys or build steps. Use `/#studio` to start in the existing studio. Remote photo discovery needs network access. For new AI studies, run the Vercel functions with a server-side `GEMINI_API_KEY` that has image generation access. `GEMINI_IMAGE_MODEL` optionally selects the image model and `GEMINI_MODEL` selects the analysis model. Generating or rechecking a study may incur API charges. The study endpoint limits new renders to four per IP address per minute per function instance. With no service, saved studies remain usable and originals stay unmarked.
 
 Run `node --test tests/*.test.mjs` to test the mathematics, input limits, sketch budgets and Three.js reconstruction. Use a current Node.js release. No npm install is required.
 

@@ -1,19 +1,17 @@
 import {icon,tool} from './layout.mjs';
-import {editGuide} from './trace-editor.mjs';
-import {sideProfile,profileDiagram,traceFocus} from './photo-guide.mjs';
+import {traceStage} from './trace-stage.mjs';
 import {preview} from './viewer.mjs';
 import {buildAirframe} from './model.mjs';
 import {esc,planView} from './studio-report.mjs';
 import {download} from './analysis.mjs';
 import {analyse,explode} from './design-checks.mjs';
 import {trial,studyControls,metrics,variantName,resultsCSV,geometryKey} from './experiments.mjs';
-import {narrative,leaders,photo,principle,tracePlan,linkedIds} from './transfer.mjs';
+import {narrative,leaders,photo,linkedIds} from './transfer.mjs';
 import {fmt,checksPanel,checkRows,annotatedPlan,findings} from './check-panel.mjs';
 
 const $=key=>document.getElementById('wb'+key);
 const press=(b,on)=>b.setAttribute('aria-pressed',String(on));
 const pages=['Trace','Checks','Experiment','Present'];
-const steps=['Observe','Abstract','Apply'];
 const template=`
   <div class="wb-head">
     <strong>${icon('leaf')}<span>Biomimicry</span></strong>
@@ -54,24 +52,6 @@ const template=`
     </section>
   </div>`;
 
-function traceText(n){
-  const tools=n.custom?`<div class="wb-source-actions">
-      ${n.canEdit?'<button id="wbFind">'+icon('cross')+'Find clearer photo</button>':''}
-      ${n.canEdit?'<button id="wbDraw">'+icon('pen')+(n.guide?'Edit trace':'Trace photo')+'</button>':''}
-      <button id="wbLinks">Reference &amp; links ${icon('link')}</button>
-    </div>`:'';
-  return `<div class="wb-story${n.custom?' wb-own-story':''}">
-    <div class="wb-eyebrow">${icon('cross')} <span id="wbPhase"></span></div>
-    <div id="wbImage"></div>
-    <div class="wb-copy"><div id="wbSourceHint" class="wb-guide-hint" hidden></div><h2 id="wbHeading"></h2><p id="wbLine"></p>
-      ${tools}<div class="wb-credit" id="wbCredit">${n.credit}</div></div>
-    </div>
-    <div class="wb-timeline">
-      <div class="wb-steps" role="group" aria-label="Biological translation">
-      ${steps.map((s,i)=>`<button data-step="${i}"><small>0${i+1}</small>${s}</button>`).join('')}</div>
-      <button id="wbPlay">Play ${icon('arrow')}</button>
-    </div>`;
-}
 function comparisonTable(a,b){
   return `<table><thead><tr><th>Geometry</th><th>A</th><th>B</th><th>Change</th></tr></thead>
     <tbody>${b.map(([label,v,unit])=>{
@@ -122,24 +102,24 @@ export function workbench(host,fill){
   dialog.id='pdBench';dialog.setAttribute('aria-label','Biomimicry study');
   dialog.innerHTML=template;
   host.append(dialog);
-  let viewer,T,loading,ctx,source,n,controls,c,values,original,anchor,tab,phase,playing,entryFocus;
+  let viewer,T,loading,ctx,source,n,controls,c,values,original,anchor,tab,phase,trace,entryFocus;
   let version,stats,base,comparisonA,currentB,rowKey,mode,viewA,frame,token=0;
   const picks=selector=>[...dialog.querySelectorAll(selector)];
   const dirty=()=>controls.some(control=>values[control.key]!==original[control.key]);
   const controlValues=()=>Object.fromEntries(controls.map(x=>[x.key,x.value]));
   const currentName=()=>variantName(controls,values);
   function fitPhoto(){
-    const plate=dialog.querySelector('.wb-plate');
+    const plate=dialog.querySelector('#wbImage .wb-plate,.wb-hero .wb-plate');
     if(!plate||!ctx)return;
     const img=plate.querySelector('img'),host=plate.parentElement;
     if(!img.naturalWidth)return;
     const w=host.clientWidth,h=host.clientHeight;
-    n.aspect=img.naturalWidth/img.naturalHeight;
-    const k=(n.custom?Math.min:Math.max)(w/img.naturalWidth,h/img.naturalHeight);
+    const contain=n.custom||plate.classList.contains('wb-synthetic');
+    const k=(contain?Math.min:Math.max)(w/img.naturalWidth,h/img.naturalHeight);
     const width=k*img.naturalWidth,height=k*img.naturalHeight;
     const [x,y]=n.pin||[.5,.5];
-    const left=n.custom?(w-width)/2:Math.min(0,Math.max(w-width,w*.55-width*x));
-    const top=n.custom?(h-height)/2:Math.min(0,Math.max(h-height,h*.36-height*y));
+    const left=contain?(w-width)/2:Math.min(0,Math.max(w-width,w*.55-width*x));
+    const top=contain?(h-height)/2:Math.min(0,Math.max(h-height,h*.36-height*y));
     Object.assign(plate.style,{inset:'auto',margin:0,width:width+'px',height:height+'px',left:left+'px',top:top+'px'});
   }
   dialog.addEventListener('load',fitPhoto,true);
@@ -199,7 +179,6 @@ export function workbench(host,fill){
     if(c){
       $('Range').value=values[c.key];fill($('Range'));$('Value').textContent=values[c.key]+c.unit;
     }
-    if(tab==='Trace')showPhase();
     if(tab==='Checks')showChecks();
     if(tab==='Present')showEvidence();
     render();
@@ -216,52 +195,10 @@ export function workbench(host,fill){
     Object.assign($('Range'),{min:c.min,max:c.max,step:c.step,value:values[c.key]});
     fill($('Range'));
   }
-  function showPhase(){
-    const ids=linkedIds(source,version,true);
-    $('Phase').textContent=[n.feature,n.custom?'Design principle':n.rule,n.custom?'Linked geometry':n.part][phase];
-    $('Heading').textContent=[n.name,n.rule,n.part][phase];
-    const hint=$('SourceHint');
-    hint.hidden=!n.custom;
-    if(n.custom){
-      hint.textContent=[n.guide?n.origin:n.issue?'Check the photo':n.canEdit?'Trace this feature on the photo':n.pin?'Marked observation':'Observation',
-        n.guide?'Simplified photo trace':'Sketch abstraction',ids.size+' linked · plan view'][phase];
-      if($('Draw'))$('Draw').hidden=phase!==0;
-      if($('Find')){
-        $('Find').hidden=phase!==0;
-        $('Find').classList.toggle('wb-primary',!n.guide);
-        $('Find').parentElement.classList.toggle('wb-traced',!!n.guide);
-      }
-    }
-    $('Line').textContent=[n.issue?n.issue+' Use a photo with a clear edge or trace the feature by hand.':n.observation,n.transfer,n.proposal||n.limit][phase];
-    const image=$('Image');
-    if(image.dataset.step!==String(phase)||phase===1){
-      image.innerHTML=phase===0?photo(n):phase===1?principle(n,version,ids):'';
-      image.dataset.step=phase;
-      if(phase===0)fitPhoto();
-    }
-    for(const b of picks('[data-step]'))press(b,+b.dataset.step===phase);
-  }
-  function stop(){
-    clearInterval(playing);playing=null;
-    $('Image')?.classList.remove('wb-playing');
-    if($('Play'))$('Play').innerHTML='Play '+icon('arrow');
-  }
-  function step(i){
-    phase=i;mode=i===2&&!n.custom?'detail':'three';viewA=false;
-    viewer?.reset();showPhase();render(true);
-  }
-  function play(){
-    if(playing){stop();return}
-    delete $('Image').dataset.step;
-    step(0);$('Play').textContent='Pause';
-    const focus=n.custom&&n.guide&&traceFocus(n.guide);
-    if(focus){
-      const image=$('Image');
-      image.style.setProperty('--wb-zoom',focus.scale);
-      image.style.setProperty('--wb-origin',focus.origin.map(v=>v*100+'%').join(' '));
-      image.classList.add('wb-playing');
-    }
-    playing=setInterval(()=>{step(phase+1);if(phase===2)stop()},3400);
+  function stop(){trace?.stop()}
+  function endTrace(){
+    trace?.dispose();trace=null;
+    if($('Image'))photoSize.unobserve($('Image'));
   }
   function showChecks(){
     const rows=findings(stats,ctx.book);
@@ -350,9 +287,13 @@ export function workbench(host,fill){
     if(row)ids=new Set(row.ids);
     else if(tab==='Experiment'&&c)ids=ctx.study?c.ids:new Set(v.paths.filter(p=>
       p.lab.trait===c.key||c.key==='kingfisher'&&p.lab.kind==='optic').map(p=>p.id));
+    if(tab==='Trace'&&phase===2){
+      const focus=trace?.apply(v,linkedIds(source,v,true),viewA,reveal);
+      if(focus)ids=focus;
+    }
     const canShow=!!(viewer&&v.group?.children.some(m=>m.isMesh));
     const hasSolid=canShow&&v.group.children.some(m=>m.userData.sourceIds?.some(id=>ids.has(id)));
-    const showApplication=tab==='Trace'&&n.custom&&phase===2;
+    const showApplication=tab==='Trace'&&phase===2;
     const hasCurves=v.paths.some(p=>ids.has(p.id));
     const plan=mode==='plan'||!canShow||(section||showApplication)&&hasCurves&&!hasSolid;
     const isolated=section&&hasCurves;
@@ -392,23 +333,11 @@ export function workbench(host,fill){
     }).join('');
     if(tab==='Experiment')showTable();
     if(tab==='Present')$('Evidence').hidden=viewA;
-    if(tab==='Trace'&&phase===2){
-      const diagram=$('Image');
-      if(n.custom&&ids.size){
-        const profile=sideProfile(v,ids);
-        diagram.innerHTML=profile?profileDiagram(profile,reveal===true):planView(v,ids,{reveal:reveal===true});
-        $('SourceHint').textContent=viewA&&!hasCurves?'A · Linked details removed':profile?'Side profile · solid model':ids.size+' linked · plan view';
-        $('Heading').textContent=profile?n.feature:n.part;
-        $('Line').textContent=profile?'The green curve follows the crest of the raised feature. The dashed line shows where it joins the body.':
-          viewA&&!hasCurves?'Compare this outline with B to see the details added for this feature.':n.proposal;
-      }else diagram.innerHTML=tracePlan(v,linkedIds(source,v,true));
-    }
   }
   function page(next){
     if(frame)update();
-    stop();tab=next;viewA=false;phase=0;rowKey=null;
-    const text=$('Text');
-    if(text.querySelector('#wbImage'))photoSize.unobserve($('Image'));
+    if(tab==='Trace'&&next===tab&&trace)return;
+    endTrace();tab=next;viewA=false;phase=0;rowKey=null;
     if(ctx.study){
       const active=tab==='Trace'?ctx:c?.trait?ctx.context(c.trait):ctx;
       if(tab==='Trace'&&c!==controls[0]){selectControl(0);resetAnchor()}
@@ -419,25 +348,14 @@ export function workbench(host,fill){
     for(const b of picks('[data-tab]'))press(b,b.dataset.tab===tab);
     const el=$('Text');
     if(tab==='Trace'){
-      el.innerHTML=traceText(n);
+      trace=traceStage(el,source,n,ctx.book,i=>{
+        phase=i;mode=i===2&&!n.custom?'detail':'three';viewA=false;
+        viewer?.reset();render(true);
+      },()=>{
+        const inspect=source.research,key=n.key;
+        close();inspect(key);
+      },fitPhoto);
       photoSize.observe($('Image'));
-      $('Play').onclick=play;
-      const edit=find=>{
-        stop();
-        editGuide(dialog,source,()=>{
-          source=ctx.context(source.trait);n=narrative(source);
-          $('Credit').innerHTML=n.credit;
-          $('Draw').innerHTML=icon('pen')+(n.guide?'Edit trace':'Trace photo');
-          delete $('Image').dataset.step;
-          showPhase();
-        },find);
-      };
-      if($('Draw'))$('Draw').onclick=()=>edit(false);
-      if($('Find'))$('Find').onclick=()=>edit(true);
-      if($('Links'))$('Links').onclick=()=>{
-        const inspect=source.research;
-        close();inspect();
-      };
     }else if(tab==='Checks'){
       el.innerHTML=checksPanel(stats,ctx.book);
       $('Scale').disabled=!ctx.study;
@@ -457,9 +375,8 @@ export function workbench(host,fill){
   }
   function cleanup(){
     if(!ctx)return;
-    token++;stop();cancelAnimationFrame(frame);frame=null;
+    token++;endTrace();cancelAnimationFrame(frame);frame=null;
     dialog.querySelector('#pdTraceEditor')?.close();
-    if($('Image'))photoSize.unobserve($('Image'));
     viewer?.release();version?.dispose?.();base?.dispose?.();
     const refreshParent=ctx.refresh;
     version=base=ctx=source=n=c=controls=stats=null;
@@ -477,7 +394,6 @@ export function workbench(host,fill){
     if(!btn)return;
     const data=btn.dataset;
     if(data.tab)page(data.tab);
-    if(data.step){stop();step(+data.step)}
     if(data.row){
       rowKey=data.row;mode='plan';
       if(rowKey==='mass')$('Masses').open=true;

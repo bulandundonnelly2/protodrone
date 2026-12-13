@@ -303,11 +303,6 @@ export function studioReview(study,{studio,redraw,fill}){
   function context(t=trait){
     return {study,trait:t,ref:study.refs.get(t.referenceId),curated:knownStudy(t),pin:sourcePoint(t),
       comparison:comparisonModel,accepted,context,
-      saveTrace(guide){
-        t.notes={...t.notes,photoGuide:guide};
-        study.saveTrace(t.key,guide);
-        if(t===trait){$('OwnPoint').lastElementChild.textContent=featureTitle(t);mark()}
-      },
       research(){if(t!==trait)choose(t);inspect('links')}};
   }
   return {start,source,build,library,mark,draw,destroy,inspect,context};
