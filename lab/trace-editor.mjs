@@ -9,7 +9,7 @@ export function editGuide(parent,source,changed,find=false){
   const dialog=document.createElement('dialog');
   dialog.id='pdTraceEditor';dialog.setAttribute('aria-labelledby','teTitle');
   const initial=guideFor(trait);
-  let photo=traceReference(trait)||ref,searchId=0;
+  let photo=traceReference(trait)||ref,searchId=0,searchController;
   let lines=initial?.lines||[],candidate=initial,active=null,history=[],revision=0,pending=false;
   dialog.innerHTML=`<div class="te-head"><h2 id="teTitle">Trace the feature</h2>${tool('teClose','close','Cancel trace')}</div>
     <div id="teSearch" hidden>
@@ -132,8 +132,12 @@ export function editGuide(parent,source,changed,find=false){
     // An empty override hides a suggested outline without deleting the source.
     source.saveTrace(next||{hidden:true});dialog.close();changed();
   };
-  function switchPanel(search){
+  function cancelSearch(){
+    searchController?.abort();searchController=null;
     searchId++;
+  }
+  function switchPanel(search){
+    cancelSearch();
     get('Search').hidden=!search;get('Drawing').hidden=search;
     get('Title').textContent=search?'Find a clearer view':'Trace the feature';
     dialog.scrollTop=0;
@@ -151,7 +155,8 @@ export function editGuide(parent,source,changed,find=false){
     showCredit();updateNames();switchPanel(false);redraw();
   }
   async function choosePhoto(load,details,trace){
-    const id=++searchId;
+    cancelSearch();
+    const id=searchId;
     get('ResultsStatus').textContent='Loading photograph…';
     try{
       const image=await study.encodePhoto(load);
@@ -162,15 +167,21 @@ export function editGuide(parent,source,changed,find=false){
       if(id===searchId)get('ResultsStatus').textContent='Could not load this view. Try another or upload a photo.';
     }
   }
+  get('Query').oninput=()=>{
+    cancelSearch();
+    get('Results').replaceChildren();get('ResultsStatus').textContent='';
+  };
   get('Form').onsubmit=async e=>{
     e.preventDefault();
     const term=get('Query').value.trim();
     if(!term)return;
-    const ticket=++searchId,current=()=>dialog.open&&ticket===searchId;
+    cancelSearch();
+    searchController=new AbortController();
+    const ticket=searchId,current=()=>dialog.open&&ticket===searchId;
     const status=get('ResultsStatus'),root=get('Results');
-    root.replaceChildren();status.textContent='Looking for a clear view of this feature…';
+    root.replaceChildren();status.textContent='Finding clear views of “'+term+'”…';
     try{
-      const views=await study.findTracePhotos(term,[ref.sourceUrl,photo.sourceUrl],current);
+      const views=await study.findTracePhotos(term,[ref.sourceUrl,photo.sourceUrl],current,searchController.signal);
       if(!current())return;
       status.textContent=!views.picks.length?'No clear matches. Try a shorter search or upload a different angle.':
         views.reviewed?'Choose a photo where you can follow the whole outline.':'Local picks · Check that the feature is visible.';
@@ -202,7 +213,7 @@ export function editGuide(parent,source,changed,find=false){
     finally{URL.revokeObjectURL(url)}
   };
   get('Close').onclick=()=>dialog.close();
-  dialog.onclose=()=>dialog.remove();
+  dialog.onclose=()=>{cancelSearch();dialog.remove()};
   redraw(initial?'Check the lines against the photograph. Clear lines to start over.':hint);
   dialog.showModal();
   if(find)get('Switch').click();
