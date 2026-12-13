@@ -385,9 +385,8 @@ async function commonsPhotos(term,target,signal,seeds=[]){
  if(j.error)throw Error();
  return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index).map(page=>({...page,target}));
 }
-// Both entry points use the same shortlist. A request only ever reviews
-// public Commons thumbnails, never the current design or the user's upload.
-async function findViews(q,lens,objective,review,isCurrent,{exclude=[],signal,onLocal}={}){
+// Only public thumbnails go into Studio search.
+async function findViews(q,lens,objective,review,isCurrent,{signal,onLocal}={}){
  const {bestPhotos,photoTerms}=await import('./lab/reference-photos.mjs');
  if(!isCurrent())return;
  const focus=lens==='All'?purposeLens[objective]||'All':lens;
@@ -406,7 +405,6 @@ async function findViews(q,lens,objective,review,isCurrent,{exclude=[],signal,on
   try{items=shortlist(await commonsPhotos(simple,false,signal),simple,lens,focus)}catch{}
  }
  if(!isCurrent())return;
- items=items.filter(item=>!exclude.includes(item.i.descriptionurl));
  return bestPhotos(items,{query:q,focus,objective,review,isCurrent,analyse:ai,signal,onLocal});
 }
 function cancelPhotoSearch(){
@@ -499,10 +497,10 @@ $('formDirection').onchange=()=>{seq++;clearAI();syncQualityButtons()};
 function suggestedPrinciple(data,objective){
  const related={'Lightweight design':'Lightweight structure',Speed:'Aerodynamics',Resilience:'Environmental resilience'};
  for(const name of [related[objective]||objective,'Functional geometry']){
-  const i=data.findIndex(q=>q.quality===name&&q.guide);
+  const i=data.findIndex(q=>q.quality===name&&(q.traceLabel||q.guide));
   if(i>=0)return i;
  }
- const visible=data.findIndex(q=>q.guide&&q.feature&&q.translation);
+ const visible=data.findIndex(q=>(q.traceLabel||q.guide)&&q.feature&&q.translation);
  if(visible>=0)return visible;
  const relatedIndex=data.findIndex(q=>q.quality===(related[objective]||objective)||q.quality==='Functional geometry');
  return relatedIndex>=0?relatedIndex:data.findIndex(q=>q.feature&&q.translation);
@@ -531,7 +529,7 @@ function updateSketchGuide(){
  if(v.length&&!qualityData.length&&!f.length)cue='Choose a contour or pattern to carry into the drone.';
  if(f.length&&v.length)cue='Ready to sketch. Look for the reference in the outline and check that you can still spot the drone’s components.';
  if(v.length&&visualLevel()===0)cue='Visual influence is at zero. Raise it in More design options to bring the reference into the shape.';
- if(qualityData.length&&!qualityData.some(q=>q.guide)&&!visualData.some(q=>q.guide))cue='No clear photo trace found. Choose a closer view or trace a feature by hand in the Lab.';
+ if(qualityData.length&&![...qualityData,...visualData].some(q=>q.traceLabel||q.guide))cue='Choose a visible feature. You can name it in Trace adaptation.';
  $('sketchGuide').textContent=cue;
 }
 $('morePrinciples').onclick=()=>{
@@ -1375,7 +1373,7 @@ function dnaAccepted(){const ids=new Set(paths.flatMap(p=>p.dnaBatches||[]));ret
 function dnaAcceptedTraits(){const map=new Map();for(const {record:r} of dnaAccepted())for(const q of [...(r.qualities||[]),...(r.visualQualities||[]).map(v=>({...v,visualOnly:true}))])map.set(lensId(q),q);for(const p of paths)for(const key of [...(p.provenanceVersion===2?p.inspirationKeys||[]:[]),...(p.lensLinks||[])])if(dnaRegistry.has(key)&&!map.has(key))map.set(key,dnaRegistry.get(key));return [...map.values()]}
 function lensQualities(){const accepted=dnaAcceptedTraits(),current=[...selectedQualities(),...selectedVisual().map(q=>({...q,visualOnly:true}))];return [...new Map([...current,...accepted].map(q=>[lensId(q),q])).values()]}
 function referenceDisplay(q){const ref=q&&biologicalReferences.get(q.referenceId);if(!ref)return 'Natural reference';const english=ref.english?.trim()||'Natural reference (English name uncertain)',extras=[ref.original,ref.scientific].map(x=>x?.trim()).filter(x=>x&&x.toLowerCase()!==english.toLowerCase());return english+(extras.length?' ('+[...new Set(extras)].join(' · ')+')':'')}
-function dnaTraitState(q){const key=lensId(q),ai=paths.filter(p=>p.provenanceVersion===2&&p.inspirationKeys?.includes(key)),manual=paths.filter(p=>p.lensLinks?.includes(key));const linked=new Set([...ai,...manual].map(p=>p.id));return {key,guide:q.guide||null,traceLabel:typeof q.traceLabel==='string'?q.traceLabel:'',quality:q.quality,kind:q.visualOnly?'Visual character':'Potential functional principle',referenceId:q.referenceId||null,source:q.source||'',reference:referenceDisplay(q),feature:q.feature||q.description||'',translation:q.translation||'',explanation:q.why||'',caveat:q.caveat||'',aiPathIds:ai.map(p=>p.id),manualPathIds:manual.map(p=>p.id),linkedCount:linked.size,markedObservation:referenceMarks.get(key)||null,notes:clone(lensNotes.get(key)||{})}}
+function dnaTraitState(q){const key=lensId(q),ai=paths.filter(p=>p.provenanceVersion===2&&p.inspirationKeys?.includes(key)),manual=paths.filter(p=>p.lensLinks?.includes(key));const linked=new Set([...ai,...manual].map(p=>p.id));return {key,guide:q.guide||null,traceRule:typeof q.traceRule==='string'?q.traceRule:'',traceLabel:typeof q.traceLabel==='string'?q.traceLabel:'',quality:q.quality,kind:q.visualOnly?'Visual character':'Potential functional principle',referenceId:q.referenceId||null,source:q.source||'',reference:referenceDisplay(q),feature:q.feature||q.description||'',translation:q.translation||'',explanation:q.why||'',caveat:q.caveat||'',aiPathIds:ai.map(p=>p.id),manualPathIds:manual.map(p=>p.id),linkedCount:linked.size,markedObservation:referenceMarks.get(key)||null,notes:clone(lensNotes.get(key)||{})}}
 function dnaSkin(){if(!dnaSkinUsed)return null;const selectedOption=$('skinPattern').selectedOptions[0];return {pattern:selectedOption?.textContent||$('skinPattern').value,patternId:$('skinPattern').value,colour:$('skinColour').value,accent:$('skinAccent').value,finish:$('skinFinish').value,scale:+$('skinScale').value,strength:+$('skinStrength').value,rotation:+$('skinRotation').value,meaning:'Cosmetic finish only; not performance evidence'}}
 function dnaData(){const accepted=dnaAccepted(),traits=dnaAcceptedTraits().map(dnaTraitState),keys=new Set(traits.map(q=>q.key)),draft=[...selectedQualities(),...selectedVisual().map(q=>({...q,visualOnly:true}))].filter(q=>!keys.has(lensId(q))).map(dnaTraitState),references=[...new Set([...traits,...draft].map(q=>q.referenceId).filter(Boolean))].map(id=>{const ref=biologicalReferences.get(id)||{};return {id,name:ref.name||'',english:ref.english||'',original:ref.original||'',scientific:ref.scientific||'',sourceUrl:ref.sourceUrl||'',artist:ref.artist||'',license:ref.license||''}});const groups=new Map();for(const p of paths)if(p.partGroup!==undefined)groups.set(p.partGroup,p.partType||'component');const components={};for(const t of groups.values())components[t]=(components[t]||0)+1;const linked=new Set(traits.flatMap(q=>[...q.aiPathIds,...q.manualPathIds]));return {schema:1,product:'ProtoDrone',stage:['','Inspire','Sketch','Wireframe','Sculpt','Skin'][creativeStage],pathCount:paths.length,linkedPathCount:linked.size,unattributedPathCount:paths.length-linked.size,accepted:accepted.map(({id,record:r})=>({id,topic:r.topic,form:r.form,purpose:r.purpose||null,application:r.application,visualInfluence:r.visualInfluence,direction:r.direction,...(r.labState?{labState:r.labState}:{}),remainingPaths:paths.filter(p=>p.dnaBatches?.includes(id)).length})),traits,draft,references,components,skin:dnaSkin(),purpose:currentPurpose(),functionalReview:{questions:$('functionalNotes').value,scope:'Visual representation only; engineering not assessed.'},coherence:{mode:$('coherenceMode').value,decisions:clone([...coherenceDecisions.values()]),meaning:'Designer-reviewed visual observations, not validated performance.'},evolution:[...new Set(paths.flatMap(p=>p.evolutionIds||[]))].map(k=>evoEvents.get(k)).filter(Boolean),decision:$('dnaDecision').value,scientificStatus:'Conceptual visual correspondence only; untested hypotheses are not validated engineering results.'}}
 function dnaSection(root,title,value){const p=node('p');p.append(node('strong',title+' · '),document.createTextNode(value));root.append(p)}
@@ -2183,12 +2181,12 @@ async function studioStudy(){
    const rid=referenceId||'manual-'+(seq+1);
    refs.set(rid,ref);
    manualTrait={referenceId:rid,source:ref.name,quality:'Photo contour',visualOnly:true,
-    feature:'Choose a visible contour in your photo and connect it to your sketch.',
+    feature:'Name a feature in Trace adaptation and link it to your sketch.',
     translation:'Follow the changes in direction to find a simpler shape for the sketch.'};
    traits.push(dnaTraitState(manualTrait));
   }else{
    refs.set('current',ref);
-   traits.push({referenceId:'current',quality:'Studio sketch',feature:'Upload the photograph to trace a feature and link it to your sketch.'});
+   traits.push({referenceId:'current',quality:'Studio sketch',feature:'Choose an inspiration in Studio to link features to this sketch.'});
   }
  }
  function keepManualPhoto(){
@@ -2209,24 +2207,6 @@ async function studioStudy(){
    $('status').textContent='Experiment applied · edit the curves or undo to restore the previous design';
   },
   writeNotes(value){$('functionalNotes').value=value;syncFunctionalLens();syncDNA()},
-  async findTracePhotos(term,exclude,isCurrent,signal){
-   const result=await findViews(term,'Shape','',$('reviewPublic').checked,isCurrent,{exclude,signal});
-   if(!result)return;
-   return {...result,picks:result.picks.map(item=>({...publicReference(item),tip:item.tip}))};
-  },
-  traceReview:$('reviewPublic').checked,
-  encodePhoto,
-  suggestTrace(image,trait,label){
-   const topic=trait.referenceId?.startsWith('manual-')?'The most prominent visible contour of the subject':[trait.quality,trait.feature].filter(Boolean).join(' · ');
-   return ai({mode:'trace',image,topic:label||topic});
-  },
-  saveTrace(key,guide){
-   if(!key)return;
-   keepManualPhoto();
-   const notes={...lensNotes.get(key)};
-   if(guide)notes.photoGuide=clone(guide);else delete notes.photoGuide;
-   lensNotes.set(key,notes);syncDNA();
-  },
   mark(key,point){if(!key)return;keepManualPhoto();if(point)referenceMarks.set(key,point);else referenceMarks.delete(key);syncLens()},
   link(key,ids){
    const trait=manualTrait&&lensId(manualTrait)===key?manualTrait:lensQualities().find(q=>lensId(q)===key);

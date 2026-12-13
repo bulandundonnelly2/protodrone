@@ -71,10 +71,6 @@ export function traceFocus(guide){
   const origin=bounds.map(([l,r])=>Math.min(1,Math.max(0,((l+r)*scale/2-.5)/(scale-1))));
   return {scale,origin};
 }
-export function guideOverlay(lines){
-  return `<svg class="pd-guide" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">${lines.map((q,i)=>
-    `<path d="${guidePath(q)}" pathLength="1" style="animation-delay:${i*.12}s"/>`).join('')}</svg>`;
-}
 export function featureTitle(trait){
   return guideFor(trait)?.label||cleanGuide(trait?.guide)?.label||trait.traceLabel||trait.quality;
 }
@@ -107,35 +103,17 @@ export function simplify(q,tolerance){
   if(!index)return [q[0],q.at(-1)];
   return [...simplify(q.slice(0,index+1),tolerance).slice(0,-1),...simplify(q.slice(index),tolerance)];
 }
-function toFrame(lines){
-  const pts=lines.flat(),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
-  const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l,h=Math.max(...ys)-t;
-  const k=Math.min(288/(w||1),124/(h||1));
-  return lines.map(q=>q.map(([x,y])=>[+(160+(x-l-w/2)*k).toFixed(2),+(80+(y-t-h/2)*k).toFixed(2)]));
-}
 export function sideProfile(view,ids){
   if(ids?.size!==1)return null;
   return view.group?.children.find(m=>m.userData.sideProfile&&m.userData.sourceIds?.some(id=>ids.has(id)))?.userData.sideProfile||null;
 }
 export function profileDiagram(profile,reveal){
-  const [root,crest]=toFrame([profile.map(([x,z])=>[x,-z]),profile.map(([x,,z])=>[x,-z])]);
-  return `<svg class="pd-plan pd-side" viewBox="0 0 320 160" role="img" aria-label="Side profile of the linked raised feature">
+  const root=profile.map(([x,z])=>[x,-z]),crest=profile.map(([x,,z])=>[x,-z]);
+  const xs=crest.map(p=>p[0]),ys=[...root,...crest].map(p=>p[1]);
+  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys),pad=Math.max(w,h,1)*.12;
+  const box=[Math.min(...xs)-pad,Math.min(...ys)-pad,w+2*pad,h+2*pad].join(' ');
+  return `<svg class="pd-plan pd-side" viewBox="${box}" role="img" aria-label="Side profile of the linked raised feature">
     <path d="${guidePath([...crest,...root.slice().reverse()])}Z" fill="#b6f46622"/>
-    <path d="${guidePath(root)}" fill="none" stroke="#a0bab4" stroke-dasharray="3 2"/>
-    <path d="${guidePath(crest)}" fill="none" stroke="#c6ff77" stroke-linecap="round" stroke-linejoin="round" ${reveal?'pathLength="1" class="pd-draw-link"':''}/></svg>`;
-}
-export function abstractDiagram(guide,view,ids,aspect=1){
-  // Uncalibrated source coordinates must retain the photo's aspect ratio.
-  const profile=sideProfile(view,ids);
-  const source=guide?guide.lines.map(q=>q.map(([x,y])=>[x*aspect,y])):
-    profile?[profile.map(([x,,z])=>[x,-z])]:
-    view.samples.filter((q,i)=>ids.has(view.paths[i].id)&&q.length>1).slice(0,16)
-      .map(q=>q.filter((_,i)=>i%Math.max(1,Math.ceil(q.length/90))===0||i===q.length-1).map(([x,y])=>[x,-y]));
-  if(!source.length)return '<div class="wb-no-photo">Choose a feature and link it to your sketch.</div>';
-  const lines=toFrame(source);
-  const simple=lines.map(q=>simplify(q,4));
-  const path=q=>`<path d="${guidePath(q)}" pathLength="1"/>`;
-  const nodes=simple.flat().map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.3"/>`).join('');
-  return `<svg class="wb-principle pd-abstract" role="img" aria-label="${guide?'Photo trace reduced to key points':'Key points from linked sketch curves'}" viewBox="0 0 320 160">
-    <g class="pd-raw">${lines.map(path).join('')}</g><g class="pd-rule">${simple.map(path).join('')}${nodes}</g></svg>`;
+    <path d="${guidePath(root)}" fill="none" vector-effect="non-scaling-stroke" stroke="#a0bab4" stroke-dasharray="3 2"/>
+    <path d="${guidePath(crest)}" fill="none" vector-effect="non-scaling-stroke" stroke="#c6ff77" stroke-linecap="round" stroke-linejoin="round" ${reveal?'pathLength="1" class="pd-draw-link"':''}/></svg>`;
 }

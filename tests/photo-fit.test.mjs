@@ -119,7 +119,7 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
     requestBody=JSON.parse(options.body);
     return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(response)}]}}]})};
   });
-  const request=mode=>handler({method:'POST',headers:{},body:{mode,image:ref.image,topic:trait.feature}},
+  const request=mode=>handler({method:'POST',headers:{},body:{mode,image:ref.image,topic:trait.feature,source:'gemini-study'}},
     {setHeader(){},json:x=>x});
   assert.equal((await request('curate')).picks.length,3);
   response={picks:[]};
@@ -131,9 +131,10 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
   const schema=requestBody.generationConfig.responseSchema;
   for(const field of ['qualities','visualQualities']){
     const item=schema.properties[field].items;
-    assert.ok(item.required.includes('guide'));
-    assert.ok(item.properties.guide.nullable);
+    assert.ok(item.required.includes('traceLabel'));
+    assert.ok(item.required.includes('traceRule'));
+    assert.equal(item.properties.guide,undefined);
   }
-  assert.equal(result.qualities[0].guide,null);
+  assert.equal(result.qualities[0].guide,undefined);
   assert.equal(result.qualities[0].traceLabel,trait.guide.label);
 });
