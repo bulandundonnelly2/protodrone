@@ -35,6 +35,7 @@ export function layout(logo){
       <a href="#studio" id="pdStudio">${icon('pen')}Design studio</a>
     </nav>
     <div class="pd-navtools">
+      <button class="pd-work" id="pdPresent">${icon('expand')}Present</button>
       <button id="pdOpen">${icon('folder')}<span>Open project</span></button>
       ${tool('pdHelp','help','How to use the lab')}
     </div>
@@ -55,7 +56,7 @@ export function layout(logo){
         <button id="pdEvidence">${icon('papers')}Research & evidence ${icon('link')}</button>
       </div>
     </section>
-    <div class="pd-bridge" aria-hidden="true">${icon('arrow')}</div>
+    <button class="pd-bridge" id="pdBridge" aria-label="Trace the adaptation" title="Trace the adaptation">${icon('arrow')}</button>
     <section class="pd-design" aria-labelledby="pdTitle">
       <div class="pd-lightbox" id="pdView">
         <div class="pd-viewbar">
@@ -75,7 +76,7 @@ export function layout(logo){
         </div>
         <div class="pd-viewfoot">
           <span id="pdCaption"></span>
-          <span id="pdHint">${icon('orbit')}Drag to rotate</span>
+          <button id="pdChecks">Design checks</button><span id="pdHint">${icon('orbit')}Drag to rotate</span>
         </div>
       </div>
       <div class="pd-build">

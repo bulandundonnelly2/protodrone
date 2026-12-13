@@ -41,6 +41,7 @@ export async function preview(canvas,onLost){
   scene.add(model);
   lightScene(T,scene,renderer);
   const defaults={yaw:.49,pitch:.455,zoom:1};
+  let annotate,anchors=new Map();
   let {yaw,pitch,zoom}=defaults, drag, frame, coords=[], isolated=false;
   function draw(){
     frame=0;
@@ -60,6 +61,14 @@ export async function preview(canvas,onLost){
     camera.top=mid.y+unit*h/2; camera.bottom=mid.y-unit*h/2;
     camera.updateProjectionMatrix();
     renderer.render(scene,camera);
+    if(annotate){
+      const projected=new Map();
+      for(const [id,v] of anchors){
+        const q=v.clone().project(camera);
+        projected.set(id,[(q.x+1)*w/2,(1-q.y)*h/2]);
+      }
+      annotate(projected,w,h);
+    }
   }
   function render(){ if(!frame)frame=requestAnimationFrame(draw) }
   function release(){
@@ -68,7 +77,7 @@ export async function preview(canvas,onLost){
     const mats=new Set();
     for(const m of model.children){if(!m.userData.borrowed)m.geometry.dispose();mats.add(m.material)}
     mats.forEach(m=>m.dispose());model.clear();
-    coords=[];
+    anchors.clear();annotate=null;coords=[];
   }
   function set(paths,detail){
     changeView(false);
@@ -87,9 +96,10 @@ export async function preview(canvas,onLost){
     if(forward===next)return;
     forward=next;reset();
   }
-  function setStudio(group,selected,detail,tint,assembled){
+  function setStudio(group,selected,detail,tint,assembled,{shifts,warning=false,overlay}={}){
     changeView(group.children.some(m=>m.name==='sculpted_body'&&m.userData.componentBody));
     isolated=detail;release();
+    annotate=overlay;
     group.updateMatrixWorld(true);
     for(const source of group.children){
       const hit=source.userData.sourceIds?.some(id=>selected.has(id));
@@ -105,9 +115,21 @@ export async function preview(canvas,onLost){
         mat.color.set(0xb6f450);mat.map=null;
         mat.emissive?.set(0x638d12);mat.emissiveIntensity=.45;
       }
+      if(hit&&warning){
+        mat.color.set(0xffae50);mat.map=null;
+        mat.emissive?.set(0x8c3b12);mat.emissiveIntensity=.42;
+      }
       const mesh=new T.Mesh(source.geometry,mat);
       mesh.userData.borrowed=true;
       source.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
+      const delta=shifts&&source.userData.sourceIds?.map(id=>shifts.get(id)).find(Boolean);
+      if(delta)mesh.position.add(new T.Vector3(...delta));
+      if(annotate){
+        const key=source.userData.sourceIds?.[0];
+        if(key!=null&&!anchors.has(key)){
+          anchors.set(key,new T.Box3().setFromObject(mesh).getCenter(new T.Vector3()));
+        }
+      }
       mesh.castShadow=true;mesh.receiveShadow=true;
       model.add(mesh);
     }

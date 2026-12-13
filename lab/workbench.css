@@ -1,0 +1,267 @@
+/* Entries stay next to the part of the study they explain. */
+#pdLab .pd-bridge{background:#111b19;border:1px solid #ebffdd4d;color:var(--green)}
+#pdLab .pd-bridge:hover{background:#263629;border-color:var(--green)}
+#pdLab .pd-work,#pdLab #pdChecks{font-size:13px;white-space:nowrap;color:#e3edea}
+#pdLab .pd-bio .pd-work{margin-left:22px}
+#pdLab .pd-titleline .pd-work{margin-left:auto}
+#pdLab #pdChecks,#pdLab .pd-titleline .pd-work{border:1px solid #52625c;border-radius:7px;padding:6px 10px}
+#pdLab #pdChecks{font-size:12px;padding:4px 9px}
+#pdLab .pd-viewfoot{flex-wrap:wrap}
+#pdLab .pd-work:hover,#pdLab #pdChecks:hover{color:var(--green);border-color:var(--green)}
+#pdLab #pdChecks[data-warn=true],#studioChecks[data-warn=true]{color:#ffc57c;border-color:#b97d3d;background:#32261b}
+#art .pd-flag{filter:drop-shadow(0 0 2px #ffaf62)}
+#art .pd-flag [stroke]:not([stroke="transparent"]){stroke:#ffb86f}
+#pdLab .pd-own-build .pd-titleline{flex-wrap:wrap}
+#pdLab .pd-titleline h2{flex:1}
+#pdLab .pd-titleline{gap:12px}
+@media(max-width:1200px){
+  #pdLab .pd-titleline h2{flex-basis:100%}
+  #pdLab .pd-titleline .pd-work{margin:0 10px 0 0}
+  #pdLab #pdHint{display:none}
+  #pdLab .pd-bio .pd-work{margin-left:12px}
+  #pdLab .pd-bio button{font-size:12px}
+}
+@media(max-width:900px){
+  #pdLab .pd-bio .pd-work{display:flex;margin:12px 0 0}
+  #pdLab .pd-titleline h2{margin-bottom:6px}
+  #pdLab #pdPresent .pd-icon{display:none}
+}
+@media(max-width:740px){
+  #pdLab .pd-bridge{display:none}
+  #pdLab #pdPresent{font-size:12px}
+  #pdLab .pd-navtools{gap:10px}
+  #pdLab .pd-bio{padding-bottom:18px}
+  #pdLab .pd-bio .pd-work{display:inline-flex;margin:6px 0 0 14px}
+  #pdLab .pd-titleline{gap:6px}
+  #pdLab .pd-titleline h2{margin:0}
+  #pdLab .pd-titleline .pd-work{margin:0 7px 0 0}
+}
+@media(max-width:390px){
+  #pdLab .pd-bio .pd-work{margin-left:6px}
+  #pdLab .pd-bio .pd-work svg{display:none}
+}
+body:has(#pdBench[open]){overflow:hidden}
+#pdBench{
+  --space:clamp(20px,2.45vw,48px);--dim:#a2b5b0;--warm:#ffbd79;--cell:#172321;
+  position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100dvh;margin:0;padding:0;
+  background:#0d1413;color:var(--text);border:0;border-radius:0;overscroll-behavior:contain;
+  font:400 14px/1.5 Inter,Arial,sans-serif;letter-spacing:-.012em;color-scheme:dark;
+}
+#pdBench[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#pdBench::backdrop{background:#0b1110}
+#pdBench button,#pdBench input,#pdBench select{font:500 13px/1.35 Inter,Arial,sans-serif;min-width:0}
+#pdBench button:not(.pd-tool),#pdBench select,#pdBench input:not([type=range]){
+  padding:8px 13px;border:1px solid #53625f;border-radius:7px;background:#111b19;color:#e5eeeb;
+}
+#pdBench button:disabled{opacity:.42;cursor:default}
+#pdBench button[aria-pressed=true]{color:var(--green);border-color:#a8d477;background:#203421}
+#pdBench button:not(:disabled):hover{background:#26342e;color:var(--green);border-color:var(--green)}
+#pdBench button.wb-primary{background:var(--green);color:#10200e;font-weight:650;min-height:44px;padding-inline:18px;border-color:var(--green)}
+#pdBench button.wb-primary:hover{background:#d7ff9f;color:#0f170f}
+#pdBench .pd-icon{width:16px;height:16px}
+.wb-head,.wb-tabs,.wb-head strong,.wb-top,.wb-tools,.wb-caption,.wb-control,.wb-actions,.wb-choices,.wb-timeline,.wb-steps,.wb-eyebrow,.wb-plotlabel{display:flex;align-items:center;gap:10px}
+.wb-head,.wb-top,.wb-caption,.wb-timeline,.wb-plotlabel{justify-content:space-between}
+.wb-head{background:#0a100f;border-bottom:1px solid var(--line);padding:0 var(--space);height:68px;display:grid;grid-template-columns:1fr auto 1fr}
+.wb-head strong{letter-spacing:.02em;font-weight:600;font-size:15px}
+#pdBench .wb-head strong svg{color:var(--green);width:23px;height:23px}
+#pdBench #wbClose{margin-left:auto;border:1px solid #465551}
+#pdBench #wbClose .pd-icon{width:20px;height:20px}
+.wb-tabs{height:100%;gap:clamp(10px,2.3vw,44px)}
+#pdBench .wb-tabs button{height:100%;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dim);background:none;font-size:14px;padding:0 5px}
+#pdBench .wb-tabs [aria-pressed=true],#pdBench .wb-tabs button:hover{color:var(--green);border-color:var(--green)}
+.wb-tabs small,.wb-steps small{font:11px var(--mono);opacity:.84}
+.wb-body{display:grid;grid-template-columns:minmax(416px,36%) 1fr;min-height:0}
+#pdBench[data-tab=Trace] .wb-body{grid-template-columns:minmax(390px,41%) 1fr}
+#wbText,.wb-scene{min-height:0;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#425751 transparent;padding:var(--space);overscroll-behavior:contain}
+#wbText{border-right:1px solid var(--line);overflow-wrap:anywhere;background:#111b19}
+#pdBench h2{font-weight:520;font-size:clamp(28px,2.7vw,50px);line-height:1.08;letter-spacing:-.055em;margin:12px 0 16px}
+#pdBench h3{font-size:15px;font-weight:550;margin:22px 0 6px}
+#pdBench p{color:var(--sub);font-size:14px;line-height:1.55;white-space:pre-line}
+#pdBench p+p{margin-top:9px}
+.wb-eyebrow,#wbCaption,.wb-plotlabel{font:500 11px/1.55 var(--mono);letter-spacing:.09em;color:var(--green);text-transform:uppercase}
+.wb-credit,#pdBench .wb-note,#wbFeedback{font-size:12px;color:var(--dim);line-height:1.6}
+.wb-credit{margin-top:20px}
+#pdBench .wb-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+#pdBench #wbResearch{margin-top:14px}
+#pdBench[data-tab=Trace] #wbText{display:flex;flex-direction:column;padding:0;background:#0c1411}
+.wb-story{display:flex;position:relative;isolation:isolate;flex:1;min-height:475px;flex-direction:column;justify-content:space-between;padding:var(--space);background:radial-gradient(ellipse at 52% 40%,#23352b,#0d1614 70%)}
+.wb-story .wb-eyebrow{align-self:flex-start;padding:7px 10px;border-radius:5px;color:white;border:1px solid #faffff33;background:#07110988}
+.wb-story .wb-eyebrow svg{color:var(--green)}
+#wbImage,.wb-plate{position:absolute;inset:0;overflow:hidden}
+#wbImage{z-index:-1;display:flex;align-items:center;justify-content:center}
+.wb-plate{margin:auto;aspect-ratio:auto;display:flex;justify-content:center;align-items:center}
+.wb-plate img,.wb-plate svg,.wb-plate i{position:absolute}
+.wb-plate img{width:100%;height:100%;object-fit:fill}
+.wb-plate svg{width:100%;height:100%;inset:0}
+.wb-plate i{border:2px solid var(--green);width:17px;height:17px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 7px #d1ff832e,0 0 18px #d7ff90;background:#12320170}
+.wb-plate i:before{content:'';position:absolute;inset:4px;background:white;border-radius:50%}
+.wb-plate path,.wb-principle path{stroke:#d0ff84;stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round;fill:none;filter:drop-shadow(0 0 3px #306400);stroke-dasharray:1;animation:wb-ink 2s ease-out both}
+.wb-plate path{stroke-width:1;vector-effect:non-scaling-stroke}
+#wbImage[data-step="0"]:after,.wb-hero:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#00110855,transparent 32%,transparent 45%,#081411cf 69%,#0b1412 100%)}
+#wbImage:not([data-step="0"]):before{content:'';position:absolute;inset:0;background-image:radial-gradient(#8eac9866 .8px,transparent .9px);background-size:16px 16px;mask-image:linear-gradient(transparent,#000 30%,transparent 84%)}
+#wbImage>.pd-plan,.wb-principle{width:80%;height:48%;position:absolute;top:13%;animation:wb-arrive .5s ease-out both;filter:drop-shadow(0 6px 16px #0005)}
+#wbImage>.pd-plan path[stroke]{stroke-width:1.45}
+.wb-principle path{stroke-width:1.8}
+.wb-no-photo{color:var(--dim);padding-bottom:20%}
+#pdBench .wb-copy h2{font-size:clamp(35px,3.4vw,66px)}
+#pdBench .wb-copy p{font-size:clamp(14px,1.18vw,20px);color:#e0ebe7;max-width:50ch}
+.wb-timeline{border-top:1px solid var(--line);padding:20px var(--space);background:#101917}
+.wb-steps{flex:1;gap:5px}
+#pdBench .wb-steps button{display:grid;flex:1;justify-content:flex-start;text-align:left;gap:4px;border:0;border-top:2px solid #46554c;padding:11px 2px 2px;border-radius:0;background:transparent}
+#pdBench .wb-steps button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+#pdBench #wbPlay{color:var(--green);padding:7px 10px}
+.wb-hero{position:relative;height:clamp(165px,30vh,400px);overflow:hidden;margin:calc(-1 * var(--space)) calc(-1 * var(--space)) 24px}
+.wb-hero:after{background:linear-gradient(transparent 75%,#111b19)}
+.wb-scene{position:relative;isolation:isolate;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 40%,#263230 0%,#141c1c 52%,#0e1515 83%);padding-top:24px;padding-bottom:21px}
+.wb-scene:before{content:'';z-index:-1;position:absolute;inset:0;background:linear-gradient(#d7fff909 1px,transparent 1px),linear-gradient(90deg,#d7fff909 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(#0007,#000 18%,#000 57%,transparent 85%)}
+.wb-top,.wb-tools{flex-wrap:wrap;gap:6px}
+.wb-top{gap:12px}
+#wbMode{color:#c4d3ce}
+#pdBench .wb-tools button:not(.pd-tool){font-size:12px;padding:7px 10px;gap:5px}
+.wb-object{flex:1;position:relative;min-height:240px;margin-block:2.5vh}
+#wbDrawing,#wbModel{position:absolute;width:100%;height:100%;inset:0}
+#wbModel{touch-action:none;cursor:grab;filter:drop-shadow(0 20px 12px #0008)}
+#wbModel:active{cursor:grabbing}
+#wbZoom{display:grid;position:absolute;right:-8px;top:50%;transform:translateY(-50%);background:#0b1112aa;border:1px solid #394643;border-radius:9px}
+#pdBench #wbZoom button{width:32px;height:32px}
+#wbCaption{text-transform:none;letter-spacing:.025em;color:#d1dfd9;font-size:12px;overflow-wrap:anywhere}
+.wb-caption{min-height:34px}
+#pdBench #wbFlags{padding:5px 9px;font-size:12px;white-space:nowrap}
+#pdBench [data-warn=true]:is(button){color:var(--warm);border-color:#edb97299}
+#wbStats{display:flex;gap:10px;padding:20px 0 16px;margin:14px 0;border-block:1px solid #41504d}
+#wbStats div{flex:1;min-width:0}
+#wbStats small{display:block;font-size:12px;color:#b3c6c1}
+#wbStats b{display:inline-block;font-size:clamp(19px,1.75vw,34px);font-weight:510;letter-spacing:-.035em;line-height:1.65;font-variant-numeric:tabular-nums}
+#wbStats em{font-style:normal;font-size:13px;color:#dae7e1}
+#wbStats span{font:12px var(--mono);color:var(--green);margin-left:8px}
+.wb-actions{gap:18px;margin:10px 0}
+#wbAdjust{flex:1;min-width:145px}
+.wb-control{margin-bottom:8px;font-size:13px;flex-wrap:wrap}
+#pdBench #wbSelect{max-width:min(195px,100%);font-size:12px;padding:5px 9px}
+#wbValue{margin-left:auto;color:var(--green);font:600 14px var(--mono)}
+#pdBench #wbUndo{font-size:12px;border:0;background:none;color:var(--sub);padding:5px}
+#wbFeedback{min-height:20px}
+#pdBench[data-tab=Present] #wbAdjust,#pdBench[data-tab=Present] .wb-actions{display:none}
+#pdBench[data-tab=Present] .wb-scene{background-color:#121a18}
+@keyframes wb-ink{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes wb-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#pdBench *{animation:none!important;transition:none!important}}
+#pdBench table{border-collapse:collapse;width:100%;font-size:13px;margin:18px 0;font-variant-numeric:tabular-nums;text-align:right}
+#pdBench th,#pdBench td{padding:11px 3px;border-bottom:1px solid var(--line);font-weight:450}
+#pdBench th:first-child{text-align:left}
+#pdBench th small,#pdBench thead th{color:var(--dim);font-size:12px}
+#pdBench td:nth-child(3){color:var(--green);font-weight:600}
+.wb-choices{gap:8px;flex-wrap:wrap}
+#pdBench .wb-choices button{font-size:12px}
+#wbSweep:not(:empty){margin:22px 0 16px}
+.wb-plotlabel{letter-spacing:.04em;color:var(--sub)}
+.wb-plot{display:flex;margin-top:5px;height:98px;background:repeating-linear-gradient(0deg,#38454177 0px 1px,transparent 1px 25px);background-position:0 -25px}
+#pdBench .wb-plot button{flex:1;border:0;border-radius:0;padding:0;position:relative;display:flex;align-items:flex-end;background:#0c151533;color:#a6bdb5;font:12px var(--mono)}
+#pdBench .wb-plot button:before{content:'';position:absolute;top:4px;bottom:22px;width:1px;background:#8290884d}
+#pdBench .wb-plot i{height:9px;width:9px;position:absolute;background:#a8bbb3;border-radius:50%;margin-bottom:12px;box-shadow:0 0 0 3px #142220}
+#pdBench .wb-plot button:is([aria-pressed=true],:hover){background:#bcff8214;color:var(--green)}
+#pdBench .wb-plot button:is([aria-pressed=true],:hover) i{background:var(--green);box-shadow:0 0 0 4px #b6ff6533}
+#pdBench details{border-top:1px solid var(--line);margin-top:16px;padding:14px 0}
+#pdBench summary{color:var(--green);font-weight:550;cursor:pointer}
+#pdBench details[open] summary,#wbForm{margin-bottom:14px}
+#pdBench .wb-note{margin-top:15px}
+#pdBench .wb-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#wbText label{display:grid;gap:7px;font-size:12px;color:#c2d2cc;margin:13px 0 4px;min-width:0}
+#wbText label input{width:100%;font-weight:450;background:#0d1716}
+#wbText label input:invalid{border-color:var(--warm)}
+#wbText label input:disabled{opacity:.7}
+#pdBench #wbForm .wb-primary{margin-top:12px}
+.wb-reading{display:grid;gap:5px;border-left:2px solid var(--green);padding:5px 12px;margin:14px 0}
+.wb-reading small{color:var(--dim)}
+#pdBench .wb-reading p{font-size:13px}
+#wbFindings{display:grid;gap:8px;margin:16px 0 6px}
+#pdBench .wb-row{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;text-align:left;border-color:var(--line);padding:12px 14px;background:var(--cell)}
+#pdBench .wb-row b{font:500 13px var(--mono);text-align:right}
+#pdBench .wb-row small{grid-column:1/-1;color:#b7c6c2;font:400 12px/1.5 Inter,sans-serif}
+#pdBench .wb-row[aria-pressed=true]{border-color:var(--green);background:#213124}
+#pdBench .wb-row[data-warn=true][aria-pressed=true]{border-color:var(--warm);background:#382b20}
+@media(max-width:1170px){
+  #pdBench{--space:20px}
+  .wb-body,#pdBench[data-tab=Trace] .wb-body{grid-template-columns:390px 1fr}
+  #wbStats{display:grid;grid-template-columns:1fr 1fr;padding-block:12px;gap:5px 12px}
+  #wbStats b{font-size:20px;line-height:1.3}
+  .wb-actions{gap:8px;flex-wrap:wrap}
+  .wb-actions #wbAdjust:has(select:not([hidden])){flex-basis:100%}
+  #wbUse{margin-left:auto}
+  .wb-tabs{gap:14px}
+  .wb-head{height:56px}
+  .wb-object{margin-block:12px}
+}
+@media(max-height:760px) and (min-width:881px){
+  .wb-head{height:52px}
+  .wb-scene{padding-block:13px}
+  #wbStats{padding-block:10px;margin-block:8px}
+  .wb-actions{margin:4px 0}
+  .wb-object{margin-block:10px;min-height:190px}
+  .wb-story{min-height:420px}
+  #pdBench .wb-copy p{font-size:14px}
+  .wb-timeline{padding-block:10px}
+}
+@media(max-width:880px){
+  #pdBench{--space:18px}
+  #pdBench[open]{display:block}
+  .wb-head{display:flex;position:sticky;top:0;z-index:4;gap:5px;padding-inline:13px}
+  .wb-head strong,.wb-tabs small{display:none}
+  .wb-tabs{gap:6px;justify-content:space-between;flex:1}
+  #pdBench .wb-tabs button{font-size:13px;padding:0 4px}
+  .wb-body,#pdBench[data-tab=Trace] .wb-body{display:flex;flex-direction:column}
+  #wbText,.wb-scene{overflow:visible}
+  #wbText{border-right:none;border-bottom:1px solid var(--line)}
+  #pdBench:not([data-tab=Trace]):not([data-tab=Present]) #wbText{order:1}
+  .wb-story{min-height:clamp(355px,53svh,510px)}
+  #pdBench .wb-copy h2{font-size:32px;margin-bottom:9px}
+  #pdBench .wb-copy p{font-size:13px}
+  .wb-credit{margin-top:10px;font-size:11px}
+  .wb-timeline{padding-block:9px}
+  #pdBench .wb-steps button{gap:1px;padding-top:6px}
+  .wb-scene{padding-block:14px}
+  #wbMode{display:none}
+  .wb-tools{gap:4px}
+  #pdBench .wb-tools button:not(.pd-tool){font-size:12px;padding:6px 8px}
+  #pdBench .wb-tools .pd-tool{width:26px;height:28px}
+  .wb-tools .pd-icon:not(#wbReset .pd-icon){display:none}
+  .wb-object{min-height:clamp(200px,29svh,390px)}
+  #wbZoom{right:-11px}
+  #pdBench #wbZoom button{width:27px;height:28px}
+  .wb-caption{min-height:24px}
+  #wbCaption,#pdBench #wbFlags{font-size:11px}
+  #wbStats{margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(126px,1fr))}
+  #wbStats b{font-size:18px}
+  #wbStats span{font-size:11px}
+  .wb-actions{margin:6px 0}
+  #wbAdjust{flex-basis:100%}
+  .wb-control{margin-bottom:4px}
+  #wbFeedback{font-size:11px}
+  #pdBench #wbUse{padding:8px 14px;min-height:36px}
+  #pdBench[data-tab=Present] .wb-scene{order:-1}
+  #pdBench[data-tab=Present] #wbMode{display:block;width:100%}
+}
+@media(max-width:390px){
+  #pdBench{--space:12px}
+  #pdBench .wb-tabs button{font-size:12px}
+  .wb-tabs{gap:2px}
+  #pdBench .wb-tools button:not(.pd-tool){font-size:11px;padding:6px}
+  .wb-steps small{display:none}
+  #pdBench .wb-steps button{font-size:12px}
+  #wbStats{gap:8px}
+  #pdBench th,#pdBench td{padding-inline:2px;font-size:12px}
+}
+
+@media(max-width:520px){
+  #pdLab #pdOpen span{display:none}
+  #pdLab #pdOpen{padding:7px 4px}
+  #pdLab .pd-navtools{gap:8px}
+}
+@media(max-width:362px){
+  #pdLab .pd-brand{font-size:14px;gap:6px}
+  #pdLab .pd-brand svg{width:26px}
+  #pdLab .pd-navtools{gap:4px}
+}
+#pdBench #wbFlags .pd-icon{width:13px;height:13px}
+#wbLeaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;font:500 12px var(--mono);fill:#e3f6ed;letter-spacing:.02em}
+.wb-fold path{animation:none;stroke-dasharray:none}

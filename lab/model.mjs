@@ -1,5 +1,4 @@
 import {references} from './references.mjs';
-import {points} from './geometry.mjs';
 
 // Used by the lab and the editor. Derive geometry directly from each editable outline.
 // Each mesh keeps the IDs of the curves it came from for picking, the Lens and OBJ export.
@@ -9,26 +8,7 @@ const shift = (q,k) => {
   const [x,y]=centre(q);
   return q.map(([u,v])=>[x+(u-x)*k,y+(v-y)*k]);
 };
-function inside([x,y],q) {
-  let hit=false;
-  for (let j=q.length-1,i=0;i<q.length;j=i++){
-    const [a,b]=q[i], [c,d]=q[j];
-    if ((b>y)!==(d>y) && x<(c-a)*(y-b)/(d-b)+a) hit=!hit;
-  }
-  return hit;
-}
-function intersects(a,b){
-  const side=([x,y],[u,v],[s,t])=>(u-x)*(t-y)-(s-x)*(v-y);
-  return a.some((u,i)=>b.some((p,j)=>{
-    const v=a[(i+1)%a.length], q=b[(j+1)%b.length];
-    return side(u,v,p)*side(u,v,q)<0 && side(p,q,u)*side(p,q,v)<0;
-  }));
-}
-function openPoints(p) {
-  const q=points(p);
-  if(q.length>2 && Math.hypot(q[0][0]-q.at(-1)[0],q[0][1]-q.at(-1)[1])<.001)q.pop();
-  return q;
-}
+import {openPoints, acceptedHoles} from './outlines.mjs';
 export function buildAirframe(T, group, paths) {
   let sources = [], label;
   const materials = new Map();
@@ -73,14 +53,10 @@ export function buildAirframe(T, group, paths) {
       motor(band,t=>cyl(x+17*s*Math.cos(t),y+17*s*Math.sin(t),17,1.3*s,10,ink,1.3*s,6));
     }
     if(label==='arm'||label==='deck'){
-      const cuts=[];
-      for(const h of openings){
-        if(h.partGroup!==p.partGroup || h.lab.part!==p.lab.part || h.dnaBatches?.[0]!==p.dnaBatches?.[0]) continue;
-        const poly=openPoints(h);
-        if(poly.length<3 || !poly.every(pt=>inside(pt,q)) || intersects(poly,q) ||
-          cuts.some(old=>poly.some(pt=>inside(pt,old)) || old.some(pt=>inside(pt,poly)) || intersects(poly,old))) continue;
-        cuts.push(poly); used.add(h.id); sources.push(h.id);
-      }
+      const cuts=acceptedHoles(p,openings).map(({path,poly})=>{
+        used.add(path.id); sources.push(path.id);
+        return poly;
+      });
       if(q.length<3)continue;
       if(label==='arm'){
         slab(q,-6,12,active ? lime : alu,.6,cuts);
