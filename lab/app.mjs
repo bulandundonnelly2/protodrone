@@ -1,3 +1,6 @@
+import {workbench} from './workbench.mjs';
+import {readBook,analyse} from './design-checks.mjs';
+import {labPlan} from './experiments.mjs';
 import {studies} from './studies.mjs';
 import {layout, icon} from './layout.mjs';
 import {aircraft, keys, measures, parameters} from './geometry.mjs';
@@ -15,10 +18,63 @@ export function fill(el){
 
 export function start(studio){
   $('Lab').innerHTML=layout(document.querySelector('header .brand svg').outerHTML);
-  const state={stock:{...stockDefaults},focus:keys[0],pins:[],values:Object.fromEntries(keys.map(k=>[k,parameters[k].value])),inputs:{...defaults}};
+  const state={book:readBook({scale:1}),stock:{...stockDefaults},focus:keys[0],pins:[],values:Object.fromEntries(keys.map(k=>[k,parameters[k].value])),inputs:{...defaults}};
   const range=$('Range'), img=$('Specimen'), canvas=$('Model');
   let viewer, lost=false, showPlan=false, detail=false, base=false, current, enlarged=false;
-  let custom=null;
+  let custom=null,projectBook=readBook(),pendingPage=null;
+  const bench=workbench($('Lab'),fill);
+  function badge(button,stats){
+    const count=stats.warnings.length;
+    button.dataset.warn=!!count;
+    button.textContent=count?count+' to review':'Design checks';
+    button.title=count?'Inspect flagged plan geometry':'Check plan geometry, dimensions and component masses';
+  }
+  let studioFrame;
+  function liveChecks(paths,sample){
+    cancelAnimationFrame(studioFrame);
+    const button=document.getElementById('studioChecks');
+    if(button.hidden)return;
+    studioFrame=requestAnimationFrame(()=>{
+      if(button.hidden||document.body.classList.contains('pd-home'))return;
+      const stats=analyse({paths,samples:paths.map(sample)},projectBook);
+      badge(button,stats);
+      const flagged=new Set(stats.warnings.flatMap(w=>w.ids));
+      for(const node of document.querySelectorAll('#art g[data-id]')){
+        node.classList.toggle('pd-flag',flagged.has(+node.dataset.id));
+      }
+    });
+  }
+  function show(page,fromStudio=false){
+    if(custom){
+      const context=custom.context();
+      bench.open({...context,book:projectBook,onExit:fromStudio?()=>studio.openStudio(false):null,
+        refresh:()=>badge($('Checks'),analyse(context.accepted,projectBook)),
+        apply:(values,paths,changed)=>{
+          if(changed)context.study.apply(paths);
+          studio.openStudio(false);
+        }},page);
+    }else{
+      bench.open({...current,book:state.book,research:key=>{if(key!==state.focus)choose(key);open('evidence')},
+        refresh:()=>badge($('Checks'),analyse(labPlan(current.geometry),state.book)),
+        apply:(values,paths,changed)=>{
+          Object.assign(state.values,values);base=false;draw();
+          if(!changed)$('Edit').click();
+        }},page);
+    }
+  }
+  function links(source,build){
+    const action=(page,title,name)=>{
+      const b=document.createElement('button');b.className='pd-work';
+      b.dataset.work=page;b.innerHTML=icon(name)+title;b.onclick=()=>show(page);
+      return b;
+    };
+    source.querySelector('.pd-bio').append(action('Trace','Trace adaptation','arrow'));
+    build.querySelector('.pd-titleline button').before(action('Experiment','Experiment','layers'));
+  }
+  links(document.querySelector('.pd-source'),document.querySelector('.pd-build'));
+  $('Bridge').onclick=()=>show('Trace');
+  $('Present').onclick=()=>show('Present');
+  $('Checks').onclick=()=>show('Checks');
   const active=()=>[...new Set([state.focus,...state.pins])];
   function studyData(){
     const traits=Object.fromEntries(active().map(k=>[k,state.values[k]]));
@@ -31,7 +87,11 @@ export function start(studio){
       custom.draw({showPlan,detail,base,viewer,lost});
       return;
     }
-    if(rebuild)current=studyData();
+    if(rebuild){
+      current=studyData();
+      badge($('Checks'),analyse(labPlan(current.geometry),state.book));
+    }
+    $('Checks').hidden=base;
     const paths=base?current.original:current.geometry;
 
     const two=showPlan||lost;
@@ -88,6 +148,7 @@ export function start(studio){
   }
   function restore(saved){
     if(!keys.includes(saved.focus))return;
+    state.book=readBook({...projectBook,scale:1});
     state.notes=typeof saved.notes==='string'?saved.notes.slice(0,1500):'';
     state.pins=keys.filter(k=>Array.isArray(saved.pins)&&saved.pins.includes(k));
     for(const k of keys){
@@ -181,6 +242,13 @@ export function start(studio){
     source.hidden=build.hidden=library.hidden=true;
     source.after(custom.source);build.after(custom.build);library.after(custom.library);
     custom.start();
+    links(custom.source,custom.build);
+    $('Checks').hidden=false;
+    badge($('Checks'),analyse(custom.context().accepted,projectBook));
+    if(pendingPage){
+      const page=pendingPage;pendingPage=null;
+      requestAnimationFrame(()=>{if(custom===controller)show(page,true)});
+    }
   }
   function endReview(){
     if(!custom)return;
@@ -195,7 +263,10 @@ export function start(studio){
     ({showPlan,detail,base}=prior);
     viewer?.reset();draw(false);
   }
-  return {restore,review,endReview,reviewing:()=>!!custom,study:k=>keys.includes(k)?studies[k]:null,
+  return {restore,review,endReview,liveChecks,book:()=>projectBook,
+    loadBook:(data,lab)=>{projectBook=readBook(data??(lab?{scale:1}:null))},
+    checks:()=>{pendingPage='Checks';location.hash='review'},
+    reviewing:()=>!!custom,study:k=>keys.includes(k)?studies[k]:null,
     resize:()=>{backToReview.hidden=!studio.canReview();mark();viewer?.render()}};
 
 }

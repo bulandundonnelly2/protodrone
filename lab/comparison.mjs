@@ -70,12 +70,15 @@ export function comparison(paths,records=[]){
      layers.size?'Added features shrink towards their centres and disappear at zero.':'',
      '100% is the accepted Studio design.'].filter(Boolean).join(' ');
   return {enabled,explanation,label:curveOnly?'Curve influence':deltas.size?'Reference influence':'Feature size',
-    at(value){
-      const t=Math.max(0,Math.min(1,value/100));
-      if(t===1)return paths;
-      return paths.filter(p=>t||!layers.has(p.id)).map(p=>{
+    adjustable:curveOnly?new Set():new Set([...deltas.keys(),...layers]),
+    at(value,weights){
+      if(value===100&&!weights?.size)return paths;
+      const fraction=p=>Math.max(0,Math.min(1,(weights?.get(p.id)??value)/100));
+      return paths.filter(p=>fraction(p)||!layers.has(p.id)).map(p=>{
+        const t=fraction(p);
+        if(t===1)return p;
         const delta=deltas.get(p.id);
-        if(delta)return {...p,pts:p.pts.map(({x,y},i)=>({x:x-delta[i][0]*(1-t),y:y-delta[i][1]*(1-t)}))};
+        if(delta)return {...p,...(weights?{bioOffset:delta.map(([x,y])=>[x*t,y*t])}:{}),pts:p.pts.map(({x,y},i)=>({x:x-delta[i][0]*(1-t),y:y-delta[i][1]*(1-t)}))};
         if(!layers.has(p.id))return p;
         const n=p.pts.length, cx=p.pts.reduce((v,q)=>v+q.x,0)/n,cy=p.pts.reduce((v,q)=>v+q.y,0)/n;
         return {...p,pts:p.pts.map(({x,y})=>({x:cx+(x-cx)*t,y:cy+(y-cy)*t})),

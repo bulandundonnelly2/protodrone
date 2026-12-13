@@ -299,5 +299,10 @@ export function studioReview(study,{studio,redraw,fill}){
     for(const view of cache.values())view.dispose?.();
     source.remove();build.remove();library.remove();
   }
-  return {start,source,build,library,mark,draw,destroy,inspect};
+  function context(t=trait){
+    return {study,trait:t,ref:study.refs.get(t.referenceId),curated:knownStudy(t),pin:sourcePoint(t),
+      comparison:comparisonModel,accepted,context,
+      research(){if(t!==trait)choose(t);inspect('links')}};
+  }
+  return {start,source,build,library,mark,draw,destroy,inspect,context};
 }

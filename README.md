@@ -2,6 +2,14 @@
 
 A biomimicry lab and editable drone concept studio for designers, biologists and engineers.
 
+## Follow a biological idea into a design
+
+1. Select **Dragonfly → Trace adaptation → Play**. Follow the illustrated wing veins into two rails and diagonal braces. The last step pairs one editable arm outline with its 3D component. The four built-in overlays are explanatory drawings. For your own photos, use **Reference & links** to identify the observation and the associated paths.
+2. Open **Experiment** at six cells per arm. Choose **Set current B as A**, then select ten cells on the plot. Compare the stock estimate and the thinnest web together. The initial A removes the selected adaptation while retaining other pinned features. The plot samples the selected parameter with the others held fixed.
+3. In **Checks**, try a 3 mm minimum web. This is an example threshold for exploring the design. Choose the warning to highlight the affected part. **Component masses** takes user-entered values in grams. Enter a drawing scale for uncalibrated Studio sketches.
+4. Use **Record test results** for physical measurements and conditions. Export CSV or transfer the study to Studio and save the project. Up to 80 readings are retained, with a plan identifier and the settings at the time of entry. **Present → Explode** separates copies of the rendered components and labels them during rotation.
+5. Choose **Apply to Lab**, then **Edit in Studio**. In Studio, open **Design checks** or **Review in Biomimicry Lab → Experiment**. Preview independent part sizes and saved reference influences. **Apply to sketch** creates an undoable change. Rebuild the wireframe after changing geometry. Closing a preview keeps the existing geometry. Measurements and check settings stay in the project.
+
 ## Try a design review
 
 1. Start with the **Dragonfly**. Open **Detail** and change the number of cells in each arm. Switch to **Baseline** to see the same arm before removing material.
@@ -38,6 +46,10 @@ Serve the repository over HTTP with `python3 -m http.server 8000`. The lab, proj
 Run `node --test tests/*.test.mjs` to test the mathematics, input limits, sketch budgets and Three.js reconstruction. Use a current Node.js release. No npm install is required.
 
 ## What the numbers mean
+
+- The checks use the current plan. Clearance is the nearest centre distance minus the two envelope radii, using the larger semi-axis of each tagged rotor or duct ring. Attachment screening looks for chains of touching or overlapping projected outlines from the body to other recognised parts, using hubs for drive assemblies. Untagged curves and height differences need separate review.
+- The web measurement is the shortest edge distance between an accepted cut-out and its outer boundary or another cut-out. The 2 mm starting threshold is editable. Estimated stock removed equals projected cut area × assumed sheet thickness × stock density, with matching units. It excludes fittings, bevels, membranes and local reinforcement.
+- The estimated plan mass centre weights the bounding-box centres of the groups with entered masses. Missing entries leave a partial estimate. The sketch centre is the origin and positive Y points up. These geometry checks cannot validate flight, strength, manufacturing tolerances or stability.
 
 - The four parametric studies change the actual curves used in the plan, 3D view, editable studio and geometry comparisons. The lab starts with one drawing unit per millimetre. Studio exports retain the existing unitless convention. Verify scale before using an export elsewhere.
 - The flat-sheet scenario estimates the effect of removed area at the specified gauge and material density. It is separate from the fixed-mass hover comparison. It omits joints, fasteners, reinforcements, stiffness and manufacturing constraints.
