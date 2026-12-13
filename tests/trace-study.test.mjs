@@ -21,6 +21,9 @@ test('a folded seal is given a new view of the paired feet without passing the o
   assert.doesNotMatch(spec.feature,/curled|caudal/i);
   assert.equal(studySpec({ref:{name:'Personal filename'},trait:{quality:'Studio sketch'}},{}).subject,'');
   assert.equal(studySpec({ref:{english:'Seal'},trait:{feature:'Foreflipper'}},{}).feature,'Foreflipper');
+  const bodyTrait=studySpec({...input,trait:{traceLabel:'Fusiform taper',feature:'From mid-torso down to the base of the hind flippers'}},{});
+  assert.match(bodyTrait.feature,/^Fusiform taper/);
+  assert.notEqual(spec.key,bodyTrait.key);
   const key=process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY='fixture';
   t.after(()=>{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key});
@@ -51,6 +54,9 @@ test('a folded seal is given a new view of the paired feet without passing the o
   assert.match(parts[0].text,/overhead/);
   assert.match(parts[0].text,/water between the tips/);
   assert.doesNotMatch(JSON.stringify(calls),/Confidential|Private|AAAA|feature12|sketch|drone|inline_data/);
+  await send({...body,feature:bodyTrait.feature});
+  assert.match(calls[1].contents[0].parts[0].text,/entire body/);
+  assert.doesNotMatch(calls[1].contents[0].parts[0].text,/water between the tips/);
 });
 
 test('no legacy photo, pasted link or untyped study can open the trace viewer or trigger location',async()=>{

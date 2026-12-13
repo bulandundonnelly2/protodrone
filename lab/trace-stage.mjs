@@ -116,7 +116,8 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto){
     if(!i)observe();
     if(i===1){
       $('Phase').textContent='Design principle';
-      $('Heading').textContent=current.guide.rule||source.trait?.traceRule||n.rule;
+      const rule=[current.guide.rule,source.trait?.traceRule,n.rule].find(r=>r&&(current.edited&&r===current.guide.rule||r.length<58));
+      $('Heading').textContent=rule?rule[0].toUpperCase()+rule.slice(1):'Follow the contour';
       $('SourceHint').textContent='Outline from AI study';
       $('Line').textContent=n.transfer;
       liftContour(image,current,motion());
@@ -146,7 +147,8 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto){
       $('Line').textContent=base?'Return to B to see the added detail.':'Use Reference & links under Original photos & research to choose a curve that represents this feature.';
     }else{
       $('SourceHint').textContent=profile?'Side profile · solid model':eligible.size+' linked · plan view';
-      $('Line').textContent=n.custom?'These links show the design idea. No close contour match was found, so the study stays separate.':n.transfer;
+      if(n.custom)$('SourceHint').textContent+=' · Different outlines';
+      $('Line').textContent=n.custom?'The linked curves share the idea, with a different outline. '+n.transfer:n.transfer;
     }
   }
   function loading(message){

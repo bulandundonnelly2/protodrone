@@ -15,8 +15,11 @@ export function studySpec(ctx,n){
   const detail=manual?'':clean(t?.feature,220);
   const label=clean(labels[n.key]||t?.traceLabel||t?.guide?.label||(t?.kind==='Visual character'&&!manual?t.quality:''),80);
   let feature=clean([label,detail&&(!label||!detail.toLowerCase().includes(label.toLowerCase()))?detail:''].filter(Boolean).join(' · '),220);
-  // Use the anatomy of the subject, not a coincidental pose in the reference.
-  if(/\bseal(s)?\b|pinniped/i.test(subject)&&/flipper|caudal|hind foot|hind feet/i.test(feature)&&!/fore[ -]?flipper|front flipper/i.test(feature)){
+  // An arched back or body taper can mention the feet in passing. Only a
+  // trait about the feet themselves should change the framing to show them.
+  const focus=label||detail;
+  if(/\bseals?\b|pinniped/i.test(subject)&&/flipper|hind (?:foot|feet)/i.test(focus)&&
+    !/fore[ -]?flipper|front flipper|pectoral/i.test(feature)&&!/body|spine|head|posture/i.test(focus)){
     feature='Paired hind flippers · outer edges of both naturally spread webbed feet, from base to tips';
   }
   const key=n.key?'lab/'+n.key:JSON.stringify([t?.referenceId,t?.key,subject,feature]);
