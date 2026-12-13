@@ -39,9 +39,13 @@ Recognised symbols from older generated sketches can show these fittings too. Un
 
 ### Trace a feature from your own photo
 
+**Find best views** shows at most three Commons photographs. The browser compares contrast, detail and similarity. By default **Check public previews with Gemini** sends a sheet of up to twelve public thumbnails and the search terms for visual review. Switch it off for local ranking. No uploaded photograph goes into this search. An empty visual review leaves the list empty. A service failure shows local picks.
+
+For a small, hidden or poorly traced feature, choose **Find clearer photo** in Trace. Search for the subject and the feature together, or upload another angle. **Use & trace** analyses the chosen public image. Check the result, then **Save trace** to keep that view and its credit with this feature. The original source and sketch links stay in the project.
+
 1. Choose a trait in **Review in Biomimicry Lab → Trace adaptation**. **Observe** shows the full photo. Discovery can suggest lines for each visible trait. Check their alignment with **Edit trace**.
 2. For a project without lines, choose **Trace photo**. Drag over the feature to draw up to eight strokes. With a keyboard, focus the photo, move with the arrow keys, add points with Space and finish each stroke with Enter. Drawing works locally. The optional **Suggest trace** button sends the photo and feature description to the analysis service. Choose **Save trace**, then save your Studio project to keep the change.
-3. Select **Play**. **Abstract** simplifies the photo lines, or uses a labelled sketch diagram if the photo has no trace. **Apply** highlights the actual linked curves on your plan. Use **Reference & links** to correct or add associations. Drawing on the photo never changes the sketch.
+3. Select **Play**. Small photo traces zoom into view when motion is enabled. **Abstract** simplifies the photo lines, or uses a labelled sketch diagram if the photo has no trace. **Apply** highlights the actual linked curves on your plan. For a single raised feature with a modelled profile it shows the side projection of the crest and its attachment. Use **Reference & links** to correct or add associations. Drawing on the photo never changes the sketch.
 4. For a trait with a separately stored shape change, **Compare A** previews the selected change at zero influence. A component size control uses the accepted size as its baseline. These comparisons describe geometry only.
 
 The projected area is the union of orthographic mesh triangles over 640 rows. It includes the modelled parts and excludes construction lines and empty rotor circles. Linked curve lengths are sampled from the plan separately. These are concept geometry checks. Physical performance requires independent validation.

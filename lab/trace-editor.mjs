@@ -1,18 +1,30 @@
-import {cleanGuide,guideFor,guidePath,simplify} from './photo-guide.mjs';
-import {esc,nameOf} from './studio-report.mjs';
+import {cleanGuide,guideFor,guidePath,simplify,suggestedGuide,referenceQuery,traceReference} from './photo-guide.mjs';
+import {esc,nameOf,credit} from './studio-report.mjs';
 import {tool,icon} from './layout.mjs';
 
 // This editor works in image space. Until Save, drawing, undo and suggestions
 // touch neither the accepted curves nor the project's saved reference notes.
-export function editGuide(parent,source,changed){
+export function editGuide(parent,source,changed,find=false){
   const {study,trait,ref}=source;
   const dialog=document.createElement('dialog');
   dialog.id='pdTraceEditor';dialog.setAttribute('aria-labelledby','teTitle');
   const initial=guideFor(trait);
+  let photo=traceReference(trait)||ref,searchId=0;
   let lines=initial?.lines||[],candidate=initial,active=null,history=[],revision=0,pending=false;
   dialog.innerHTML=`<div class="te-head"><h2 id="teTitle">Trace the feature</h2>${tool('teClose','close','Cancel trace')}</div>
+    <div id="teSearch" hidden>
+      <p>Find a view that shows the entire feature. Your original reference and sketch stay in place.</p>
+      <form id="teForm"><input type="search" id="teQuery" required maxlength="120" aria-label="Subject and feature" placeholder="Subject and feature" value="${esc(referenceQuery(ref,trait))}">
+        <button id="teFind" class="wb-primary">Find views</button></form>
+      <p id="teResultsStatus" role="status"></p>
+      <div id="teResults"></div>
+      <p class="wb-note">Wikimedia Commons · ${study.traceReview?'Gemini reviews public previews. Use &amp; trace sends the selected public photo for a suggested outline.':'Local preview checks. Choose a photo to trace it by hand.'}</p>
+      <div class="te-actions"><button id="teBack">Back to trace</button><button id="teUpload">Upload a clearer photo</button>
+        <input id="teFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+    </div>
+    <div id="teDrawing">
     <p>${esc(trait.feature||trait.quality)}</p>
-    <div class="te-image"><div><img draggable="false" alt="${esc(nameOf(ref))}" src="${esc(ref.image)}">
+    <div class="te-image"><div><img draggable="false" alt="${esc(nameOf(photo))}" src="${esc(photo.image)}">
       <svg tabindex="0" aria-label="Trace on the photo. Drag or use the arrow keys and Space to add points. Enter finishes a line." viewBox="0 0 1000 1000" preserveAspectRatio="none">
         <g></g><circle cx="500" cy="500" r="10" visibility="hidden"/></svg></div></div>
     <div class="te-names">
@@ -20,12 +32,19 @@ export function editGuide(parent,source,changed){
       <label>Design principle <input id="teRule" maxlength="58" placeholder="e.g. Extend the centreline"></label>
     </div>
     <div class="te-actions"><button id="teUndo">Undo</button><button id="teClear">Clear lines</button>
+      <button id="teSwitch">Find clearer photo</button><button id="teOriginal" hidden>Original photo</button>
       <button id="teSuggest">${icon('cross')}Suggest trace</button>
       <button id="teSave" class="wb-primary">Save trace</button></div>
     <p id="teStatus" role="status"></p>
-    <p class="wb-note">Drawing stays on this device. Only “Suggest trace” sends this photo and feature description to the external analysis service.</p>`;
+    <p id="teCredit" class="wb-note"></p>
+    <p class="wb-note">Drawing stays on this device. “Suggest trace” sends this photo and feature description to Gemini.</p></div>`;
   parent.append(dialog);
   const get=id=>dialog.querySelector('#te'+id);
+  const showCredit=()=>{
+    get('Original').hidden=photo===ref;
+    get('Credit').innerHTML=photo===ref?'':'Trace photo · '+credit(photo);
+  };
+  showCredit();
   const svg=dialog.querySelector('.te-image svg'),layer=svg.querySelector('g'),dot=svg.querySelector('circle');
   const hint='Drag over the feature. You can name it and describe the principle in your own words.';
   const updateNames=()=>{
@@ -96,24 +115,95 @@ export function editGuide(parent,source,changed){
     const ticket=++revision;pending=true;redraw('Locating this feature in the original photograph…');
     let message;
     try{
-      const result=await study.suggestTrace(ref.image,trait,names().label.trim());
+      const result=await study.suggestTrace(photo.image,trait,names().label.trim());
       if(!dialog.open||ticket!==revision||active)return;
-      const guide=cleanGuide(result.guide);
+      const guide=suggestedGuide(result.guide,trait);
       if(guide){
         const typed=names();
         replace(guide.lines,{label:typed.label||guide.label,rule:typed.rule||guide.rule});
         message='Suggested trace. Check the alignment before saving. Undo returns to your previous lines.';
-      }else message='No clear location found. Drag along the feature to trace it yourself.';
+      }else message='No clear outline found. Try a closer view or trace the visible feature by hand.';
     }catch{message='The suggestion is unavailable. You can still draw directly on this photo.'}
     finally{pending=false;if(dialog.open)redraw(ticket===revision||ticket+1===revision?message:'')}
   };
   get('Save').onclick=()=>{
     const next=cleanGuide({...names(),lines});
+    if(next&&photo!==ref)next.reference=photo;
     // An empty override hides a suggested outline without deleting the source.
     source.saveTrace(next||{hidden:true});dialog.close();changed();
+  };
+  function switchPanel(search){
+    searchId++;
+    get('Search').hidden=!search;get('Drawing').hidden=search;
+    get('Title').textContent=search?'Find a clearer view':'Trace the feature';
+    dialog.scrollTop=0;
+    if(search)get('Query').focus();
+  }
+  function switchPhoto(next){
+    revision++;pending=false;active=null;history=[];
+    const returning=next===ref;
+    photo=next;
+    candidate=returning?suggestedGuide(trait.guide,trait):names();
+    lines=candidate?.lines||[];
+    const img=dialog.querySelector('.te-image img');
+    img.src=photo.image;img.alt=nameOf(photo);
+    dot.setAttribute('visibility','hidden');
+    showCredit();updateNames();switchPanel(false);redraw();
+  }
+  async function choosePhoto(load,details,trace){
+    const id=++searchId;
+    get('ResultsStatus').textContent='Loading photograph…';
+    try{
+      const image=await study.encodePhoto(load);
+      if(!dialog.open||id!==searchId)return;
+      switchPhoto({...details,image});
+      if(trace)get('Suggest').click();
+    }catch{
+      if(id===searchId)get('ResultsStatus').textContent='Could not load this view. Try another or upload a photo.';
+    }
+  }
+  get('Form').onsubmit=async e=>{
+    e.preventDefault();
+    const term=get('Query').value.trim();
+    if(!term)return;
+    const ticket=++searchId,current=()=>dialog.open&&ticket===searchId;
+    const status=get('ResultsStatus'),root=get('Results');
+    root.replaceChildren();status.textContent='Looking for a clear view of this feature…';
+    try{
+      const views=await study.findTracePhotos(term,[ref.sourceUrl,photo.sourceUrl],current);
+      if(!current())return;
+      status.textContent=!views.picks.length?'No clear matches. Try a shorter search or upload a different angle.':
+        views.reviewed?'Choose a photo where you can follow the whole outline.':'Local picks · Check that the feature is visible.';
+      for(const {url,tip,...details} of views.picks){
+        const card=document.createElement('div');
+        card.innerHTML=`<button><img src="${esc(url)}" alt="${esc(details.name)}"><span>${esc(tip)}</span>
+          <strong>${views.reviewed?'Use &amp; trace':'Use photo'} ${icon('arrow')}</strong></button>
+          <div class="wb-note">${credit(details)}</div>`;
+        card.querySelector('button').onclick=()=>choosePhoto(url,details,views.reviewed);
+        root.append(card);
+      }
+    }catch{if(current())status.textContent='Search unavailable. Upload a photo or try again.'}
+  };
+  get('Switch').onclick=()=>{
+    switchPanel(true);
+    if(!get('Results').children.length&&get('Query').value.trim()&&ref.sourceUrl)get('Form').requestSubmit();
+  };
+  get('Original').onclick=()=>switchPhoto(ref);
+  get('Back').onclick=()=>switchPanel(false);
+  get('Upload').onclick=()=>get('File').click();
+  get('File').onchange=async()=>{
+    const file=get('File').files[0];get('File').value='';
+    if(!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+      get('ResultsStatus').textContent='Choose a JPEG, PNG or WebP photograph.';return;
+    }
+    const url=URL.createObjectURL(file);
+    try{await choosePhoto(url,{name:file.name,license:'User-supplied photograph'},false)}
+    finally{URL.revokeObjectURL(url)}
   };
   get('Close').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
   redraw(initial?'Check the lines against the photograph. Clear lines to start over.':hint);
   dialog.showModal();
+  if(find)get('Switch').click();
 }

@@ -317,3 +317,41 @@ body:has(#pdBench[open]){overflow:hidden}
   #pdTraceEditor .te-actions{gap:7px}
   #pdTraceEditor .te-actions button{padding:7px 10px;font-size:12px}
 }
+
+/* Each search can return fewer than three distinct, traceable photographs. */
+#pdBench .wb-traced #wbDraw{order:-1}
+#pdBench .wb-traced #wbFind{font-size:12px;background:transparent;border-color:transparent;padding-inline:0}
+#pdBench #wbFind.wb-primary{min-height:36px;padding:8px 13px}
+#pdTraceEditor :is(#teForm,.te-actions){gap:8px}
+#pdTraceEditor [hidden]{display:none!important}
+#pdTraceEditor .wb-note{font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+#pdTraceEditor #teCredit:empty{display:none}
+#pdTraceEditor a{color:inherit}
+#teSearch{padding-top:6px}
+#teForm{display:flex;margin:20px 0 8px;flex-wrap:wrap}
+#teForm #teQuery{flex:1 1 170px;min-height:42px;font-size:16px}
+#teForm #teFind{flex:1 0 auto;max-width:140px}
+#teResultsStatus{color:var(--green)}
+#teResults{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:14px;margin:14px 0}
+#teResults>div{display:flex;flex-direction:column;gap:7px;min-width:0}
+#pdTraceEditor #teResults button{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:7px;text-align:left}
+#pdTraceEditor #teResults button:hover{border-color:var(--green)}
+#teResults img{width:100%;aspect-ratio:3/2;max-height:32dvh;object-fit:contain;background:#0b1212;border-radius:4px}
+#teResults strong{display:flex;justify-content:space-between;color:var(--green);margin-top:auto}
+#teSearch .te-actions{margin-top:21px}
+@media(max-width:600px){
+  #pdTraceEditor #teForm button{max-width:none}
+  #pdTraceEditor #teResults button{display:grid;grid-template-columns:36% 1fr;align-items:center}
+  #teResults img{grid-row:span 2;aspect-ratio:1}
+  #pdTraceEditor .te-actions button{flex-grow:1}
+  #pdTraceEditor .te-image img{max-height:34dvh}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  #wbImage.wb-playing .wb-plate{transform-origin:var(--wb-origin);animation:wb-focus .82s cubic-bezier(.22,.72,.14,1) both}
+  #pdBench #wbImage.wb-playing .pd-guide{animation:wb-show .28s .26s both}
+  @keyframes wb-focus{from{transform:scale(1)}to{transform:scale(var(--wb-zoom))}}
+  @keyframes wb-show{from{opacity:0}to{opacity:1}}
+}
+#wbImage>.pd-side path[stroke]{stroke-width:1}
+#wbImage>.pd-side path[stroke="#c6ff77"]{stroke-width:1.65}

@@ -1,0 +1,83 @@
+// Score the thumbnails that actually loaded. These are contrast and sharpness
+// checks, not a claim that a particular feature is present.
+export function previewStats(rgba,size=64){
+  const lum=new Float32Array(size*size),hist=new Uint32Array(256);
+  for(let i=0;i<lum.length;i++){
+    const p=i*4;
+    lum[i]=Math.round(.299*rgba[p]+.587*rgba[p+1]+.114*rgba[p+2]);
+    hist[lum[i]]++;
+  }
+  function percentile(q){
+    let n=lum.length*q;
+    for(let i=0;i<256;i++)if((n-=hist[i])<=0)return i;
+    return 255;
+  }
+  const range=percentile(.96)-percentile(.04);
+  let edges=0,centre=0;
+  for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
+    const i=y*size+x;
+    if(Math.hypot(lum[i-1]-lum[i+1],lum[i-size]-lum[i+size])<Math.max(20,range*.22))continue;
+    edges++;
+    if(x>size*.14&&x<size*.86&&y>size*.14&&y<size*.86)centre++;
+  }
+  const density=edges/lum.length;
+  return {lum,usable:range>=18&&density>=.012,
+    score:Math.min(range/45,3)+Math.min(density*24,3)+centre/(edges||1)*3-Math.max(0,density-.45)*10};
+}
+export function distinctViews(candidates){
+  const chosen=[];
+  for(const entry of [...candidates].sort((a,b)=>b.rank-a.rank)){
+    if(!entry.stats.usable)continue;
+    const pixels=entry.stats.lum;
+    const duplicate=chosen.some(other=>{
+      const previous=other.stats.lum;
+      let distance=0;
+      for(let i=0;i<pixels.length;i++)distance+=Math.abs(pixels[i]-previous[i]);
+      return distance/pixels.length<8;
+    });
+    if(!duplicate)chosen.push(entry);
+  }
+  return chosen;
+}
+
+async function sample(item){
+  const im=new Image();
+  im.crossOrigin='anonymous';im.src=item.i.thumburl||item.i.url;
+  let timer;
+  try{
+    await Promise.race([im.decode(),new Promise((_,fail)=>{timer=setTimeout(fail,4500)})]);
+    if(Math.max(im.naturalWidth,im.naturalHeight)<220)return null;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=64;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(im,0,0,64,64);
+    const stats=previewStats(ctx.getImageData(0,0,64,64).data);
+    return {im,item,stats,rank:item.score+stats.score};
+  }catch{return null}finally{clearTimeout(timer)}
+}
+
+export async function bestPhotos(items,{query,focus,objective,review,isCurrent,analyse}){
+  const tiles=distinctViews((await Promise.all(items.slice(0,12).map(sample))).filter(Boolean));
+  if(!isCurrent()||!tiles.length)return {picks:[],reviewed:false};
+  const local=tiles.slice(0,3).map(v=>v.item);
+  if(!review)return {picks:local,reviewed:false};
+  const sheet=document.createElement('canvas');sheet.width=1120;sheet.height=840;
+  const ctx=sheet.getContext('2d');ctx.fillStyle='#161d1b';ctx.fillRect(0,0,sheet.width,sheet.height);
+  tiles.forEach(({im},j)=>{
+    const x=j%4*280,y=Math.floor(j/4)*280,k=Math.min(276/im.naturalWidth,248/im.naturalHeight);
+    ctx.drawImage(im,x+140-im.naturalWidth*k/2,y+125-im.naturalHeight*k/2,im.naturalWidth*k,im.naturalHeight*k);
+    ctx.font='bold 20px sans-serif';ctx.fillStyle='white';ctx.fillText(String(j+1),x+127,y+272);
+  });
+  try{
+    const data=await analyse({mode:'curate',topic:query,objective,lens:focus,image:sheet.toDataURL('image/jpeg',.88)});
+    // An explicit empty review means the visible evidence was insufficient.
+    // Only a service failure may fall back to local, visibly unverified picks.
+    const picks=[],seen=new Set();
+    for(const {id,tip} of data.picks||[]){
+      if(!Number.isInteger(id)||!tiles[id-1]||seen.has(id)||!tip?.trim())continue;
+      seen.add(id);picks.push({...tiles[id-1].item,tip});
+      if(picks.length===3)break;
+    }
+    return {picks,reviewed:true};
+  }catch{return {picks:local,reviewed:false,unavailable:true}}
+}
