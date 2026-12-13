@@ -1,4 +1,5 @@
 import {icon,tool} from './layout.mjs';
+import {editGuide} from './trace-editor.mjs';
 import {preview} from './viewer.mjs';
 import {buildAirframe} from './model.mjs';
 import {esc,planView} from './studio-report.mjs';
@@ -53,11 +54,15 @@ const template=`
   </div>`;
 
 function traceText(n){
-  return `<div class="wb-story">
+  const tools=n.custom?`<div class="wb-source-actions">
+      ${n.canEdit?'<button id="wbDraw">'+icon('pen')+(n.guide?'Edit trace':'Trace photo')+'</button>':''}
+      <button id="wbLinks">Reference &amp; links ${icon('link')}</button>
+    </div>`:'';
+  return `<div class="wb-story${n.custom?' wb-own-story':''}">
     <div class="wb-eyebrow">${icon('cross')} <span id="wbPhase"></span></div>
     <div id="wbImage"></div>
-    <div class="wb-copy"><h2 id="wbHeading"></h2><p id="wbLine"></p>
-      <div class="wb-credit">${n.credit}</div></div>
+    <div class="wb-copy"><div id="wbSourceHint" class="wb-guide-hint" hidden></div><h2 id="wbHeading"></h2><p id="wbLine"></p>
+      ${tools}<div class="wb-credit">${n.credit}</div></div>
     </div>
     <div class="wb-timeline">
       <div class="wb-steps" role="group" aria-label="Biological translation">
@@ -67,8 +72,8 @@ function traceText(n){
 }
 function comparisonTable(a,b){
   return `<table><thead><tr><th>Geometry</th><th>A</th><th>B</th><th>Change</th></tr></thead>
-    <tbody>${b.map(([label,v,unit],i)=>{
-      const initial=a[i]?.[1],diff=initial==null||v==null?null:v-initial;
+    <tbody>${b.map(([label,v,unit])=>{
+      const initial=a.find(m=>m[0]===label&&m[2]===unit)?.[1],diff=initial==null||v==null?null:v-initial;
       return `<tr><th>${label} <small>${unit}</small></th><td>${fmt(initial)}</td><td>${fmt(v)}</td><td>${diff>.005?'+':''}${fmt(diff)}${unit==='%'&&diff!=null?' pp':''}</td></tr>`;
     }).join('')}</tbody></table>`;
 }
@@ -127,15 +132,17 @@ export function workbench(host,fill){
     const img=plate.querySelector('img'),host=plate.parentElement;
     if(!img.naturalWidth)return;
     const w=host.clientWidth,h=host.clientHeight;
-    const k=Math.max(w/img.naturalWidth,h/img.naturalHeight);
+    n.aspect=img.naturalWidth/img.naturalHeight;
+    const k=(n.custom?Math.min:Math.max)(w/img.naturalWidth,h/img.naturalHeight);
     const width=k*img.naturalWidth,height=k*img.naturalHeight;
     const [x,y]=n.pin||[.5,.5];
-    const left=Math.min(0,Math.max(w-width,w*.55-width*x));
-    const top=Math.min(0,Math.max(h-height,h*.36-height*y));
+    const left=n.custom?(w-width)/2:Math.min(0,Math.max(w-width,w*.55-width*x));
+    const top=n.custom?(h-height)/2:Math.min(0,Math.max(h-height,h*.36-height*y));
     Object.assign(plate.style,{inset:'auto',margin:0,width:width+'px',height:height+'px',left:left+'px',top:top+'px'});
   }
   dialog.addEventListener('load',fitPhoto,true);
-  new ResizeObserver(fitPhoto).observe($('Text'));
+  const photoSize=new ResizeObserver(fitPhoto);
+  photoSize.observe($('Text'));
   function build(values){
     const v=trial(ctx,controls,values);
     if(!ctx.study&&T){
@@ -149,7 +156,7 @@ export function workbench(host,fill){
   function resetAnchor(){
     anchor={...values};
     if(c){
-      if(ctx.study)anchor[c.key]=100;
+      if(ctx.study)anchor[c.key]=c.trait?0:100;
       else delete anchor[c.key];
     }
     makeAnchor();
@@ -171,14 +178,19 @@ export function workbench(host,fill){
   }
   function refresh(){
     stats=analyse(version,ctx.book);
-    currentB=metrics(ctx,version,c,stats);
+    // A trait without editable offsets may still have manually linked curves.
+    // Never borrow a slider or measurements from a different trait.
+    const links=tab==='Trace'&&ctx.study?linkedIds(source,version):null;
+    const unrelated=links&&(c?.trait?c.trait!==source.trait:!c||![...c.ids].some(id=>links.has(id)));
+    currentB=metrics(ctx,version,unrelated?{ids:links}:c,stats);
     const changed=dirty();
     $('Undo').hidden=!changed||tab==='Present';
     $('Use').innerHTML=(ctx.study?(changed?'Apply to sketch':'Return to Studio'):(changed?'Apply to Lab':'Edit in Studio'))+icon('arrow');
     $('Use').title=ctx.study?'Return to the editable project':'Use this geometry with the current study';
-    $('Base').hidden=tab==='Checks'||!c;
+    $('Base').hidden=tab==='Checks'||!c||!!unrelated;
     $('Use').disabled=viewA;
     $('Select').hidden=controls.length<2||tab==='Trace';
+    $('Adjust').hidden=!c||!!unrelated;
     $('Feedback').textContent=tab==='Present'?'Concept study · Geometry and user observations only. Flight performance is unverified.':
       changed?'Preview only · Apply to keep these edits. Closing discards the geometry preview.':
       ctx.study?'Working from the accepted sketch. Geometry changes are reversible in Studio.':'All geometry remains editable in Design Studio.';
@@ -192,7 +204,7 @@ export function workbench(host,fill){
   }
   function selectControl(i){
     c=controls[i];
-    source=ctx.study?(c?.trait?ctx.context(c.trait):ctx):{...ctx,state:{...ctx.state,focus:c.key}};
+    source=ctx.study?(c?.trait&&tab!=='Trace'?ctx.context(c.trait):ctx):{...ctx,state:{...ctx.state,focus:c.key}};
     n=narrative(source);
     $('Adjust').hidden=!c;
     if(!c)return;
@@ -204,13 +216,21 @@ export function workbench(host,fill){
   }
   function showPhase(){
     const ids=linkedIds(source,version,true);
-    $('Phase').textContent=[n.feature,n.rule,n.part][phase];
+    $('Phase').textContent=[n.feature,n.custom?'Design principle':n.rule,n.custom?'Linked geometry':n.part][phase];
     $('Heading').textContent=[n.name,n.rule,n.part][phase];
+    const hint=$('SourceHint');
+    hint.hidden=!n.custom;
+    if(n.custom){
+      hint.textContent=[n.guide?n.origin:n.canEdit?'Trace this feature on the photo':n.pin?'Marked observation':'Observation',
+        n.guide?'Simplified photo trace':'Sketch abstraction',ids.size+' linked · plan view'][phase];
+      if($('Draw'))$('Draw').hidden=phase!==0;
+    }
     $('Line').textContent=[n.observation,n.transfer,n.proposal||n.limit][phase];
     const image=$('Image');
     if(image.dataset.step!==String(phase)||phase===1){
       image.innerHTML=phase===0?photo(n):phase===1?principle(n,version,ids):'';
       image.dataset.step=phase;
+      if(phase===0)fitPhoto();
     }
     for(const b of picks('[data-step]'))press(b,+b.dataset.step===phase);
   }
@@ -219,11 +239,12 @@ export function workbench(host,fill){
     if($('Play'))$('Play').innerHTML='Play '+icon('arrow');
   }
   function step(i){
-    phase=i;mode=i===2?'detail':'three';viewA=false;
-    viewer?.reset();showPhase();render();
+    phase=i;mode=i===2&&!n.custom?'detail':'three';viewA=false;
+    viewer?.reset();showPhase();render(true);
   }
   function play(){
     if(playing){stop();return}
+    delete $('Image').dataset.step;
     step(0);$('Play').textContent='Pause';
     playing=setInterval(()=>{step(phase+1);if(phase===2)stop()},3400);
   }
@@ -306,7 +327,7 @@ export function workbench(host,fill){
     const matches=ctx.book.results.filter(r=>r.geometry===signature);
     $('Evidence').innerHTML=matches.length?'<h3>User readings · matching geometry</h3>'+matches.slice(-3).map(reading).join(''):'';
   }
-  function render(){
+  function render(reveal=false){
     const v=viewA?base:version;
     const row=tab==='Checks'?findings(stats,ctx.book).find(r=>r.key===rowKey):null;
     const section=mode==='detail';
@@ -316,8 +337,10 @@ export function workbench(host,fill){
       p.lab.trait===c.key||c.key==='kingfisher'&&p.lab.kind==='optic').map(p=>p.id));
     const canShow=!!(viewer&&v.group?.children.some(m=>m.isMesh));
     const hasSolid=canShow&&v.group.children.some(m=>m.userData.sourceIds?.some(id=>ids.has(id)));
-    const plan=mode==='plan'||!canShow||section&&ids.size&&!hasSolid;
-    const isolated=section&&!!ids.size;
+    const showApplication=tab==='Trace'&&n.custom&&phase===2;
+    const hasCurves=v.paths.some(p=>ids.has(p.id));
+    const plan=mode==='plan'||!canShow||(section||showApplication)&&hasCurves&&!hasSolid;
+    const isolated=section&&hasCurves;
     $('Model').hidden=$('Zoom').hidden=plan;
     $('Drawing').hidden=!plan;
     $('Leaders').replaceChildren();
@@ -334,7 +357,7 @@ export function workbench(host,fill){
     press($('Three'),!plan&&mode==='three');press($('Plan'),plan&&!isolated);
     press($('Explode'),mode==='explode'&&!plan);press($('Isolate'),isolated);press($('Base'),viewA);
     $('Three').disabled=$('Explode').disabled=!canShow;
-    $('Isolate').hidden=!!row;$('Isolate').disabled=!ids.size;
+    $('Isolate').hidden=!!row;$('Isolate').disabled=!hasCurves;
     $('Explode').hidden=!!row||stats.groups.length<2;
     $('Reset').hidden=plan;
     $('Base').querySelector('span').textContent=viewA?'Show B':'Compare A';
@@ -346,8 +369,8 @@ export function workbench(host,fill){
     $('Flags').innerHTML=(issues?issues+' to review':'Design checks')+icon('link');
     $('Use').disabled=viewA;
     const display=viewA?comparisonA:currentB;
-    $('Stats').innerHTML=display.slice(0,4).map(([title,value,unit],i)=>{
-      const before=comparisonA[i]?.[1];
+    $('Stats').innerHTML=display.slice(0,4).map(([title,value,unit])=>{
+      const before=$('Base').hidden?null:comparisonA.find(m=>m[0]===title&&m[2]===unit)?.[1];
       const delta=before!=null&&value!=null?value-before:null;
       const change=viewA||delta==null||Math.abs(delta)<.005?'':(delta>0?'+':'')+fmt(delta)+(unit==='%'?' pp':'');
       return `<div><small>${title}</small><b>${fmt(value)} <em>${unit}</em></b><span title="Change from A">${change}</span></div>`;
@@ -356,20 +379,44 @@ export function workbench(host,fill){
     if(tab==='Present')$('Evidence').hidden=viewA;
     if(tab==='Trace'&&phase===2){
       const diagram=$('Image');
-      diagram.innerHTML=tracePlan(v,linkedIds(source,v,true));
+      if(n.custom&&ids.size){
+        diagram.innerHTML=planView(v,ids,{reveal:reveal===true});
+        $('SourceHint').textContent=viewA&&!hasCurves?'A · Linked details removed':ids.size+' linked · plan view';
+        $('Line').textContent=viewA&&!hasCurves?'Compare this outline with B to see the details added for this feature.':n.proposal;
+      }else diagram.innerHTML=tracePlan(v,linkedIds(source,v,true));
     }
   }
   function page(next){
     if(frame)update();
     stop();tab=next;viewA=false;phase=0;rowKey=null;
-    if(tab==='Trace'&&ctx.study&&!c?.trait&&c!==controls[0]){selectControl(0);resetAnchor()}
+    const text=$('Text');
+    if(text.querySelector('#wbImage'))photoSize.unobserve($('Image'));
+    if(ctx.study){
+      const active=tab==='Trace'?ctx:c?.trait?ctx.context(c.trait):ctx;
+      if(tab==='Trace'&&c!==controls[0]){selectControl(0);resetAnchor()}
+      source=active;n=narrative(source);
+    }
     dialog.dataset.tab=tab;
     mode=tab==='Checks'?'plan':'three';
     for(const b of picks('[data-tab]'))press(b,b.dataset.tab===tab);
     const el=$('Text');
     if(tab==='Trace'){
       el.innerHTML=traceText(n);
+      photoSize.observe($('Image'));
       $('Play').onclick=play;
+      if($('Draw'))$('Draw').onclick=()=>{
+        stop();
+        editGuide(dialog,source,()=>{
+          source=ctx.context(source.trait);n=narrative(source);
+          $('Draw').innerHTML=icon('pen')+(n.guide?'Edit trace':'Trace photo');
+          delete $('Image').dataset.step;
+          showPhase();
+        });
+      };
+      if($('Links'))$('Links').onclick=()=>{
+        const inspect=source.research;
+        close();inspect();
+      };
     }else if(tab==='Checks'){
       el.innerHTML=checksPanel(stats,ctx.book);
       $('Scale').disabled=!ctx.study;
@@ -390,6 +437,8 @@ export function workbench(host,fill){
   function cleanup(){
     if(!ctx)return;
     token++;stop();cancelAnimationFrame(frame);frame=null;
+    dialog.querySelector('#pdTraceEditor')?.close();
+    if($('Image'))photoSize.unobserve($('Image'));
     viewer?.release();version?.dispose?.();base?.dispose?.();
     const refreshParent=ctx.refresh;
     version=base=ctx=source=n=c=controls=stats=null;
@@ -455,7 +504,7 @@ export function workbench(host,fill){
     if(dialog.open)return;
     const ticket=++token;
     entryFocus=document.activeElement;
-    ctx=context;controls=studyControls(ctx);
+    ctx=context;tab=which;controls=studyControls(ctx);
     values=controlValues();original={...values};
     $('Select').innerHTML=controls.map((v,i)=>`<option value="${i}">${esc(v.part)}</option>`).join('');
     selectControl(0);resetAnchor();version=build(values);
