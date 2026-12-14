@@ -2,6 +2,12 @@ import {inspectConcept} from './physical-plausibility.mjs';
 const forms=['multirotor','swept','single','hybrid','enclosed','flapping'];
 const all=forms.slice();
 const modes=['fuselage','wing','internal','acoustic','attachment','review'];
+const componentForms={fuselage:all,wing:['swept','hybrid','flapping'],internal:all,acoustic:['multirotor','swept','single','hybrid','enclosed'],attachment:['multirotor','hybrid','enclosed'],review:[]};
+export function compatibleForms(q){
+ const r=q?.relevance;
+ if(!r||r.classification==='unsuitable'||!Array.isArray(r.compatible))return [];
+ return (componentForms[r.mode]||[]).filter(form=>r.compatible.includes(form));
+}
 const labels={fuselage:'Fuselage geometry',wing:'Wing geometry',internal:'Internal structure',acoustic:'Aerodynamic noise treatment',attachment:'Surface attachment system',review:'Engineering investigation'};
 const clean=v=>typeof v==='string'?v.trim().slice(0,650):'';
 const featureText=q=>[q.quality,q.feature,q.why,q.translation,q.component].filter(Boolean).join(' ').toLowerCase();
@@ -16,7 +22,7 @@ export function assessTrait(q,subject){
  const known=catalogue.find(c=>c.subject.test(subject)&&c.feature.test(featureText(q)));
  if(known){const {subject:_,feature:__,featureName,quality,...r}=known;return {...q,relevance:{...r,component:labels[r.mode],alternative:'Consider another mechanism if this component is not relevant to the mission.'}};}
  const raw=q.relevance||{},mode=modes.includes(raw.mode)?raw.mode:'review';
- const compatible=Array.isArray(raw.compatible)?[...new Set(raw.compatible.filter(v=>forms.includes(v)))]:[];
+ const compatible=Array.isArray(raw.compatible)?[...new Set(raw.compatible.filter(v=>(componentForms[mode]||[]).includes(v)))]:[];
  const mechanism=clean(raw.mechanism),application=clean(raw.application),validation=clean(raw.validation);
  const usable=raw.classification!=='unsuitable'&&mode!=='review'&&mechanism&&application&&validation&&compatible.length;
  return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
@@ -29,8 +35,8 @@ export function assessTraits(list,subject){
  }
  return out.slice(0,6);
 }
-export function canApply(q,form){return !!q?.relevance&&q.relevance.classification!=='unsuitable'&&q.relevance.compatible.includes(form)}
-export function preferredForm(q,fallback){return q?.relevance?.compatible.includes(fallback)?fallback:q?.relevance?.compatible[0]||fallback}
+export function canApply(q,form){return compatibleForms(q).includes(form)}
+export function preferredForm(q,fallback){const allowed=compatibleForms(q);return allowed.includes(fallback)?fallback:allowed[0]||fallback}
 export const isGeometry=q=>['fuselage','wing'].includes(q?.relevance?.mode);
 const copy=p=>({...p,pts:p.pts.map(q=>({...q}))});
 const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
