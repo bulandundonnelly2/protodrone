@@ -19,7 +19,7 @@ const visualInfluence=Number.isFinite(b?.visualInfluence)?Math.max(0,Math.min(10
 const dir=b?.direction||{},bound=x=>Number.isFinite(x)?Math.max(0,Math.min(100,x)):50,direction={organic:bound(dir.organic),detail:bound(dir.detail),freedom:bound(dir.freedom),form:['auto','multirotor','swept','enclosed'].includes(dir.form)?dir.form:'auto'};
 const sketch=(Array.isArray(b?.sketch)?b.sketch:[]).slice(0,120).map(p=>({index:p?.index,kind:clean(p?.kind),role:clean(p?.role),pts:Array.isArray(p?.pts)?p.pts.slice(0,24).filter(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite)).map(q=>q.map(v=>Math.round(v))):[]})).filter(p=>Number.isInteger(p.index)&&p.index>=0&&p.index<120);
 if(mode==='trace'&&(!m||b.source!=='gemini-study'))return res.status(400).json({error:'Trace requires a generated study.'});
-if((mode==='curate'||mode==='qualities')&&!m)return res.status(400).json({error:'Select or upload a real reference photograph first.'});
+if((mode==='curate'||mode==='qualities')&&!m)return res.status(400).json({error:'Generate, select or upload a reference image first.'});
 if(mode==='sketch'&&!qualities.length&&!visualQualities.length)return res.status(400).json({error:'Choose at least one quality first.'});
 if(mode==='model'&&!sketch.length)return res.status(400).json({error:'Create a sketch first.'});
 const instructions={
@@ -36,6 +36,7 @@ const provenanceInstruction=mode==='sketch'?"GEOMETRY PROVENANCE REQUIRED: each 
 const parts=[{text:'Subject: '+topic+'\nExploration objective (reference inquiry only): '+objective+'\nSelected qualities: '+JSON.stringify(qualities)+'\nSelected visual qualities: '+JSON.stringify(visualQualities)+'\nVisual influence (0–100): '+visualInfluence+'\nCreative direction: '+JSON.stringify(direction)+'\nEdited sketch: '+JSON.stringify(sketch)}];if(m&&(mode==='qualities'||mode==='curate'||mode==='trace'))parts.push({inline_data:{mime_type:'image/'+m[1],data:m[2]}});
 
 if(mode==='trace')parts[0].text='Study subject and feature: '+topic;
+ if(mode==='qualities'&&b.source==='gemini-reference')parts[0].text+='\nSource is an AI-generated illustrative study, not a verified photograph or scientific evidence. Explicitly note this in observation. Reject wrong subject, implausible anatomy and invented or uncertain features. Do not infer biological function from appearance alone. Separate observed illustrative geometry from independently established general principles and hypotheses; recommend checking real photographs for accuracy. Translate only credible visible geometry into conceptual design motifs, never claim a performance benefit.';
 if(mode==='curate'&&Array.isArray(b.titles)){
  const titles=b.titles.slice(0,12).map((title,i)=>({id:i+1,title:clean(title).slice(0,140)}));
  parts[0].text+='\nNumbered file titles: '+JSON.stringify(titles);

@@ -72,7 +72,8 @@ async function sample(item,signal){
 export async function bestPhotos(items,{query,focus,objective,review,isCurrent,analyse,signal,onLocal}){
   const tiles=distinctViews((await Promise.all(items.filter(item=>subjectMatches(item,query)).slice(0,12).map(item=>sample(item,signal)))).filter(Boolean));
   if(!isCurrent()||!tiles.length)return {picks:[],reviewed:false};
-  // Local sharpness is not semantic verification. Never publish unreviewed candidates.
+  // Use conservative title matching only if visual review fails; never override an explicit rejection.
+  const fallback=()=>tiles.filter(({item})=>strongTitleMatch(item,query)).slice(0,2).map(({item})=>item);
   onLocal?.();
   if(!isCurrent())return;
   const sheet=document.createElement('canvas');sheet.width=1120;sheet.height=840;
@@ -87,7 +88,7 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
       titles:tiles.map(v=>v.item.name.slice(0,140)),image:sheet.toDataURL('image/jpeg',.88)},signal);
     if(!isCurrent())return;
     // An explicit empty review means the visible evidence was insufficient.
-    // A service failure also returns no picks; the user can retry or upload.
+    // A service failure may offer clearly labelled metadata-matched photographs.
     const picks=[],seen=new Set();
     for(const {id,tip} of data.picks||[]){
       if(!Number.isInteger(id)||!tiles[id-1]||seen.has(id)||!tip?.trim())continue;
@@ -95,7 +96,7 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
       if(picks.length===2)break;
     }
     return {picks,reviewed:true};
-  }catch{if(isCurrent())return {picks:[],reviewed:false,unavailable:true}}
+  }catch{if(isCurrent())return {picks:fallback(),reviewed:false,unavailable:true}}
 }
 // "Dolphin dorsal fin" must match the subject, not just "dorsal fin".
 // Keep feature-only searches and technical names (e.g. named trains) valid.
@@ -118,4 +119,17 @@ export function subjectMatches(item,query){
   // requested anatomy. Allow descriptions for non-descriptive file names.
   if(name.some(t=>detail.test(t)&&terms.includes(t)))return false;
   return matches(words(String(item.i.extmetadata?.ImageDescription?.value||'').slice(0,1200)));
+}
+
+// This is not image recognition: use exact subject words and exclude obvious mismatches.
+export function strongTitleMatch(item,query){
+ if(!subjectMatches(item,query))return false;
+ const title=String(item.name||'').toLowerCase();
+ if(/\b(?:logo|poster|stamp|postcard|diagram|drawing|illustration|statue|toy|model|screenshot|painting|icon|vector|mascot|merchandise|tattoo|costume|advertisement|brand)\b/i.test(title))return false;
+ const tokens=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+ const detail=/^(?:the|of|in|on|and|a|an|view|side|top|front|profile|photo|photograph|macro|close|up|detail|silhouette|flight|flying|swimming|hovering|soaring)$/;
+ const subject=tokens(query).filter(w=>w.length>1&&!detail.test(w));
+ if(!subject.length)return false;
+ const name=tokens(title);
+ return subject.every(w=>name.some(n=>n===w||n===w+'s'||n+'s'===w));
 }

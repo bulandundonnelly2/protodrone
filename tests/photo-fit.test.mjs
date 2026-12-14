@@ -146,7 +146,7 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
 });
 
 
-test('mandatory visual review never publishes fallback candidates',async t=>{
+test('visual review failure offers only high-confidence title matches',async t=>{
  const data=new Uint8ClampedArray(64*64*4);data.fill(255,data.length/2);
  const ctx={drawImage(){},fillRect(){},fillText(){},getImageData:()=>({data})};
  globalThis.document={createElement:()=>({getContext:()=>ctx,toDataURL:()=>''})};
@@ -157,7 +157,7 @@ test('mandatory visual review never publishes fallback candidates',async t=>{
  const ok=await bestPhotos(items,{...options,analyse:async p=>{assert.deepEqual(p.titles,['Reef shark side view']);return {picks:[{id:1,tip:'Study the profile'},{id:2,tip:'Wrong tile'}]}}});
  assert.equal(ok.reviewed,true);assert.equal(ok.picks.length,1);assert.equal(ok.picks[0].name,'Reef shark side view');
  const failed=await bestPhotos(items,{...options,analyse:async()=>{throw Error('Unavailable')}});
- assert.deepEqual(failed,{picks:[],reviewed:false,unavailable:true});
+ assert.deepEqual(failed,{picks:[items[1]],reviewed:false,unavailable:true});
  const empty=await bestPhotos(items,{...options,analyse:async()=>({picks:[]})});
  assert.deepEqual(empty,{picks:[],reviewed:true});
 });

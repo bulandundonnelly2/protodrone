@@ -122,3 +122,13 @@ test('registration rejects blank pixels and gently corrects a visible contour',(
   assert.ok(adjusted.length>=estimate.length);
   assert.ok(adjusted.every(([,y])=>Math.abs(y-500)<5));
 });
+
+
+test('primary design studies request accurate, readable anatomy, not invented drone geometry',async t=>{
+ const key=process.env.GEMINI_API_KEY;process.env.GEMINI_API_KEY='fixture';
+ t.after(()=>{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key});
+ let prompt;
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{prompt=JSON.parse(opts.body).contents[0].parts[0].text;return {ok:true,json:async()=>({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'c3R1ZHk='}}]}}]})}});
+ await handler({body:{subject:'Shark',feature:'Design reference: clear silhouette and proportions',angle:'auto'},method:'POST',headers:{'x-real-ip':'primary-study-test'}},{setHeader(){},status(code){this.code=code;return this},json(){return this.code},send(image){return image}});
+ assert.match(prompt,/accurate anatomy/);assert.match(prompt,/true lateral full-body profile/);assert.match(prompt,/Do not invent, exaggerate or reshape anatomy/);assert.match(prompt,/never a namesake product/);
+});
