@@ -109,3 +109,100 @@ test('only present, non-construction links from this quality reach Apply',()=>{
   assert.deepEqual([...traceIds(ctx,view)],[9,15]);
   assert.equal(traceIds({...ctx,trait:{}},view).size,0);
 });
+
+const toGuide=q=>q.map(([x,y])=>[Math.round(x*1000/width),Math.round(y*1000/height)]);
+const toPixels=q=>q.map(([x,y])=>[x*width/1000,y*height/1000]);
+
+function webbedPair(){
+  const data=new Uint8ClampedArray(width*height*4);
+  const truth=[],lines=[];
+  // Both feet join the same torso. One has a dark outer edge, the other
+  // has bright ribs that could be mistaken for an edge. The water varies.
+  const rim=[[205,115],[196,158],[170,210],[134,264],[111,310],[110,335],
+    [121,346],[146,336],[160,365],[175,335],[195,365],[210,338],[232,368],
+    [242,344],[264,360],[279,348],[276,311],[255,240],[252,187],[259,144]];
+  const mirror=([x,y])=>[width-x,y];
+  truth.push(rim,rim.map(mirror).reverse());
+  const body=[[205,0],...truth[0],[291,144],[320,186],[349,144],...truth[1],[435,0]];
+  for(let y=0;y<height;y++){
+    const cuts=[];
+    for(let i=1;i<body.length;i++){
+      const [x0,y0]=body[i-1],[x1,y1]=body[i];
+      if((y0<=y)!==(y1<=y))cuts.push(x0+(x1-x0)*(y-y0)/(y1-y0));
+    }
+    cuts.sort((a,b)=>a-b);
+    for(let x=0;x<width;x++){
+      const water=55+20*Math.sin((x+y)/40),ink=x<320?(x%40<6?210:112):15;
+      const inside=cuts.filter(u=>u<=x).length%2;
+      data.set(inside?[ink,ink+3,ink+5,255]:[2,water,water+10,255],(y*width+x)*4);
+    }
+  }
+  for(const [i,edge] of truth.entries()){
+    // Input misses the notches and starts on an internal seam.
+    lines.push(toGuide(edge.map(([x,y])=>[x,y>=332?348:y])
+      .map(([x,y],j)=>j===0&&!i?[x+32,y]:[x,y])));
+  }
+  return {pixels:{data,width,height},guide:{lines},truth};
+}
+
+test('webbing keeps its tips and gaps against variable water in either direction',()=>{
+  const {pixels,guide,truth}=webbedPair();
+  for(const input of [guide.lines,guide.lines.map(q=>q.toReversed()).reverse()]){
+    const fit=registerGuide({lines:input},feet,pixels);
+    assert.equal(fit?.lines.length,2);
+    const sides=fit.lines.map(toPixels).sort((a,b)=>a[0][0]-b[0][0]);
+    sides.forEach((line,i)=>{
+      assert.ok(line.length<=96);
+      assert.ok(p95(line,truth[i])<=height*.01);
+      assert.ok(p95(truth[i],line)<=height*.01);
+      // Check every fingertip independently of the overall score.
+      for(const [x,y] of truth[i].filter(p=>p[1]>=360)){
+        assert.ok(line.some(([a,b])=>Math.hypot(a-x,b-y)<7));
+      }
+      assert.ok(line.every(([x])=>i?x>355:x<285));
+    });
+  }
+});
+
+test('reject a duplicate, a missing foot or a line crossing a water gap',()=>{
+  const {pixels,guide}=webbedPair();
+  const [a,b]=guide.lines;
+  assert.equal(registerGuide({lines:[a,a.toReversed()]},feet,pixels),null);
+  assert.equal(registerGuide({lines:[a,[...b.slice(0,4),...a.slice(4)]]},feet,pixels),null);
+  for(let y=220;y<276;y++)for(let x=340;x<width;x++)pixels.data.set([2,60,70,255],4*(y*width+x));
+  assert.equal(registerGuide(guide,feet,pixels),null);
+});
+
+test('a body arch stops where a darker limb rises from the back',()=>{
+  const data=new Uint8ClampedArray(width*height*4);
+  const boundary=x=>180+80*Math.sin((x-80)*Math.PI/480);
+  const end=490;
+  const arc=Array.from({length:42},(_,i)=>[80+i*10,boundary(80+i*10)]);
+  const limb=x=>boundary(end)-(x-end)*2.2;
+  for(let x=0;x<width;x++)for(let y=0;y<height;y++){
+    const ink=y<(x<=end?boundary(x):limb(x))?190:x<=end?132:12;
+    data.set([ink,ink,ink,255],(y*width+x)*4);
+  }
+  const estimate=toGuide([...arc,[499,limb(499)],[508,limb(508)],[517,limb(517)]]);
+  const guide=registerGuide({lines:[estimate]},{subject:'Grey seal',feature:'Body arch'},{data,width,height});
+  const line=toPixels(guide.lines[0]);
+  assert.ok(Math.abs(line.at(-1)[0]-end)<10);
+  assert.ok(p95(arc,line)<height*.01&&p95(line,arc)<height*.01);
+});
+
+test('short backwards hooks at either end of a tail do not enter the fur',()=>{
+  const {pixels,truth:[edge]}=fixture(false);
+  const points=edge.filter((p,i)=>i%12===0||i===edge.length-1);
+  // Both terminal segments turn back and end inside the tail.
+  const hooked=toGuide([[186,240],...points,[190,223]]);
+  for(const line of [hooked,hooked.toReversed()]){
+    const fit=registerGuide({lines:[line]},tail,pixels);
+    assert.equal(fit?.lines.length,1);
+    const actual=toPixels(fit.lines[0]);
+    for(const [x,y] of [actual[0],actual.at(-1)]){
+      assert.ok(Math.abs(x-165)<6);
+      assert.ok(Math.abs(Math.abs(y-230)-32)<5);
+    }
+    assert.ok(p95(edge,actual)<height*.01&&p95(actual,edge)<height*.01);
+  }
+});
