@@ -4,7 +4,7 @@ export function sampleConceptPath(p){
  if(v.length<2)return [];
  if(p.kind==='ellipse'){const [a,b]=v;return Array.from({length:65},(_,i)=>{const t=i*Math.PI/32;return [(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(t),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(t)]})}
  if(p.kind==='bezier'&&v.length===4)return Array.from({length:33},(_,i)=>{const t=i/32,u=1-t;return [0,1].map(k=>u*u*u*v[0][k]+3*u*u*t*v[1][k]+3*u*t*t*v[2][k]+t*t*t*v[3][k])});
- const out=[v[0]];for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5));for(let j=1;j<=n;j++)out.push(a.map((x,k)=>x+(b[k]-x)*j/n))}return out;
+ const out=[v[0]];for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i],n=Math.max(1,Math.min(100,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5)));for(let j=1;j<=n;j++)out.push(a.map((x,k)=>x+(b[k]-x)*j/n))}return out;
 }
 
 function contains(p,poly){
@@ -42,6 +42,19 @@ function supportedMotif(p,surfaces,discs){
  return surfaces.some(({poly})=>q.every(v=>contains(v,poly)||poly.some((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])<=.8)));
 }
 
+function attachments(paths){
+ const surfaces=conceptSurfaces(paths);
+ const nodes=surfaces.map(s=>({role:s.role,poly:s.poly,key:s.group[0].surfaceGroup}));
+ for(const p of paths){if((p.visualRole==='hub'||p.visualRole==='pod')&&p.kind==='ellipse')nodes.push({role:p.visualRole,poly:sampleConceptPath(p),key:p.id});}
+ const box=poly=>({l:Math.min(...poly.map(q=>q[0])),r:Math.max(...poly.map(q=>q[0])),t:Math.min(...poly.map(q=>q[1])),b:Math.max(...poly.map(q=>q[1]))});
+ for(const n of nodes)n.box=box(n.poly);
+ const near=(a,b)=>a.poly.some(v=>contains(v,b.poly)||b.poly.some((q,i)=>segmentGap(v,q,b.poly[(i+1)%b.poly.length])<=2));
+ const contact=(a,b)=>{const x=a.box,y=b.box;return !(x.r+2<y.l||y.r+2<x.l||x.b+2<y.t||y.b+2<x.t)&&(near(a,b)||near(b,a))};
+ const root=nodes.find(n=>n.role==='body');if(!root)return [];
+ const reached=new Set([root]);for(const a of reached)for(const b of nodes)if(!reached.has(b)&&contact(a,b))reached.add(b);
+ return nodes.filter(n=>!reached.has(n)).map(n=>({role:n.role,key:n.key}));
+}
+
 export function inspectConcept(paths,form){
  const errors=[],warnings=[];
  const surfaces=conceptSurfaces(paths),discs=propulsionDiscs(paths);
@@ -53,8 +66,10 @@ export function inspectConcept(paths,form){
  const expected={multirotor:4,enclosed:4,single:2,hybrid:4,swept:0,flapping:0}[form];
  if(expected!==undefined&&discs.length!==expected)errors.push('Propulsion layout does not match the selected configuration.');
  for(let i=0;i<discs.length;i++)for(const b of discs.slice(i+1)){const a=discs[i];if(Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r)errors.push('Propulsion envelopes overlap in plan view.');}
+ if(paths.some(p=>p.partType==='body')&&discs.some(d=>!paths.some(p=>p.partGroup===d.key&&p.visualRole==='hub'&&p.kind==='ellipse')))errors.push('A propulsion hub symbol is missing.');
  if(['swept','hybrid','flapping'].includes(form)&&surfaces.filter(s=>s.role==='shell').length<2)errors.push('Paired wing outlines are missing.');
  if(['swept','hybrid'].includes(form)&&!paths.some(p=>p.partType==='pusher'||p.visualRole==='pod'))errors.push('A forward propulsion concept is missing.');
+ if(attachments(paths).length)errors.push('A structural part or propulsion hub is disconnected in plan view.');
  if(paths.some(p=>p.bioLayer&&!p.surfaceGroup&&!supportedMotif(p,surfaces,discs)))errors.push('A generated feature lacks a supported footprint or crosses a propulsion envelope.');
  if(form==='single')warnings.push('Anti-torque and control require engineering review.');
  if(form==='hybrid')warnings.push('Vertical clearance and transition control are not established.');

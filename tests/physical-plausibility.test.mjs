@@ -7,3 +7,5 @@ test('only supported non-protruding motifs survive generation',()=>{const result
 test('overlapping envelopes and missing propulsion block acceptance',()=>{assert.equal(inspectConcept(craft.slice(0,-1),'multirotor').ok,false);const edited=structuredClone(craft);edited.at(-1).pts=[{x:165,y:410},{x:245,y:490}];assert.equal(inspectConcept(edited,'multirotor').ok,false)});
 test('open body joint blocks acceptance',()=>{const edited=structuredClone(craft);edited[0].pts[1].x-=20;assert.equal(inspectConcept(edited,'multirotor').ok,false)});
 test('passing geometry never implies validated performance',()=>{assert.match(inspectConcept(craft,'multirotor').warnings.join(' '),/unverified/)});
+
+test('a detached structural outline cannot pass the geometry gate',()=>{const part=[{id:101,kind:'line',pts:[{x:650,y:560},{x:680,y:560}],surfaceGroup:'loose',surfaceRole:'shell',surfaceCount:2,surfaceOrder:0,surfaceJoin:'strip'},{id:102,kind:'line',pts:[{x:650,y:580},{x:680,y:580}],surfaceGroup:'loose',surfaceRole:'shell',surfaceCount:2,surfaceOrder:1,surfaceJoin:'strip'}];assert.match(inspectConcept([...craft,...part],'multirotor').errors.join(' '),/disconnected/)});

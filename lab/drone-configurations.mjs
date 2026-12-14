@@ -29,10 +29,10 @@ export function extraConfigurationPaths(type,id){
  const part=(items,type)=>items.forEach(p=>Object.assign(p,{partType:type,partGroup:items[0].id,partScale:1,partAngle:0,architectureSymbol:true}));
  const beam=(x,y,u,v)=>{const dx=u-x,dy=v-y,len=Math.hypot(dx,dy)||1,nx=-dy/len*9,ny=dx/len*9;const q=[line([x+nx,y+ny],[u+nx,v+ny]),line([x-nx,y-ny],[u-nx,v-ny])];group(q,'frame','strip');part(q,'beam')};
  function rotor(x,y,r){const ring=ellipse(x,y,r,r,{visualRole:'ring'}),hub=ellipse(x,y,8,8,{visualRole:'hub'});const blades=[curve([x-r*.85,y-8],[x-r*.5,y-27],[x+r*.48,y+6],[x+r*.85,y+8]),curve([x-r*.85,y-8],[x-r*.48,y-6],[x+r*.5,y+27],[x+r*.85,y+8])];group(blades,'blade','strip');part([ring,hub,...blades],'rotor');}
- function wing(side,rootY,tipX,tipY,tailY,organic=false){const p=(x,y)=>[450+side*x,y];const q=[curve(p(47,rootY),p(tipX*.35,rootY-26),p(tipX*.78,tipY-16),p(tipX,tipY)),curve(p(tipX,tipY),p(tipX*.90,tipY+(organic?96:24)),p(tipX*.40,tailY+14),p(52,tailY)),curve(p(52,tailY),p(44,tailY-26),p(43,rootY+25),p(47,rootY))];group(q,'shell');part(q,'fin');}
+ function wing(side,rootY,tipX,tipY,tailY,organic=false){const p=(x,y)=>[450+side*x,y],root=rootY>=400?25:47,rear=rootY>=400?19:52;const q=[curve(p(root,rootY),p(tipX*.35,rootY-26),p(tipX*.78,tipY-16),p(tipX,tipY)),curve(p(tipX,tipY),p(tipX*.90,tipY+(organic?96:24)),p(tipX*.40,tailY+14),p(rear,tailY)),curve(p(rear,tailY),p(rear-5,tailY-26),p(root-4,rootY+25),p(root,rootY))];group(q,'shell');part(q,'fin');}
  if(type==='single'){
   beam(450,470,450,602);rotor(450,307,150);
-  const q=[curve([438,570],[405,552],[391,560],[391,578]),curve([391,578],[406,594],[424,592],[438,586]),line([438,586],[438,570])];group(q,'shell');part(q,'fin');
+  const q=[curve([444,570],[405,552],[391,560],[391,578]),curve([391,578],[406,594],[424,592],[444,586]),line([444,586],[444,570])];group(q,'shell');part(q,'fin');
   // Tail anti-torque rotor is represented as a distinct conceptual symbol.
   rotor(450,603,28);
  }else if(type==='hybrid'){
