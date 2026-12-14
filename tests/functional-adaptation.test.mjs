@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assessTraits,assessTrait,canApply,preferredForm} from '../lab/functional-adaptation.mjs';
+test('known precedents remain distinct from validated aircraft performance',()=>{const owl=assessTraits([],'Owl')[0];assert.equal(owl.relevance.classification,'strong');assert.equal(owl.relevance.mode,'acoustic');assert.ok(owl.relevance.sourceUrl);assert.match(owl.relevance.evidence,/configuration-dependent/);assert.equal(assessTraits([],'Kingfisher')[0].relevance.classification,'exploratory');});
+test('unknown or unsupported AI claims are not promoted to strong candidates',()=>{const bad=assessTrait({quality:'Functional geometry',relevance:{classification:'strong',mode:'review'}},'Unknown');assert.equal(bad.relevance.classification,'unsuitable');assert.equal(canApply(bad,'swept'),false);const gecko=assessTraits([],'Gecko')[0];assert.equal(canApply(gecko,'swept'),false);assert.equal(preferredForm(gecko,'swept'),'multirotor');});
+test('internal and microscopic traits remain study targets',()=>{assert.equal(assessTraits([],'Honeycomb')[0].relevance.mode,'internal');assert.equal(assessTraits([],'Gecko')[0].relevance.mode,'attachment');});

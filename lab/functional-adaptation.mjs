@@ -1,0 +1,71 @@
+import {inspectConcept} from './physical-plausibility.mjs';
+const forms=['multirotor','swept','single','hybrid','enclosed','flapping'];
+const all=forms.slice();
+const modes=['fuselage','wing','internal','acoustic','attachment','review'];
+const labels={fuselage:'Fuselage geometry',wing:'Wing geometry',internal:'Internal structure',acoustic:'Aerodynamic noise treatment',attachment:'Surface attachment system',review:'Engineering investigation'};
+const clean=v=>typeof v==='string'?v.trim().slice(0,650):'';
+const featureText=q=>[q.quality,q.feature,q.why,q.translation,q.component].filter(Boolean).join(' ').toLowerCase();
+// Reviewed starting references. Evidence is precedent for the mechanism, not the new aircraft.
+const catalogue=[
+ {subject:/kingfisher/i,feature:/beak|streamlin|taper|nose|fuselage/,quality:'Aerodynamics',featureName:'Tapered beak profile',mode:'fuselage',classification:'exploratory',mechanism:'Gradual change in cross-section during entry into water; an analogy for pressure transitions.',application:'Explore a gradual nose contour on the fuselage only.',benefit:'Investigate drag or pressure behaviour relative to a conventional body.',compatible:all,tradeoffs:'Water entry and train tunnel flow are not the same as drone flight; packaging and drag may conflict.',evidence:'Documented Shinkansen design precedent, not drone flight evidence.',sourceTitle:'Eiji Nakatsu interview · Japan for Sustainability',sourceUrl:'https://www.japanfs.org/en/news/archives/news_id027795.html',validation:'Compare baseline and adapted body under equivalent aerodynamic and packaging conditions.'},
+ {subject:/owl|barn owl/i,feature:/feather|serrat|noise|fring|velvet|acoustic/,quality:'Noise reduction',featureName:'Feather-edge acoustic treatment',mode:'acoustic',classification:'strong',mechanism:'Feather-edge structures and surface texture alter aerodynamic noise generation.',application:'Investigate a local airfoil or rotor acoustic treatment; do not change the entire aircraft.',benefit:'Potential reduction of aerodynamic noise in some operating conditions.',compatible:['multirotor','swept','single','hybrid','enclosed'],tradeoffs:'Acoustic effects depend on flow regime and may change aerodynamic forces or power demand.',evidence:'Published aeroacoustic review; performance is configuration-dependent.',sourceTitle:'Aeroacoustics in owl flight: biomechanisms and biomimetics',sourceUrl:'https://pubmed.ncbi.nlm.nih.gov/40480253/',validation:'Compare noise spectra and aerodynamic performance at equivalent operating conditions.'},
+ {subject:/gecko/i,feature:/toe|foot|feet|adhes|attach|perch|setae/,quality:'Surface attachment',featureName:'Directional dry adhesion',mode:'attachment',classification:'strong',mechanism:'Microscopic setae enable dry directional adhesion through intermolecular interactions.',application:'Investigate a dedicated contact or perching interface; keep the flight architecture unchanged.',benefit:'Potential surface attachment for supported operations.',compatible:['multirotor','hybrid','enclosed'],tradeoffs:'Surface roughness, contamination, added mass, release and contact control matter.',evidence:'Research precedent in aerial perching on smooth surfaces; not validation of this design.',sourceTitle:'Stanford Biomimetics Lab · Dynamic rotorcraft perching',sourceUrl:'https://bdml.stanford.edu/Main/DynamicRotorcraftPerchingMechanisms',validation:'Test contact, release, repeatability and surface suitability under controlled conditions.'},
+ {subject:/honeycomb|bee comb/i,feature:/cell|hexagon|lattice|structure|lightweight|core/,quality:'Lightweight structure',featureName:'Cellular sandwich core',mode:'internal',classification:'strong',mechanism:'A cellular core separates face sheets and distributes loads with relatively little core material.',application:'Investigate a cellular core inside an existing structural panel, not decorative holes in the whole aircraft.',benefit:'Potential stiffness-to-mass improvement for a specified load case.',compatible:all,tradeoffs:'Core orientation, skin bonding, crushing, buckling and local loads need assessment.',evidence:'Documented aerospace honeycomb panel precedent, not evidence for this drone.',sourceTitle:'NASA · Quiet Honeycomb Panels',sourceUrl:'https://ntrs.nasa.gov/citations/20100017150',validation:'Compare mass, stiffness and failure behaviour with a solid reference panel.'}
+];
+export function assessTrait(q,subject){
+ const known=catalogue.find(c=>c.subject.test(subject)&&c.feature.test(featureText(q)));
+ if(known){const {subject:_,feature:__,featureName,quality,...r}=known;return {...q,relevance:{...r,component:labels[r.mode],alternative:'Consider another mechanism if this component is not relevant to the mission.'}};}
+ const raw=q.relevance||{},mode=modes.includes(raw.mode)?raw.mode:'review';
+ const compatible=Array.isArray(raw.compatible)?[...new Set(raw.compatible.filter(v=>forms.includes(v)))]:[];
+ const mechanism=clean(raw.mechanism),application=clean(raw.application),validation=clean(raw.validation);
+ const usable=raw.classification!=='unsuitable'&&mode!=='review'&&mechanism&&application&&validation&&compatible.length;
+ return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
+}
+export function assessTraits(list,subject){
+ const out=list.map(q=>assessTrait(q,subject));
+ for(const c of catalogue){
+  if(!c.subject.test(subject)||out.some(q=>q.relevance.sourceUrl===c.sourceUrl))continue;
+  out.unshift(assessTrait({quality:c.quality,feature:c.featureName,why:c.mechanism,translation:c.application,caveat:'Mechanism from literature; it may not be visible in the study image.',traceLabel:'',traceRule:''},subject));
+ }
+ return out.slice(0,6);
+}
+export function canApply(q,form){return !!q?.relevance&&q.relevance.classification!=='unsuitable'&&q.relevance.compatible.includes(form)}
+export function preferredForm(q,fallback){return q?.relevance?.compatible.includes(fallback)?fallback:q?.relevance?.compatible[0]||fallback}
+export const isGeometry=q=>['fuselage','wing'].includes(q?.relevance?.mode);
+const copy=p=>({...p,pts:p.pts.map(q=>({...q}))});
+const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Modify only existing control points in the selected component. Endpoints,
+// rotor geometry, unrelated components and part IDs remain unchanged.
+export function adaptComponent(base,trait,form,strength,variant={}){
+ const mode=trait?.relevance?.mode,key=trait?.key;
+ if(!canApply(trait,form))return {ok:false,paths:base.map(copy),errors:['Adaptation is incompatible with this configuration.'],factor:0,mode:'blocked'};
+ const role=mode==='fuselage'?'body':mode==='wing'?'shell':mode==='internal'?(base.some(p=>p.surfaceRole==='frame')?'frame':'shell'):mode==='acoustic'?(form==='swept'?'shell':'blade'):'body';
+ const actualRole=base.some(p=>p.surfaceRole===role)?role:'body';
+ const targetIds=base.filter(p=>p.surfaceRole===actualRole).map(p=>p.id);
+ if(!isGeometry(trait)){
+  const r=inspectConcept(base,form);
+  return {...r,paths:base.map(p=>targetIds.includes(p.id)?{...copy(p),adaptationTargetKeys:[key]}:copy(p)),mode:'study',factor:0,targetIds};
+ }
+ if(mode==='wing'&&!['swept','hybrid','flapping'].includes(form))return {ok:false,paths:base.map(copy),errors:['This configuration has no compatible wing component.'],factor:0,mode:'blocked'};
+ const amount=limit(strength/100,0,1),spread=limit(Number(variant.spread)||0,-1,1),sweep=limit(Number(variant.sweep)||0,-1,1),body=limit(Number(variant.body)||0,-1,1);
+ for(const factor of [1,.85,.7,.55,.4,.25,.1,0]){
+  const t=amount*factor;
+  const paths=base.map(p=>{
+   const out=copy(p);if(p.surfaceRole!==role||p.kind!=='bezier'||p.pts.length!==4||!t)return out;
+   // Avoid modifying the wing-root closing curve or small tail surfaces.
+   if(mode==='wing'&&(p.surfaceOrder===2||Math.max(...p.pts.map(q=>Math.abs(q.x-450)))<170))return out;
+   for(const k of [1,2]){
+    const q=out.pts[k],dx=q.x-450,dy=q.y-350;
+    if(mode==='fuselage'){const front=limit((350-q.y)/160,0,1),rear=limit((q.y-350)/160,0,1);q.x=450+dx*(1-t*(.30+.08*body)*front-t*.13*rear);q.y=limit(q.y+t*(dy<0?-15*front:7*rear),15,685)}
+    else{const outer=limit(Math.abs(dx)/300,0,1);q.x=limit(q.x+Math.sign(dx)*t*(18+15*spread)*outer,15,885);q.y=limit(q.y+t*(p.surfaceOrder===0?-28:18)*outer+t*sweep*16*outer,15,685)}
+   }
+   if(out.pts.some((q,i)=>Math.hypot(q.x-p.pts[i].x,q.y-p.pts[i].y)>.1)){out.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),key].filter(Boolean))];out.provenanceVersion=2;}
+   return out;
+  });
+  const r=inspectConcept(paths,form);
+  if(r.ok){const changed=paths.filter(p=>p.inspirationKeys?.includes(key)).map(p=>p.id);
+   return {...r,paths,mode:changed.length?'geometry':'study',factor:changed.length?factor:0,targetIds:changed.length?changed:targetIds};
+  }
+ }
+ return {ok:false,paths:base.map(copy),errors:['No compatible component geometry passed the checks.'],factor:0,mode:'blocked'};
+}
