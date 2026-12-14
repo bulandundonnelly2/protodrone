@@ -236,6 +236,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
       if(!live())return;
       painted=true;mark('image-visible');
       if(!cached){
+        // Stash a first image so an interrupted analysis can resume without another render.
         if(!saved){storeStudy(book,current);saved=current}
         const guide=await locateStudy(current,signal);
         if(!live())return;

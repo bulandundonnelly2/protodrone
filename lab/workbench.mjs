@@ -98,7 +98,7 @@ function presentationText(n,ctx){
     <button id="wbResearch">${icon('papers')} ${ctx.study?'Reference & links':'Research & evidence'} ${icon('link')}</button>`;
 }
 
-export function workbench(host,fill){
+export function workbench(host,fill,returnToStudio){
   const dialog=document.createElement('dialog');
   dialog.id='pdBench';dialog.setAttribute('aria-label','Biomimicry study');
   dialog.innerHTML=template;
@@ -187,7 +187,7 @@ export function workbench(host,fill){
     stats=analyse(version,ctx.book);
     // A trait without editable offsets may still have manually linked curves.
     // Never borrow a slider or measurements from a different trait.
-    const links=tab==='Trace'&&ctx.study?linkedIds(source,version):null;
+    const links=tab==='Trace'&&ctx.study?traceIds(source,version):null;
     const unrelated=links&&(c?.trait?c.trait!==source.trait:!c||![...c.ids].some(id=>links.has(id)));
     currentB=metrics(ctx,version,unrelated?{ids:links}:c,stats);
     const changed=dirty();
@@ -380,7 +380,7 @@ export function workbench(host,fill){
       trace=traceStage(el,source,n,ctx.book,phaseChanged,()=>{
         const inspect=source.research,key=n.key;
         close();inspect(key);
-      },fitPhoto,()=>close(true));
+      },fitPhoto,()=>{close();returnToStudio()});
       photoSize.observe($('Image'));
     }else if(tab==='Checks'){
       el.innerHTML=checksPanel(stats,ctx.book);
