@@ -1,8 +1,8 @@
 import {inspectConcept} from './physical-plausibility.mjs';
 const forms=['multirotor','swept','single','hybrid','enclosed','flapping'];
 const all=forms.slice();
-const modes=['fuselage','wing','internal','acoustic','attachment','review'];
-const componentForms={fuselage:all,wing:['swept','hybrid','flapping'],internal:all,acoustic:['multirotor','swept','single','hybrid','enclosed'],attachment:['multirotor','hybrid','enclosed'],review:[]};
+const modes=['fuselage','wing','stabiliser','internal','acoustic','attachment','surface','review'];
+const componentForms={fuselage:all,wing:['swept','hybrid','flapping'],stabiliser:['swept','hybrid'],surface:all,internal:all,acoustic:['multirotor','swept','single','hybrid','enclosed'],attachment:['multirotor','hybrid','enclosed'],review:[]};
 // A known local fuselage study is compatible with the implemented quadcopter
 // component model even if the AI suggested a particular long-range mission.
 export function sharkFuselageStudy(q,subject=q?.source||''){
@@ -16,7 +16,7 @@ export function compatibleForms(q){
  if(!r||r.classification==='unsuitable'||!Array.isArray(r.compatible))return [];
  return (componentForms[r.mode]||[]).filter(form=>r.compatible.includes(form)||(form==='multirotor'&&sharkFuselageStudy(q)));
 }
-const labels={fuselage:'Fuselage geometry',wing:'Wing geometry',internal:'Internal structure',acoustic:'Aerodynamic noise treatment',attachment:'Surface attachment system',review:'Engineering investigation'};
+const labels={fuselage:'Fuselage geometry',wing:'Wing geometry',stabiliser:'Directional stability surface',surface:'Surface treatment',internal:'Internal structure',acoustic:'Aerodynamic noise treatment',attachment:'Surface attachment system',review:'Engineering investigation'};
 const clean=v=>typeof v==='string'?v.trim().slice(0,650):'';
 const featureText=q=>[q.quality,q.feature,q.why,q.translation,q.component].filter(Boolean).join(' ').toLowerCase();
 // Reviewed starting references. Evidence is precedent for the mechanism, not the new aircraft.
@@ -32,10 +32,10 @@ export function assessTrait(q,subject){
  if(known){const {subject:_,feature:__,featureName,quality,...r}=known;return {...q,relevance:{...r,component:labels[r.mode],alternative:'Consider another mechanism if this component is not relevant to the mission.'}};}
  const raw=q.relevance||{},mode=modes.includes(raw.mode)?raw.mode:'review';
  const compatible=Array.isArray(raw.compatible)?[...new Set(raw.compatible.filter(v=>(componentForms[mode]||[]).includes(v)))]:[];
- const localShark=sharkFuselageStudy(q,subject);if(localShark&&!compatible.includes('multirotor'))compatible.unshift('multirotor');
+ const preferred=(Array.isArray(raw.preferred)?raw.preferred:compatible).filter(form=>compatible.includes(form));const localShark=sharkFuselageStudy(q,subject);if(localShark&&!compatible.includes('multirotor'))compatible.push('multirotor');
  const mechanism=clean(raw.mechanism),application=clean(raw.application),validation=clean(raw.validation);
  const usable=raw.classification!=='unsuitable'&&mode!=='review'&&mechanism&&application&&validation&&compatible.length;
- return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:localShark?'Explore a gradual taper of the existing fuselage on a compatible aircraft. On a multi-rotor, investigate this only for forward-flight conditions; hover benefit is not established.':application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
+ return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:localShark?'Explore a gradual taper of the existing fuselage on a compatible aircraft. On a multi-rotor, investigate this only for forward-flight conditions; hover benefit is not established.':application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],preferred:usable?preferred:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
 }
 export function assessTraits(list,subject){
  const out=list.map(q=>assessTrait(q,subject));
@@ -47,6 +47,20 @@ export function assessTraits(list,subject){
 }
 export function canApply(q,form){return compatibleForms(q).includes(form)}
 export function preferredForm(q,fallback){const allowed=compatibleForms(q);return allowed.includes(fallback)?fallback:allowed[0]||fallback}
+export function recommendOpportunityForm(q,fallback,objective=''){
+ const allowed=compatibleForms(q);if(!allowed.length)return fallback;
+ if(objective&&allowed.includes(fallback))return fallback;
+ const rank=(q.relevance.preferred||q.relevance.compatible||[]).filter(form=>allowed.includes(form));
+ if(sharkFuselageStudy(q)&&allowed.includes('swept'))return 'swept';
+ return rank[0]||preferredForm(q,fallback);
+}
+export function opportunityCoverage(list,form){return list.filter(q=>canApply(q,form)).length}
+export function opportunityModelStatus(q,form,hasParametric=false){
+ if(!canApply(q,form))return 'Incompatible';
+ if(form==='multirotor'&&hasParametric)return 'Parametric component model';
+ if(form!=='multirotor'&&['fuselage','wing'].includes(q.relevance.mode))return 'Concept geometry · earlier template';
+ return 'Research study · mechanism not modelled';
+}
 export const isGeometry=q=>['fuselage','wing'].includes(q?.relevance?.mode);
 const copy=p=>({...p,pts:p.pts.map(q=>({...q}))});
 const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -57,7 +71,7 @@ export function adaptComponent(base,trait,form,strength,variant={}){
  if(!canApply(trait,form))return {ok:false,paths:base.map(copy),errors:['Adaptation is incompatible with this configuration.'],factor:0,mode:'blocked'};
  const role=mode==='fuselage'?'body':mode==='wing'?'shell':mode==='internal'?(base.some(p=>p.surfaceRole==='frame')?'frame':'shell'):mode==='acoustic'?(form==='swept'?'shell':'blade'):'body';
  const actualRole=base.some(p=>p.surfaceRole===role)?role:'body';
- const targetIds=base.filter(p=>p.surfaceRole===actualRole).map(p=>p.id);
+ const targetIds=mode==='attachment'||mode==='stabiliser'?[]:base.filter(p=>mode==='surface'?['body','shell'].includes(p.surfaceRole):p.surfaceRole===actualRole).map(p=>p.id);
  if(!isGeometry(trait)){
   const r=inspectConcept(base,form);
   return {...r,paths:base.map(p=>targetIds.includes(p.id)?{...copy(p),adaptationTargetKeys:[key]}:copy(p)),mode:'study',factor:0,targetIds};

@@ -73,7 +73,7 @@ export function createParametricPreview(trait,id){
    return p;
   });
   if(!changed){
-   const target=trait.relevance?.mode==='acoustic'?'blade':trait.relevance?.mode==='internal'?'deck':'hull';
+   const mode=trait.relevance?.mode,target=mode==='acoustic'?'blade':mode==='internal'?'deck':['attachment','stabiliser'].includes(mode)?null:'hull';
    a=a.map(p=>p.lab.kind===target?{...p,adaptationTargetKeys:[key].filter(Boolean)}:p);
   }
   const checked=inspectGenerated(a,'multirotor');
