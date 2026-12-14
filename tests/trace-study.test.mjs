@@ -46,6 +46,8 @@ test('a folded seal is given a new view of the paired feet without passing the o
   const [one,two]=await Promise.all([send(body),send(body)]);
   assert.equal(calls.length,1);
   assert.equal(one.image.toString(),'study');
+  assert.equal(calls[0].generationConfig.candidateCount,1);
+  assert.equal(calls[0].generationConfig.imageConfig.aspectRatio,'4:3');
   assert.equal(two.headers['Content-Type'],'image/png');
   assert.match(one.headers['X-Study-Model'],/^gemini-/);
   assert.deepEqual(calls[0].generationConfig.responseModalities,['IMAGE']);
@@ -57,6 +59,11 @@ test('a folded seal is given a new view of the paired feet without passing the o
   await send({...body,feature:bodyTrait.feature});
   assert.match(calls[1].contents[0].parts[0].text,/entire body/);
   assert.doesNotMatch(calls[1].contents[0].parts[0].text,/water between the tips/);
+  await send({...body,subject:'Cat',feature:'Trailing tail contour'});
+  assert.match(calls[2].contents[0].parts[0].text,/lateral profile.*attachment.*rounded tip.*legs/i);
+  await send({...body,feature:'Body arch · Curve reaching the hind flippers'});
+  assert.match(calls[3].contents[0].parts[0].text,/lateral profile.*entire body/i);
+  assert.doesNotMatch(calls[3].contents[0].parts[0].text,/overhead/);
 });
 
 test('no legacy photo, pasted link or untyped study can open the trace viewer or trigger location',async()=>{

@@ -1,5 +1,5 @@
 import {isStudy} from './trace-study.mjs';
-import {guidePath,sideProfile,simplify} from './photo-guide.mjs';
+import {guidePath,sideProfile} from './photo-guide.mjs';
 
 const size=32;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -77,26 +77,19 @@ export function frame(lines,width,height){
 export function studyArt(study){
   if(!isStudy(study))return '';
   const w=1000*study.aspect,lines=study.guide?drawingLines(study):[];
-  const points=lines.flatMap(q=>simplify(q,16));
   return `<div class="wb-plate wb-synthetic">
     <img alt="AI-generated feature study" src="${study.image}">
     ${!lines.length?'':`<svg class="pd-guide" aria-hidden="true" viewBox="0 0 ${w} 1000">
-    <g class="ts-lines">${lines.map((q,i)=>`<path d="${guidePath(q)}" pathLength="1" style="animation-delay:${i*.12}s"/>`).join('')}
-    ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}</g></svg>`}
+    <g class="ts-lines">${lines.map(q=>`<path d="${guidePath(q)}" pathLength="1"/>`).join('')}
+    </g></svg>`}
     </div>`;
 }
-export function liftContour(image,study,animate){
-  const g=image.querySelector('.ts-lines');
-  if(!g)return;
+export function liftedTransform(study){
   const {x,y,scale}=frame(drawingLines(study),1000*study.aspect,1000);
-  const end='translate('+x+'px,'+y+'px) scale('+scale+')';
-  g.style.transform=end;
-  if(animate)g.animate?.([{transform:'translate(0px,0px) scale(1)'},{transform:end}],
-    {duration:1000,easing:'cubic-bezier(.22,.7,.2,1)'});
+  return 'translate('+x+'px,'+y+'px) scale('+scale+')';
 }
-export function placeContour(svg,match,study,animate){
+export function placeContour(svg,match){
   if(!svg||!match)return;
-  const {x,y,width:w,height:h}=svg.viewBox.baseVal;
   const layer=document.createElementNS(svg.namespaceURI,'g');
   const path=document.createElementNS(svg.namespaceURI,'path');
   path.setAttribute('d',guidePath(match.line));path.setAttribute('class','ts-overlay');
@@ -106,12 +99,4 @@ export function placeContour(svg,match,study,animate){
   const transform=(a,b,s,angle)=>'translate('+a+'px,'+b+'px) rotate('+angle+'deg) scale('+s+') translate('+(-cx)+'px,'+(-cy)+'px)';
   const end=transform(u,v,match.scale,match.angle);
   layer.style.transform=end;
-  if(!animate)return;
-  const box=svg.getBoundingClientRect(),k=Math.min(box.width/w,box.height/h);
-  if(!k)return;
-  const f=frame(drawingLines(study),1000*study.aspect,1000);
-  const ratio=Math.min(box.width/(1000*study.aspect),box.height/1000)/k;
-  const start=transform(x+w/2+(cx*f.scale+f.x-500*study.aspect)*ratio,
-    y+h/2+(cy*f.scale+f.y-500)*ratio,f.scale*ratio,0);
-  layer.animate?.([{transform:start},{transform:end}],{duration:1550,easing:'cubic-bezier(.38,0,.12,1)'});
 }
