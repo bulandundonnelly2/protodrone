@@ -12,6 +12,10 @@ const centre=q=>{
 };
 export const visiblePart=(mesh,detail)=>detail?!mesh.userData.symbol:!mesh.userData.fitting;
 export const hasParts=group=>!!group?.children.some(m=>m.userData.fitting);
+export const isHybridLift=p=>p?.generatedConfiguration==='hybrid'&&p.partType==='rotor';
+export const isHybridBoom=p=>p?.generatedConfiguration==='hybrid'&&p.partType==='beam';
+export const hybridBoomVisualTop=19;
+export const isLiftEnvelope=p=>isHybridLift(p)&&p.visualRole==='ring';
 
 function tools(T,out,ids,name,frame=new T.Matrix4()){
   function put(geo,color,metal=.4,roughness=.38){
@@ -150,6 +154,16 @@ function guarded(T,out,ids,ring,inner,hub,angle,count,blade,foot){
   return true;
 }
 
+function openHybridLift(T,out,ids,ring,hub,angle,blade){
+ const r=Math.min(ring.w,ring.h)/2;
+ if(r<5||Math.hypot(hub.x-ring.x,hub.y-ring.y)>r*.2)return false;
+ const k=clamp(hub.w/29,.28*r/48,.59*r/48);
+ const t=tools(T,out,ids,'open_lift',localFrame(T,hub,0,hybridBoomVisualTop));
+ t.band(-1,Math.max(hub.w*.6,7),2,graphite);
+ shaft(t,k,18*k,false);
+ fanBlades(T,t,Math.min(r*.87,blade?.radius||r*.87),2,58*k,blade?.angle??angle);
+ return true;
+}
 function hatch(T,out,ids,b,angle,z){
   const w=b.w,h=b.h;
   if(w<8||h<8)return false;
@@ -383,16 +397,17 @@ export function buildComponents(T,group,paths,parts){
         const tip=outline.reduce((u,v)=>Math.hypot(u[0]-h.x,u[1]-h.y)>Math.hypot(v[0]-h.x,v[1]-h.y)?u:v);
         span={radius:Math.hypot(tip[0]-h.x,tip[1]-h.y),angle:Math.atan2(tip[1]-h.y,tip[0]-h.x)};
       }
-      fitted=guarded(T,out,ids,rings[0],rings[1],h,angle,isFan?clamp(Math.round(p.bladeCount)||5,2,6):2,span,!isFan);
+      fitted=isHybridLift(p)?openHybridLift(T,out,ids,rings[0],h,angle,span):guarded(T,out,ids,rings[0],rings[1],h,angle,isFan?clamp(Math.round(p.bladeCount)||5,2,6):2,span,!isFan);
     }
     if(kind==='beam'&&part.role==='frame'&&part.tagged){
       const t=tools(T,out,ids,'beam');
       const shrink=k=>part.q.map(([u,v])=>[b.x+(u-b.x)*k,b.y+(v-b.y)*k]);
-      t.plate(part.q,-3,4,ink,.5);t.plate(part.q,1,8,slate,.75);
-      t.plate(shrink(.95),9,1,carbon,.3);
+      const hybrid=isHybridBoom(p),top=hybrid?hybridBoomVisualTop:10;
+      t.plate(part.q,-3,4,ink,.5);t.plate(part.q,1,top-2,slate,.75);
+      t.plate(shrink(.95),top-1,1,carbon,.3);
       const a=part.q[0],d=part.q[Math.floor(part.q.length/2)-1];
       const w=Math.hypot(d[0]-a[0],d[1]-a[1]),r=Math.atan2(d[1]-a[1],d[0]-a[0]);
-      t.box(b.x,b.y,10.4,w*.69,3.5,1,lime,r);
+      if(!hybrid)t.box(b.x,b.y,10.4,w*.69,3.5,1,lime,r);
       fitted=true;
     }
     if(fitted)for(const s of set)if(s.mesh)symbols.add(s.mesh);

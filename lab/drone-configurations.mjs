@@ -3,7 +3,7 @@ export const configurations=Object.freeze({
  multirotor:{name:'Multi-rotor',benefit:'Hovering, close observation and precise positioning.',tradeoff:'Typically less efficient in sustained forward flight.'},
  swept:{name:'Fixed-wing',benefit:'Efficient forward flight and wide-area coverage.',tradeoff:'Conventional fixed wings cannot hover.'},
  single:{name:'Single-rotor',benefit:'Hovering and a large rotor lifting area.',tradeoff:'Requires an anti-torque and control concept.'},
- hybrid:{name:'Hybrid VTOL',benefit:'Vertical take-off and wing-borne forward flight.',tradeoff:'Separate lift and cruise propulsion; transition control and vertical clearances require engineering review.'},
+ hybrid:{name:'Hybrid VTOL',benefit:'Vertical take-off and wing-borne forward flight.',tradeoff:'Open lift propellers on twin booms; circles indicate lift envelopes, not guards. Transition control and vertical clearances require engineering review.'},
  enclosed:{name:'Ducted fan',benefit:'Compact, enclosed rotor arrangement.',tradeoff:'Enclosures add mass and can affect efficiency.'},
  flapping:{name:'Flapping-wing · experimental',benefit:'Explore bird- or insect-inspired wing motion.',tradeoff:'Experimental mechanism; not a flight-validated model.'}
 });
