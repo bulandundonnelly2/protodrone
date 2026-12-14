@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {createParametricPreview,inspectGenerated} from '../lab/parametric-adaptation.mjs';
+for(const [source,mode,feature] of [['Dragonfly','internal','wing vein lattice'],['Owl','acoustic','feather leading edge'],['Kingfisher','fuselage','beak taper'],['Honeycomb','internal','open cellular cover'],['Shark','fuselage','fusiform taper']]){
+ test(source+' uses real Lab component paths and preserves baseline propulsion envelope',()=>{let n=0;const preview=createParametricPreview({source,feature,relevance:{mode,application:feature},key:'trait'},()=>++n);const a=preview.at(100);assert.equal(a.ok,true);assert.equal(a.mode,'geometry');assert.ok(a.paths.some(p=>p.inspirationKeys?.includes('trait')));assert.deepEqual(a.paths.filter(p=>p.lab.kind==='sweep'),preview.baseline.filter(p=>p.lab.kind==='sweep'));assert.equal(inspectGenerated(a.paths.filter(p=>p.lab.kind!=='shaft'),'multirotor').ok,false);});
+}
+test('unknown microscopic adaptation remains a study, not fake geometry',()=>{let n=0;const p=createParametricPreview({source:'Gecko',feature:'adhesion',relevance:{mode:'attachment'},key:'g'},()=>++n);assert.equal(p.at(100).mode,'study')});
