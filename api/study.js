@@ -17,8 +17,11 @@ function framing(subject,feature,angle){
   if(/\bseals?\b|pinniped/i.test(subject)&&/^(?:paired |webbed |spread )?(?:rear|hind) (?:flipper|foot|feet)/i.test(focus)){
     return 'A living seal swimming in open deep teal water. Show the taper of the rear torso and BOTH paired webbed hind flippers, naturally fanned, clearly separated with water between the tips. No overlapping flippers, no fish tail, no dorsal fin. Show the roots and the complete webbed outlines in focus. '+(angle==='auto'?'Camera directly overhead, body entering from the upper edge, flippers facing down.':angles[angle]);
   }
+  if(/\b(?:cat|cats|kitten|feline|felis catus)\b/i.test(subject)&&/\btail\b/i.test(focus)&&!/body|back|posture/i.test(focus)){
+    return (angle==='auto'?angles.profile:angles[angle])+' Show one cat with a single relaxed, gently curved tail extending sideways into uninterrupted negative space. Include its attachment to the rump and the complete rounded tip with a clear margin. Keep both contours distinct from legs, ground and shadows. Use a plain, contrasting background without grass, litter, stripes or foliage behind the tail. Keep the body to one side.';
+  }
   if(angle!=='auto')return angles[angle];
-  if(/body (?:profile|taper|arch|silhouette)|fusiform|crescent silhouette|arched back/i.test(focus))return angles.profile+' Keep the entire body in frame, including head and tail.';
+  if(/body (?:profile|taper|arch|silhouette)|fusiform|crescent (?:silhouette|outline)|arched (?:back|spine)|(?:back|spine) (?:arch|curve)|dorsal (?:torso|contour)|body contour/i.test(focus))return angles.profile+' Keep the entire body in frame, including head and tail.';
   if(/dorsal fin|bill taper|beak|rostrum|profile of the bill/i.test(scene))return 'True side profile. Show the full base, both edges and the tip in crisp silhouette, surrounded by open negative space. No waterline cutting through the feature.';
   if(/veins?|venation|cells?|honeycomb|ribs|scales|feather/i.test(scene))return 'A perpendicular macro study of a small, legible group of neighbouring details with raking light, visible connections and natural imperfections.';
   if(/wingspan|symmetr|paired/i.test(focus))return angles.overhead;

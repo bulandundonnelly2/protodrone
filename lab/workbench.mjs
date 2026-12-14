@@ -6,7 +6,7 @@ import {esc,planView} from './studio-report.mjs';
 import {download} from './analysis.mjs';
 import {analyse,explode} from './design-checks.mjs';
 import {trial,studyControls,metrics,variantName,resultsCSV,geometryKey} from './experiments.mjs';
-import {narrative,leaders,photo,linkedIds} from './transfer.mjs';
+import {narrative,leaders,photo,linkedIds,traceIds} from './transfer.mjs';
 import {fmt,checksPanel,checkRows,annotatedPlan,findings} from './check-panel.mjs';
 
 const $=key=>document.getElementById('wb'+key);
@@ -20,6 +20,7 @@ const template=`
   </div>
   <div class="wb-body">
     <section id="wbText"></section>
+    <div id="wbTransfer" aria-label="Linked sketch curves" hidden></div>
     <section class="wb-scene" aria-label="Geometry preview">
       <div class="wb-top">
         <span id="wbMode" class="wb-eyebrow"></span>
@@ -97,13 +98,37 @@ function presentationText(n,ctx){
     <button id="wbResearch">${icon('papers')} ${ctx.study?'Reference & links':'Research & evidence'} ${icon('link')}</button>`;
 }
 
-export function workbench(host,fill){
+export function workbench(host,fill,returnToStudio){
   const dialog=document.createElement('dialog');
   dialog.id='pdBench';dialog.setAttribute('aria-label','Biomimicry study');
   dialog.innerHTML=template;
   host.append(dialog);
   let viewer,T,loading,ctx,source,n,controls,c,values,original,anchor,tab,phase,trace,entryFocus;
   let version,stats,base,comparisonA,currentB,rowKey,mode,viewA,frame,token=0;
+  const scene=dialog.querySelector('.wb-scene');
+  // Hide the entire scene, including the software plan, statistics and
+  // keyboard targets. A late WebGL initialisation must obey the same gate.
+  function reveal(stage){
+    dialog.dataset.reveal=stage;
+    scene.hidden=stage!=='model';
+    scene.inert=scene.hidden;
+    $('Transfer').hidden=stage!=='links';
+    $('Transfer').replaceChildren();
+  }
+  function phaseChanged(i,showLinks=false){
+    phase=i;mode='three';viewA=false;
+    if(i!==2){reveal('study');return}
+    if(showLinks){
+      const ids=traceIds(source,version);
+      if(!ids.size)return [];
+      reveal('links');
+      // Keep the full plan's coordinate system but draw only linked paths.
+      $('Transfer').innerHTML=planView(version,ids,{reveal:true});
+      for(const el of $('Transfer').querySelectorAll('path:not(.pd-draw-link)'))el.remove();
+      return picks('#wbTransfer .pd-draw-link');
+    }
+    reveal('model');viewer?.reset();render();
+  }
   const picks=selector=>[...dialog.querySelectorAll(selector)];
   const dirty=()=>controls.some(control=>values[control.key]!==original[control.key]);
   const controlValues=()=>Object.fromEntries(controls.map(x=>[x.key,x.value]));
@@ -162,7 +187,7 @@ export function workbench(host,fill){
     stats=analyse(version,ctx.book);
     // A trait without editable offsets may still have manually linked curves.
     // Never borrow a slider or measurements from a different trait.
-    const links=tab==='Trace'&&ctx.study?linkedIds(source,version):null;
+    const links=tab==='Trace'&&ctx.study?traceIds(source,version):null;
     const unrelated=links&&(c?.trait?c.trait!==source.trait:!c||![...c.ids].some(id=>links.has(id)));
     currentB=metrics(ctx,version,unrelated?{ids:links}:c,stats);
     const changed=dirty();
@@ -279,7 +304,8 @@ export function workbench(host,fill){
     const matches=ctx.book.results.filter(r=>r.geometry===signature);
     $('Evidence').innerHTML=matches.length?'<h3>User readings · matching geometry</h3>'+matches.slice(-3).map(reading).join(''):'';
   }
-  function render(reveal=false){
+  function render(){
+    if(scene.hidden)return;
     const v=viewA?base:version;
     const row=tab==='Checks'?findings(stats,ctx.book).find(r=>r.key===rowKey):null;
     const section=mode==='detail';
@@ -288,14 +314,16 @@ export function workbench(host,fill){
     else if(tab==='Experiment'&&c)ids=ctx.study?c.ids:new Set(v.paths.filter(p=>
       p.lab.trait===c.key||c.key==='kingfisher'&&p.lab.kind==='optic').map(p=>p.id));
     if(tab==='Trace'&&phase===2){
-      const focus=trace?.apply(v,linkedIds(source,v,true),viewA,reveal);
-      if(focus)ids=focus;
+      ids=traceIds(source,v);
+      trace?.apply(v,ids,viewA);
     }
     const canShow=!!(viewer&&v.group?.children.some(m=>m.isMesh));
-    const hasSolid=canShow&&v.group.children.some(m=>m.userData.sourceIds?.some(id=>ids.has(id)));
     const showApplication=tab==='Trace'&&phase===2;
+    const visibleIds=new Set(canShow?v.group.children.flatMap(m=>m.isMesh?m.userData.sourceIds||[]:[]):[]);
+    const hasSolid=showApplication?[...ids].every(id=>visibleIds.has(id)):[...ids].some(id=>visibleIds.has(id));
     const hasCurves=v.paths.some(p=>ids.has(p.id));
-    const plan=mode==='plan'||!canShow||(section||showApplication)&&hasCurves&&!hasSolid;
+    const sketchOnly=showApplication&&hasCurves&&!hasSolid;
+    const plan=mode==='plan'||!canShow||sketchOnly||section&&hasCurves&&!hasSolid;
     const isolated=section&&hasCurves;
     $('Model').hidden=$('Zoom').hidden=plan;
     $('Drawing').hidden=!plan;
@@ -312,7 +340,7 @@ export function workbench(host,fill){
     $('Mode').textContent=tab==='Checks'?'Plan checks':tab==='Present'?n.name+' / '+n.part:tab==='Trace'?'Editable geometry':'Variant '+(viewA?'A':'B');
     press($('Three'),!plan&&mode==='three');press($('Plan'),plan&&!isolated);
     press($('Explode'),mode==='explode'&&!plan);press($('Isolate'),isolated);press($('Base'),viewA);
-    $('Three').disabled=$('Explode').disabled=!canShow;
+    $('Three').disabled=$('Explode').disabled=!canShow||sketchOnly;
     $('Isolate').hidden=!!row;$('Isolate').disabled=!hasCurves;
     $('Explode').hidden=!!row||stats.groups.length<2;
     $('Reset').hidden=plan;
@@ -343,18 +371,16 @@ export function workbench(host,fill){
       if(tab==='Trace'&&c!==controls[0]){selectControl(0);resetAnchor()}
       source=active;n=narrative(source);
     }
+    reveal(tab==='Trace'?'study':'model');
     dialog.dataset.tab=tab;
     mode=tab==='Checks'?'plan':'three';
     for(const b of picks('[data-tab]'))press(b,b.dataset.tab===tab);
     const el=$('Text');
     if(tab==='Trace'){
-      trace=traceStage(el,source,n,ctx.book,i=>{
-        phase=i;mode=i===2&&!n.custom?'detail':'three';viewA=false;
-        viewer?.reset();render(true);
-      },()=>{
+      trace=traceStage(el,source,n,ctx.book,phaseChanged,()=>{
         const inspect=source.research,key=n.key;
         close();inspect(key);
-      },fitPhoto);
+      },fitPhoto,()=>{close();returnToStudio()});
       photoSize.observe($('Image'));
     }else if(tab==='Checks'){
       el.innerHTML=checksPanel(stats,ctx.book);
@@ -446,6 +472,7 @@ export function workbench(host,fill){
     $('Select').innerHTML=controls.map((v,i)=>`<option value="${i}">${esc(v.part)}</option>`).join('');
     selectControl(0);resetAnchor();version=build(values);
     stats=analyse(version,ctx.book);
+    reveal(which==='Trace'?'study':'model');
     dialog.showModal();viewer?.reset();page(which);
     if(!loading)loading=Promise.all([import('../assets/vendor/three.module.min.js'),preview($('Model'),()=>{
       viewer=null;if(ctx)render();

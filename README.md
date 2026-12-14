@@ -4,7 +4,7 @@ A biomimicry lab and editable drone concept studio for designers, biologists and
 
 ## Follow a biological idea into a design
 
-1. Select **Dragonfly → Trace adaptation → Play**. Watch the lines emerge on a generated study of wing veins, then compare the pattern with the editable arm rails and braces. Expand **Original photos & research** to inspect the real subject and its sources.
+1. Select **Dragonfly → Trace adaptation**. Watch the lines emerge on a generated study of wing veins, then compare the pattern with the editable arm rails and braces. Expand **Original photos & research** to inspect the real subject and its sources.
 2. Open **Experiment** at six cells per arm. Choose **Set current B as A**, then select ten cells on the plot. Compare the stock estimate and the thinnest web together. The initial A removes the selected adaptation while retaining other pinned features. The plot samples the selected parameter with the others held fixed.
 3. In **Checks**, try a 3 mm minimum web. This is an example threshold for exploring the design. Choose the warning to highlight the affected part. **Component masses** takes user-entered values in grams. Enter a drawing scale for uncalibrated Studio sketches.
 4. Use **Record test results** for physical measurements and conditions. Export CSV or transfer the study to Studio and save the project. Up to 80 readings are retained, with a plan identifier and the settings at the time of entry. **Present → Explode** separates copies of the rendered components and labels them during rotation.
@@ -46,11 +46,19 @@ To change subjects, type a new search and press **Enter** or **Find best views**
 ### Trace an adaptation
 
 1. Choose **Trace adaptation** in the Lab, or choose a trait in **Review in Biomimicry Lab** and open **Trace adaptation**. On first use for that feature, Gemini receives the subject, feature and camera angle to make a single realistic study. For a manual project, name the subject and feature first. The original photos, credits and observations are in **Original photos & research**. A generated study is an illustration and may contain anatomical errors.
-2. **Observe** shows the complete generated image. A second Gemini request looks for the feature in those pixels. If the view is unclear, use **Change view** to try another angle. A new image replaces the previous study for that feature. **Edit trace** lets you adjust the lines locally. Drag to draw up to eight strokes or focus the image, use the arrow keys and Space to place points, then press Enter. **Suggest trace** sends the generated image for another pass. **Save trace** keeps your changes. Save your Studio project to keep the most recent 24 studies across sessions.
-3. Select **Play**. **Abstract** isolates the lines. **Apply** shows the actual linked sketch or the modelled side profile of a raised feature. A dashed comparison appears only when a linked curve fits the outline using rotation, translation and uniform scaling. A close shape match alone says nothing about performance. Tracing leaves your sketch unchanged.
-4. For a trait with a separately stored shape change, **Compare A** previews the selected change at zero influence. A component size control uses the accepted size as its baseline. These comparisons describe geometry only.
+2. **Observe** opens on the complete study. A separate analysis locates the chosen feature on those exact pixels. **Trace** follows its visible edges and **Abstract** lifts the outline away from the image. In **Apply**, the linked sketch curves appear first, followed by the model or plan. **Compare outlines** is available for a credible match. Playback leaves the sketch unchanged.
+3. **Pause** and **Resume** hold your place. Opening **Original photos & research** pauses the sequence. **Replay** uses the saved image and lines. With reduced motion, use **Next** to advance through still frames, including the linked curves before the whole design.
+4. **Try again** retries a failed image request. **Retry trace** checks the same image when the edge is unclear. **Change view** generates a replacement only after you submit the form. If the new view fails, choose **Keep previous view** to restore your work.
+5. In **Edit trace**, drag an existing point, or focus the image and use Space to cycle through points and arrow keys to adjust them. **Draw line** accepts up to eight strokes. Use arrows and Space to add points and Enter to finish a stroke. **Undo** reverses one change and **Reset** restores the lines from when you opened the editor. **Save trace** updates the current study. Save the Studio project to keep the most recent 24 studies across sessions.
+6. For a trait with a separately stored shape change, **Compare A** previews the selected change at zero influence. A component size control uses the accepted size as its baseline. These comparisons describe geometry only.
 
 The projected area is the union of orthographic mesh triangles over 640 rows. It includes the modelled parts and excludes construction lines and empty rotor circles. Linked curve lengths are sampled from the plan separately. These are concept geometry checks. Physical performance requires independent validation.
+
+### Checking a new Trace design
+
+Run `node --test` for the offline suite. The synthetic tail and flipper cases measure both directions against known edges. For a visual check, create a fresh Studio sketch and accept it before entering Trace. Repeat with a cat tail, paired seal hind flippers and a seal body arch. Check the first two on three independent studies each. Reject missing tips, wrong parts and strokes crossing water even if the average alignment looks good. Compare against independently marked edges. At least 95% of samples on each line should lie within 1% of the shorter image dimension in both directions.
+
+For local timing, run `document.addEventListener('protodrone:trace', e => console.log(e.detail))` before opening Trace. The events report the feature, study revision and elapsed milliseconds. Delay generation by 12 seconds, then delay analysis. Check the slow status, image, strokes, abstraction, linked curves and final reveal in that order. Retry a failed trace, switch features during a request and reopen an edited project. Confirm no extra generation on replay, resume or cached reopen.
 
 ## Local development
 

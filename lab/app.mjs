@@ -22,7 +22,7 @@ export function start(studio){
   const range=$('Range'), img=$('Specimen'), canvas=$('Model');
   let viewer, lost=false, showPlan=false, detail=false, base=false, current, enlarged=false;
   let custom=null,projectBook=readBook(),pendingPage=null;
-  const bench=workbench($('Lab'),fill);
+  const bench=workbench($('Lab'),fill,()=>studio.openStudio(false));
   function badge(button,stats){
     const count=stats.warnings.length;
     button.dataset.warn=!!count;
@@ -265,7 +265,12 @@ export function start(studio){
     viewer?.reset();draw(false);
   }
   return {restore,review,endReview,liveChecks,book:()=>projectBook,
-    loadBook:(data,lab)=>{projectBook=readBook(data??(lab?{scale:1}:null))},
+    loadBook(data,lab){
+      // A project can finish opening before the workspace hash has changed.
+      // Retire the previous study before exposing the incoming book.
+      if(custom){bench.close();endReview()}
+      projectBook=readBook(data??(lab?{scale:1}:null));
+    },
     checks:()=>{pendingPage='Checks';location.hash='review'},
     reviewing:()=>!!custom,study:k=>keys.includes(k)?studies[k]:null,
     resize:()=>{backToReview.hidden=!studio.canReview();mark();viewer?.render()}};

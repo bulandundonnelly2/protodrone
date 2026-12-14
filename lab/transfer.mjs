@@ -40,6 +40,13 @@ export function linkedIds(ctx,view,one=false){
   for(const p of view.paths)if(p.lab.kind==='opening'&&parts.has(p.partGroup))parts.add(p.id);
   return parts;
 }
+// Studio computes exact AI and manual links from the accepted paths. Check
+// membership again on the preview, where a comparison can remove paths.
+export function traceIds(ctx,view){
+  const selected=linkedIds(ctx,view);
+  return new Set(view.paths.filter(p=>selected.has(p.id)&&
+    p.formIntent?.type!=='construction'&&p.lab?.kind!=='sweep').map(p=>p.id));
+}
 export function photo(n){
   if(!n.photo)return '<div class="wb-no-photo">Add a reference in Inspire</div>';
   return `<div class="wb-plate"><img src="${esc(n.photo)}" alt="${esc(n.name)}"></div>`;

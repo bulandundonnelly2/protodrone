@@ -1,3 +1,5 @@
+import {registerGuide} from './trace-contour.mjs';
+export {snapLine} from './trace-contour.mjs';
 import {cleanGuide,suggestedGuide} from './photo-guide.mjs';
 
 const kind='gemini-study';
@@ -35,12 +37,43 @@ export function isStudy(v){
 export function readStudies(list){
   if(!Array.isArray(list))return [];
   return list.slice(-24).filter(v=>isStudy(v)&&typeof v.key==='string'&&v.key.length<=2000)
-    .map(({key,subject,feature,angle,model,image,aspect,guide,edited})=>
-      ({kind,key,subject,feature,angle,model,image,aspect,guide:cleanGuide(guide),edited:edited===true}));
+    .map(({key,subject,feature,angle,model,image,aspect,guide,edited,revision,issue})=>
+      ({kind,key,subject,feature,angle,model,image,aspect,guide:cleanGuide(guide),edited:edited===true,
+        ...(Number.isSafeInteger(revision)&&revision>0?{revision}:{}),
+        ...(['unsuitable','uncertain'].includes(issue)?{issue}:{})}));
 }
 export function storeStudy(book,study){
   if(!isStudy(study))return;
   book.studies=[...(book.studies||[]).filter(v=>v.key!==study.key),study].slice(-24);
+}
+// One subscriber per open Trace stage. Multiple consumers of the same
+// committed view share its pending render, never across different projects.
+const inFlight=new WeakMap();
+export function requestStudy(book,spec,signal){
+  if(signal.aborted)return Promise.reject(signal.reason);
+  const id=JSON.stringify([spec.key,spec.subject,spec.feature,spec.angle]);
+  let entry=inFlight.get(book);
+  if(entry&&entry.id!==id){entry.controller.abort();entry=null}
+  if(!entry||entry.controller.signal.aborted){
+    const controller=new AbortController();
+    entry={id,controller,users:0};
+    inFlight.set(book,entry);
+    entry.promise=generateStudy(spec,controller.signal).then(study=>{
+      controller.signal.throwIfAborted();
+      return study;
+    }).finally(()=>{
+      if(inFlight.get(book)===entry)inFlight.delete(book);
+    });
+  }
+  entry.users++;
+  return new Promise((resolve,reject)=>{
+    const leave=()=>{
+      reject(signal.reason);
+      if(!--entry.users)entry.controller.abort();
+    };
+    signal.addEventListener('abort',leave,{once:true});
+    entry.promise.then(resolve,reject).finally(()=>signal.removeEventListener('abort',leave));
+  });
 }
 export async function generateStudy(spec,signal){
   const {subject,feature,angle}=spec;
@@ -72,54 +105,21 @@ export async function locateStudy(study,signal){
     body:JSON.stringify({mode:'trace',source:kind,topic:[study.subject,study.feature].join(' · ').slice(0,220),image:study.image}),
     signal,cache:'no-store'});
   if(!res.ok)throw Error('The trace is unavailable. Retry or draw on the study.');
-  const guide=suggestedGuide((await res.json()).guide,study);
+  const result=await res.json();
+  if(result.reason==='unsuitable'){
+    const error=Error('This view does not clearly show the requested feature. Choose a different angle.');
+    error.issue='unsuitable';
+    throw error;
+  }
+  const guide=suggestedGuide(result.guide,study);
   if(!guide||!guide.lines.some(line=>line.length>=4))return null;
-  // Gently register the suggested stroke to a nearby contrast boundary in
-  // the generated pixels. Do not fit to a drone shape or invent a new line.
   const img=new Image();img.src=study.image;await img.decode();
+  signal?.throwIfAborted();
   const canvas=document.createElement('canvas');
-  canvas.width=640;canvas.height=Math.round(640/study.aspect);
+  canvas.width=Math.round(768*Math.min(1,study.aspect));
+  canvas.height=Math.round(canvas.width/study.aspect);
   const ctx=canvas.getContext('2d');
   ctx.drawImage(img,0,0,canvas.width,canvas.height);
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
-  const lines=guide.lines.map(line=>snapLine(line,pixels)).filter(Boolean);
-  return suggestedGuide({...guide,lines},study);
-}
-
-// Sample along each normal on both sides of the estimate. A displacement
-// penalty keeps nearby texture from displacing a well-supported boundary.
-export function snapLine(line,{width:w,height:h,data}){
-  const pos=([x,y])=>[x*w/1000,y*h/1000];
-  const pix=(x,y)=>4*(Math.max(0,Math.min(h-1,Math.round(y)))*w+Math.max(0,Math.min(w-1,Math.round(x))));
-  const points=[];
-  for(let i=1;i<line.length;i++){
-    const [x,y]=pos(line[i-1]),[u,v]=pos(line[i]);
-    const count=Math.min(8,Math.max(1,Math.round(Math.hypot(x-u,y-v)/10)));
-    for(let j=0;j<count;j++)points.push([x+(u-x)*j/count,y+(v-y)*j/count]);
-  }
-  points.push(pos(line.at(-1)));
-  const q=points.length>96?Array.from({length:96},(_,i)=>points[Math.round(i*(points.length-1)/95)]):points;
-  let supported=0;
-  const offsets=q.map(([x,y],i)=>{
-    const [a,b]=q[Math.max(i-1,0)],[u,v]=q[Math.min(i+1,q.length-1)];
-    const len=Math.hypot(a-u,b-v)||1,nx=(b-v)/len,ny=(u-a)/len;
-    let best=0,score=0;
-    for(let d=-11;d<=11;d++){
-      let gradient=0;
-      for(const t of [-2,0,2]){
-        const l=pix(x+(d-2)*nx+t*ny,y+(d-2)*ny-t*nx);
-        const r=pix(x+(d+2)*nx+t*ny,y+(d+2)*ny-t*nx);
-        for(let k=0;k<3;k++)gradient+=Math.abs(data[l+k]-data[r+k]);
-      }
-      const value=gradient/9-1.6*Math.abs(d);
-      if(value>score){score=value;best=d}
-    }
-    if(score>10)supported++;
-    return score>10?[nx*best,ny*best]:[0,0];
-  });
-  if(supported<q.length*.35)return null;
-  return q.map((p,i)=>p.map((v,k)=>{
-    const avg=(offsets[Math.max(0,i-1)][k]+offsets[i][k]*2+offsets[Math.min(i+1,q.length-1)][k])/4;
-    return Math.min(1000,Math.max(0,Math.round((v+avg)*1000/(k?h:w))));
-  }));
+  return suggestedGuide(registerGuide(guide,study,pixels),study);
 }
