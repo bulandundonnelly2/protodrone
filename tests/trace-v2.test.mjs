@@ -113,17 +113,17 @@ test('only present, non-construction links from this quality reach Apply',()=>{
 const toGuide=q=>q.map(([x,y])=>[Math.round(x*1000/width),Math.round(y*1000/height)]);
 const toPixels=q=>q.map(([x,y])=>[x*width/1000,y*height/1000]);
 
-function webbedPair(){
+function webbedPair(outer=205){
   const data=new Uint8ClampedArray(width*height*4);
   const truth=[],lines=[];
   // Both feet join the same torso. One has a dark outer edge, the other
   // has bright ribs that could be mistaken for an edge. The water varies.
-  const rim=[[205,115],[196,158],[170,210],[134,264],[111,310],[110,335],
+  const rim=[[outer,115],[196,158],[170,210],[134,264],[111,310],[110,335],
     [121,346],[146,336],[160,365],[175,335],[195,365],[210,338],[232,368],
     [242,344],[264,360],[279,348],[276,311],[255,240],[252,187],[259,144]];
   const mirror=([x,y])=>[width-x,y];
   truth.push(rim,rim.map(mirror).reverse());
-  const body=[[205,0],...truth[0],[291,144],[320,186],[349,144],...truth[1],[435,0]];
+  const body=[[outer,0],...truth[0],[291,144],[320,186],[349,144],...truth[1],[width-outer,0]];
   for(let y=0;y<height;y++){
     const cuts=[];
     for(let i=1;i<body.length;i++){
@@ -161,6 +161,21 @@ test('webbing keeps its tips and gaps against variable water in either direction
       }
       assert.ok(line.every(([x])=>i?x>355:x<285));
     });
+  }
+});
+
+test('short flipper guides reach the bend where each outer edge meets the torso',()=>{
+  const {pixels,guide}=webbedPair(220);
+  // Each end falls short by about a third of the first segment.
+  guide.lines[0][0]=toGuide([[212,129]])[0];
+  guide.lines[1][guide.lines[1].length-1]=toGuide([[width-212,129]])[0];
+  for(const lines of [guide.lines,guide.lines.map(q=>q.toReversed()).reverse()]){
+    const fit=registerGuide({lines},feet,pixels);
+    assert.equal(fit?.lines.length,2);
+    const ends=fit.lines.map(toPixels).flatMap(line=>[line[0],line.at(-1)]);
+    for(const x of [220,width-220]){
+      assert.ok(ends.some(([u,v])=>Math.hypot(u-x,v-115)<5));
+    }
   }
 });
 
@@ -202,6 +217,24 @@ test('short backwards hooks at either end of a tail do not enter the fur',()=>{
     for(const [x,y] of [actual[0],actual.at(-1)]){
       assert.ok(Math.abs(x-165)<6);
       assert.ok(Math.abs(Math.abs(y-230)-32)<5);
+    }
+    assert.ok(p95(edge,actual)<height*.01&&p95(actual,edge)<height*.01);
+  }
+});
+
+test('a tail stops at its base even when a sharp body edge continues below it',()=>{
+  const {pixels,truth:[edge]}=fixture(false);
+  for(let y=262;y<height;y++)for(let x=0;x<=165;x++){
+    pixels.data.set([152,152,152,255],4*(y*width+x));
+  }
+  const points=edge.filter((_,i)=>i%12===0||i===edge.length-1);
+  const estimate=toGuide([[165,284],[165,273],...points]);
+  for(const line of [estimate,estimate.toReversed()]){
+    const fit=registerGuide({lines:[line]},tail,pixels);
+    assert.equal(fit?.lines.length,1);
+    const actual=toPixels(fit.lines[0]);
+    for(const [x,y] of [actual[0],actual.at(-1)]){
+      assert.ok(Math.hypot(x-165,Math.abs(y-230)-32)<10);
     }
     assert.ok(p95(edge,actual)<height*.01&&p95(actual,edge)<height*.01);
   }
