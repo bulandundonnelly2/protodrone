@@ -15,7 +15,11 @@ export function adaptationFamily(q){
  if(/shark/.test(name)&&r.mode==='fuselage'&&/taper|fusiform|streamlin|spindle/.test(feature))return 'shark';
  return '';
 }
-const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage taper'};
+// Generation availability is separate from biological compatibility.
+export function hasReleasedModel(trait,form){
+ return form==='multirotor'&&!!adaptationFamily(trait)&&trait?.relevance?.classification!=='unsuitable';
+}
+const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour'};
 export function parameterLabel(q){return familyLabels[adaptationFamily(q)]||'Component variation'}
 function valueFor(family,t){
  if(!t)return 0;
@@ -58,10 +62,14 @@ export function createParametricPreview(trait,id){
   // For a shark, reshape the existing hull's end stations only; the central
   // arm attachments, equipment and propulsion geometry stay unchanged.
   if(family==='shark'&&t)for(const p of a)if(p.lab.kind==='hull'){
-   p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i);
-    const amount=j<3?[.32,.24,.10][j]:j>=7?[.08,.14,.20][j-7]:0;
+   // Borrow the existing Lab fairing outline as a visual study; preserve
+   // the central stations and all separate components. No flight claims.
+   const fairing=aircraft(defaults,{kingfisher:parameters.kingfisher.value}).find(q=>q.lab.kind==='hull');
+   p.pts=p.pts.map((v,i)=>{const j=i===p.pts.length-1?0:Math.min(i,p.pts.length-2-i);
+    if(j>=7){const q=fairing.pts[i];return {x:v.x+(q.x-v.x)*t,y:v.y+(q.y-v.y)*t};}
+    const amount=j===0?.45:j===1?.30:j===2?.10:0;
     return {...v,x:450+(v.x-450)*(1-amount*t)};
-   }); 
+   });
   }
   const original=new Map(baseline.map(p=>[p.id,p]));
   let changed=0;
