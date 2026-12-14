@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {hybridSurfaceConflicts} from '../lab/physical-plausibility.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from '../lab/drone-configurations.mjs';
 test('six configurations preserve explicit user choice',()=>{
  assert.equal(Object.keys(configurations).length,6);
@@ -18,3 +19,5 @@ test('new configuration scaffolds are distinct, bounded and editable',()=>{
   assert.ok(paths.filter(p=>p.surfaceRole==='shell').length>=3);
  }
 });
+
+test('hybrid lift envelopes remain separate from wing and tail outlines',()=>{let n=0;const paths=extraConfigurationPaths('hybrid',()=>++n);assert.deepEqual(hybridSurfaceConflicts(paths),[]);const ring=paths.find(p=>p.visualRole==='ring');const group=ring.partGroup;for(const p of paths.filter(p=>p.partGroup===group))for(const q of p.pts)q.y+=54;assert.ok(hybridSurfaceConflicts(paths).length>0);});

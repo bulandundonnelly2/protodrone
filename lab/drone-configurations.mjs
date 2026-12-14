@@ -3,7 +3,7 @@ export const configurations=Object.freeze({
  multirotor:{name:'Multi-rotor',benefit:'Hovering, close observation and precise positioning.',tradeoff:'Typically less efficient in sustained forward flight.'},
  swept:{name:'Fixed-wing',benefit:'Efficient forward flight and wide-area coverage.',tradeoff:'Conventional fixed wings cannot hover.'},
  single:{name:'Single-rotor',benefit:'Hovering and a large rotor lifting area.',tradeoff:'Requires an anti-torque and control concept.'},
- hybrid:{name:'Hybrid VTOL',benefit:'Vertical take-off and wing-borne forward flight.',tradeoff:'More complex propulsion and transition control.'},
+ hybrid:{name:'Hybrid VTOL',benefit:'Vertical take-off and wing-borne forward flight.',tradeoff:'Separate lift and cruise propulsion; transition control and vertical clearances require engineering review.'},
  enclosed:{name:'Ducted fan',benefit:'Compact, enclosed rotor arrangement.',tradeoff:'Enclosures add mass and can affect efficiency.'},
  flapping:{name:'Flapping-wing · experimental',benefit:'Explore bird- or insect-inspired wing motion.',tradeoff:'Experimental mechanism; not a flight-validated model.'}
 });
@@ -36,7 +36,7 @@ export function extraConfigurationPaths(type,id){
   // Tail anti-torque rotor is represented as a distinct conceptual symbol.
   rotor(450,603,28);
  }else if(type==='hybrid'){
-  for(const side of [-1,1]){wing(side,270,304,240,367);const x=450+side*179;beam(x,216,x,467);rotor(x,219,48);rotor(x,464,48);wing(side,445,111,456,491)}
+  for(const side of [-1,1]){wing(side,270,304,240,367);const x=450+side*179;beam(x,165,x,510);rotor(x,165,48);rotor(x,510,48);wing(side,445,111,456,491)}
   // Forward propulsion symbol, distinct from four lift symbols.
   const p=ellipse(450,510,24,10,{visualRole:'pod',architectureSymbol:true});part([p],'pusher');
  }else if(type==='flapping'){

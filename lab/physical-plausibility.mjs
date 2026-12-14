@@ -55,6 +55,13 @@ function attachments(paths){
  return nodes.filter(n=>!reached.has(n)).map(n=>({role:n.role,key:n.key}));
 }
 
+// Conservative visual convention for this lift-plus-cruise template:
+ // its lift envelopes must not overlap wing, tail or fuselage in plan view.
+ // This is not a universal VTOL rule or a 3D clearance calculation.
+export function hybridSurfaceConflicts(paths){
+ const solids=conceptSurfaces(paths).filter(s=>['body','shell'].includes(s.role));
+ return propulsionDiscs(paths).flatMap(d=>solids.filter(s=>contains([d.x,d.y],s.poly)||s.poly.some((a,i)=>segmentGap([d.x,d.y],a,s.poly[(i+1)%s.poly.length])<d.r+2)).map(s=>({rotor:d.key,surface:s.group[0].surfaceGroup})));
+}
 export function inspectConcept(paths,form){
  const errors=[],warnings=[];
  const surfaces=conceptSurfaces(paths),discs=propulsionDiscs(paths);
@@ -72,7 +79,7 @@ export function inspectConcept(paths,form){
  if(attachments(paths).length)errors.push('A structural part or propulsion hub is disconnected in plan view.');
  if(paths.some(p=>p.bioLayer&&!p.surfaceGroup&&!supportedMotif(p,surfaces,discs)))errors.push('A generated feature lacks a supported footprint or crosses a propulsion envelope.');
  if(form==='single')warnings.push('Anti-torque and control require engineering review.');
- if(form==='hybrid')warnings.push('Vertical clearance and transition control are not established.');
+ if(form==='hybrid'){if(hybridSurfaceConflicts(paths).length)errors.push('Hybrid lift-rotor envelopes overlap a wing, tail or fuselage in plan view. Review the layout.');warnings.push('Plan-view separation is checked; vertical clearance and transition control are not established.');}
  if(form==='flapping')warnings.push('Experimental wing actuation and flight control are not established.');
  warnings.push('Mass, lift, stability, loads and 3D clearances are unverified.');
  return {errors:[...new Set(errors)],warnings,ok:errors.length===0};
