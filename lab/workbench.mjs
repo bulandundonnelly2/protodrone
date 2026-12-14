@@ -1,6 +1,7 @@
 import {icon,tool} from './layout.mjs';
 import {traceStage} from './trace-stage.mjs';
 import {preview} from './viewer.mjs';
+import {beginActivity} from './activity.mjs';
 import {buildAirframe} from './model.mjs';
 import {esc,planView} from './studio-report.mjs';
 import {download} from './analysis.mjs';
@@ -474,9 +475,12 @@ export function workbench(host,fill,returnToStudio){
     stats=analyse(version,ctx.book);
     reveal(which==='Trace'?'study':'model');
     dialog.showModal();viewer?.reset();page(which);
-    if(!loading)loading=Promise.all([import('../assets/vendor/three.module.min.js'),preview($('Model'),()=>{
-      viewer=null;if(ctx)render();
-    })]).then(([three,model])=>{T=three;viewer=model}).catch(()=>{viewer=null});
+    if(!loading){
+      const ready=beginActivity($('Three'));
+      loading=Promise.all([import('../assets/vendor/three.module.min.js'),preview($('Model'),()=>{
+        viewer=null;if(ctx)render();
+      })]).then(([three,model])=>{T=three;viewer=model}).catch(()=>{viewer=null}).finally(ready);
+    }
     if(!viewer)loading.then(()=>{
       if(ticket!==token||!ctx||!viewer)return;
       makeAnchor();update();

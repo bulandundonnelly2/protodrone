@@ -53,7 +53,7 @@ body:has(#pdBench[open]){overflow:hidden}
 #pdBench button:not(.pd-tool),#pdBench select,#pdBench input:not([type=range]){
   padding:8px 13px;border:1px solid #53625f;border-radius:7px;background:#111b19;color:#e5eeeb;
 }
-#pdBench button:disabled{opacity:.42;cursor:default}
+#pdBench button:disabled:not([data-working]){opacity:.42;cursor:default}
 #pdBench button[aria-pressed=true]{color:var(--green);border-color:#a8d477;background:#203421}
 #pdBench button:not(:disabled):hover{background:#26342e;color:var(--green);border-color:var(--green)}
 #pdBench button.wb-primary{background:var(--green);color:#10200e;font-weight:650;min-height:44px;padding-inline:18px;border-color:var(--green)}
@@ -317,8 +317,8 @@ body:has(#pdBench[open]){overflow:hidden}
 #wbComparison{position:absolute;inset:0}
 #wbComparison .ts-overlay{stroke:#c5f2ff;stroke-width:2.4;stroke-dasharray:6 5;fill:none;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #062234)}
 #wbWait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#d7e6e1;font-size:14px;text-align:center;background:radial-gradient(ellipse at 50% 50%,#27453833,#08110e66);border:1px solid #abd8c01c;border-radius:8px}
-#wbWait.ts-busy:before{content:'';width:42px;height:42px;border-radius:50%;border:1.5px solid #bbea8e40;border-top-color:var(--green);animation:ts-rotate 1.15s infinite linear}
-@keyframes ts-rotate{to{transform:rotate(360deg)}}
+#wbWait.ts-busy:before{content:'';width:42px;height:42px;border-radius:50%;border:2px solid #bbea8e40;border-top-color:var(--green)}
+@media(prefers-reduced-motion:no-preference){#wbWait.ts-busy:before{animation:pd-spin 1.15s infinite linear}}
 #pdBench .ts-story .wb-copy p.ts-error{color:#ffcb88}
 #pdBench .ts-story .wb-source-actions{gap:7px}
 #pdBench .ts-story .wb-source-actions:has(> :not([hidden])){margin-top:12px}

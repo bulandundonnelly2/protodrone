@@ -348,12 +348,10 @@ body:not(.pd-home) .canvasHead #presentationMode{font-family:Arial,sans-serif}
   body:not(.pd-home) .stagebar button{flex:1}
   body:not(.pd-home) #pdBack{margin-left:auto}
   body:not(.pd-home)>header .brand strong{font-size:14px}
-  body:not(.pd-home)>header #studioTourToggle{padding:6px;font-size:10px}
   body:not(.pd-home)>header .brand svg{width:22px}
 }
 @media(max-width:380px){
   body:not(.pd-home)>header .brand svg{display:none}
-  body:not(.pd-home)>header #studioTourToggle i{display:none}
 }
 
 /* Review an accepted Studio model alongside its own references. */
@@ -473,3 +471,67 @@ body:not([data-stage="4"]):not([data-stage="5"]) .stagebar #studioReview{backgro
   #componentContext:not([hidden])~#lineContext{display:none}
 }
 #pdLab:has(.pd-lightbox.enlarged) .pd-library{visibility:hidden}
+
+/* The studio tour is available in both workspaces. */
+#studioTourToggle,#pdLab #pdTour{
+  display:inline-flex;flex:none;align-items:center;justify-content:center;gap:8px;
+  padding:0 17px;min-height:40px;border:1px solid #d5ffa2;border-radius:24px;
+  background:#c2fb72;color:#102015;font:680 14px/1.15 Inter,Arial,sans-serif;
+  letter-spacing:0;white-space:nowrap;
+}
+#studioTourToggle svg,#pdLab #pdTour svg{width:19px;height:19px;flex:none}
+#studioTourToggle:hover,#pdLab #pdTour:hover{background:#dcffac;color:#08150c}
+#studioTourToggle:focus-visible,#pdLab #pdTour:focus-visible{outline:2px solid white;outline-offset:4px}
+@media(max-width:1000px){
+  #pdLab #pdOpen span{display:none}
+  #pdLab #pdOpen{padding:8px}
+  #pdLab .pd-navtools{gap:6px}
+  #studioTourToggle,#pdLab #pdTour{font-size:13px;gap:6px;padding:0 12px;min-height:36px}
+}
+@media(min-width:741px) and (max-width:850px){
+  #pdLab .pd-nav,#pdLab .pd-nav nav{gap:10px}
+  #pdLab .pd-nav nav :is(span,a) svg{display:none}
+}
+@media(max-width:740px){
+  #pdLab .pd-nav nav{gap:12px;justify-content:space-between}
+  #pdLab #pdTour{margin-left:auto}
+}
+@media(max-width:460px){
+  #pdLab .pd-nav nav{gap:5px}
+  #pdLab .pd-nav nav :is(span,a) svg,#pdBack span{display:none}
+  #pdLab .pd-nav nav :is(a,span){font-size:12px;padding-inline:1px}
+  #studioTourToggle,#pdLab #pdTour{padding:0 10px;gap:5px;font-size:12px}
+  #studioTourToggle svg,#pdLab #pdTour svg{width:16px;height:16px}
+}
+@media(max-width:355px){
+  #pdLab #pdTour svg{display:none}
+  #pdLab .pd-nav nav :is(a,span){font-size:11px}
+}
+
+/* An indeterminate sweep keeps the label and button dimensions intact.
+   Live text carries the current action even with motion turned off. */
+button[data-working]{
+  position:relative;overflow:hidden;opacity:1;cursor:progress;
+  border-color:#9ccd71;box-shadow:inset 0 -3px #baff7e26;
+}
+button[data-working]::after{
+  content:"";position:absolute;bottom:0;left:0;width:42%;height:3px;
+  background:linear-gradient(90deg,transparent,#c2fb72 45%,#edffcd 60%,transparent);
+  border-radius:4px;pointer-events:none;transform:translateX(68%);
+}
+button.primary[data-working]::after,#pdEdit[data-working]::after{
+  background:linear-gradient(90deg,transparent,#165234 40%,#071c11 60%,transparent);
+}
+[data-working]:not(button)::before{
+  content:"";display:inline-block;box-sizing:border-box;width:1.1em;height:1.1em;
+  margin-right:.55em;vertical-align:-.15em;border-radius:50%;
+  border:2px solid #baf77b40;border-top-color:#c2fb72;border-right-color:#c2fb72;
+}
+#discoveryStatus[data-working],#processHint[data-working],#objectiveStatus[data-working],
+#pdLab #pdMessage[data-working],.work .model-modal #modelStatus[data-working]{color:#def8c9}
+@media(prefers-reduced-motion:no-preference){
+  button[data-working]::after{animation:pd-sweep 1.35s ease-in-out infinite}
+  [data-working]:not(button)::before{animation:pd-spin .9s linear infinite}
+}
+@keyframes pd-sweep{from{transform:translateX(-100%)}to{transform:translateX(240%)}}
+@keyframes pd-spin{to{transform:rotate(360deg)}}
