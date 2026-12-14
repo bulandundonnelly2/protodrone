@@ -5,6 +5,7 @@ import {defaults} from './engineering.mjs';
 import {groupLabParts} from './component-paths.mjs';
 import {analyse,sampleOutline} from './design-checks.mjs';
 import {inspectConcept} from './physical-plausibility.mjs';
+import {canApply} from './functional-adaptation.mjs';
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function adaptationFamily(q){
  const name=String(q?.source||'').toLowerCase(),r=q?.relevance||{},feature=[q?.feature,r.mechanism,r.application].join(' ').toLowerCase();
@@ -18,6 +19,13 @@ export function adaptationFamily(q){
 // Generation availability is separate from biological compatibility.
 export function hasReleasedModel(trait,form){
  return form==='multirotor'&&!!adaptationFamily(trait)&&trait?.relevance?.classification!=='unsuitable';
+}
+export function generationMode(trait,form){
+ if(form!=='multirotor'||!canApply(trait,form))return 'unavailable';
+ return hasReleasedModel(trait,form)?'geometry':'study';
+}
+export function recoveryOpportunity(list,subject){
+ return list.findIndex(q=>generationMode({...q,source:subject},'multirotor')==='geometry');
 }
 const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour'};
 export function parameterLabel(q){return familyLabels[adaptationFamily(q)]||'Component variation'}
