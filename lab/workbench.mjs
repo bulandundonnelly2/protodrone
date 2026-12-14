@@ -15,7 +15,7 @@ const press=(b,on)=>b.setAttribute('aria-pressed',String(on));
 const pages=['Trace','Checks','Experiment','Present'];
 const template=`
   <div class="wb-head">
-    <strong>${icon('leaf')}<span>Biomimicry</span></strong>
+    <span aria-hidden="true"></span>
     <div class="wb-tabs" role="group" aria-label="Study tools">${pages.map((v,i)=>`<button data-tab="${v}"><small>0${i+1}</small> ${v}</button>`).join('')}</div>
     ${tool('wbClose','close','Close study')}
   </div>
@@ -101,7 +101,7 @@ function presentationText(n,ctx){
 
 export function workbench(host,fill,returnToStudio){
   const dialog=document.createElement('dialog');
-  dialog.id='pdBench';dialog.setAttribute('aria-label','Biomimicry study');
+  dialog.id='pdBench';dialog.setAttribute('aria-label','ProtoDrone design study');
   dialog.innerHTML=template;
   host.append(dialog);
   let viewer,T,loading,ctx,source,n,controls,c,values,original,anchor,tab,phase,trace,entryFocus;
