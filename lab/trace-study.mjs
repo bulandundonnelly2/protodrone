@@ -27,6 +27,17 @@ export function studySpec(ctx,n){
   const key=n.key?'lab/'+n.key:JSON.stringify([t?.referenceId,t?.key,subject,feature]);
   return {key,subject,feature,angle:'auto'};
 }
+// Reuse only explicitly AI-labelled, embedded primary references; never a real photo or upload.
+export async function reusePrimaryStudy(ref,spec){
+  if(!ref||!/^AI-generated reference \(Gemini\)$/i.test(ref.license||'')||
+    typeof ref.image!=='string'||!/^data:image\/jpeg;base64,[a-zA-Z\d+/=]+$/.test(ref.image)||
+    ref.image.length>1800000||!spec.subject||!spec.feature)return null;
+  try{
+    const img=new Image();img.src=ref.image;await img.decode();
+    const study={...spec,kind,model:'gemini-reference',image:ref.image,aspect:img.naturalWidth/img.naturalHeight,guide:null,edited:false,reused:true};
+    return isStudy(study)?study:null;
+  }catch{return null}
+}
 export function isStudy(v){
   return v?.kind===kind&&typeof v.model==='string'&&/^gemini-[a-z0-9.-]{1,90}$/i.test(v.model)&&
     typeof v.image==='string'&&v.image.length<=1800000&&/^data:image\/jpeg;base64,[a-zA-Z\d+/=]+$/.test(v.image)&&
@@ -37,8 +48,9 @@ export function isStudy(v){
 export function readStudies(list){
   if(!Array.isArray(list))return [];
   return list.slice(-24).filter(v=>isStudy(v)&&typeof v.key==='string'&&v.key.length<=2000)
-    .map(({key,subject,feature,angle,model,image,aspect,guide,edited,revision,issue})=>
+    .map(({key,subject,feature,angle,model,image,aspect,guide,edited,revision,issue,reused})=>
       ({kind,key,subject,feature,angle,model,image,aspect,guide:cleanGuide(guide),edited:edited===true,
+        ...(reused===true?{reused:true}:{}),
         ...(Number.isSafeInteger(revision)&&revision>0?{revision}:{}),
         ...(['unsuitable','uncertain'].includes(issue)?{issue}:{})}));
 }
@@ -104,7 +116,10 @@ export async function locateStudy(study,signal){
   const res=await fetch('/api/analyse',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({mode:'trace',source:kind,topic:[study.subject,study.feature].join(' · ').slice(0,220),image:study.image}),
     signal,cache:'no-store'});
-  if(!res.ok)throw Error('The trace is unavailable. Retry or draw on the study.');
+  if(!res.ok){
+    const messages={429:'Trace service is busy. Retry in a minute or draw on this image.',400:'This image could not be submitted for tracing. Change view or draw manually.'};
+    throw Error(messages[res.status]||'Automatic tracing is temporarily unavailable. Retry on this image or draw manually.');
+  }
   const result=await res.json();
   if(result.reason==='unsuitable'){
     const error=Error('This view does not clearly show the requested feature. Choose a different angle.');

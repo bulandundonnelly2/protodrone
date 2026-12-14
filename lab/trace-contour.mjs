@@ -276,7 +276,11 @@ export function registerGuide(guide,study,pixels){
   const edges=pair&&seal&&flipperEdges(guide.lines,pixels);
   const lines=edges?edges.map(path=>webbing(path,pixels))
     :guide.lines.map(q=>snapLine(q,pixels,{silhouette,tail,arch}));
-  if(lines.some(q=>!q))return null;
+  // Keep supported edges of a general multi-edge study; never relax anatomy-specific completeness.
+  if(lines.some(q=>!q)){
+    if(pair||tail||arch||lines.every(q=>!q))return null;
+    return {...guide,lines:lines.filter(Boolean)};
+  }
   if(pair&&intersects(lines[0],lines[1]))return null;
   for(const q of lines){
     if(!tail&&!pair)continue;

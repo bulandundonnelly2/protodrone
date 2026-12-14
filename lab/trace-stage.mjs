@@ -2,7 +2,7 @@ import {icon} from './layout.mjs';
 import {setWorking} from './activity.mjs';
 import {esc,credit,planView} from './studio-report.mjs';
 import {editGuide} from './trace-editor.mjs';
-import {studySpec,requestStudy,locateStudy,storeStudy,isStudy} from './trace-study.mjs';
+import {studySpec,requestStudy,locateStudy,storeStudy,isStudy,reusePrimaryStudy} from './trace-study.mjs';
 import {alignContour,placeContour,studyArt} from './trace-geometry.mjs';
 import {sideProfile,profileDiagram,traceReference} from './photo-guide.mjs';
 
@@ -11,7 +11,7 @@ const steps=['Observe','Trace','Abstract','Apply'];
 function evidence(source,n){
   const original=source.ref,alternate=traceReference(source.trait);
   const item=(image,label,caption)=>image?`<figure><img loading="lazy" src="${esc(image)}" alt="${esc(label)}"><figcaption>${caption}</figcaption></figure>`:'';
-  return `<details id="wbSources"><summary>${icon('papers')} Original photos &amp; research</summary>
+  return `<details id="wbSources"><summary>${icon('papers')} Reference images &amp; research</summary>
     ${item(original?.image||n.photo,n.name,original?credit(original):n.credit)}
     ${alternate?item(alternate.image,alternate.name,credit(alternate)):''}
     <p>${esc(n.observation)}</p>
@@ -33,7 +33,7 @@ function markup(source,n){
       <div class="wb-source-actions">
         <button id="wbBack" hidden>Back to Studio</button>
         <button id="wbKeep" hidden>Keep previous view</button>
-        <button id="wbCompare" hidden aria-pressed="false">Compare outlines</button>
+        <button id="wbCompare" hidden aria-pressed="false">Compare outlines</button><button id="wbGeometry" hidden aria-pressed="true">Geometry guides: on</button>
         <button id="wbDraw" hidden></button><button id="wbRetry" hidden></button>
         <button id="wbChange" aria-expanded="false" aria-controls="wbBrief">Change view</button>
       </div>
@@ -65,7 +65,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
   const buttons=[...root.querySelectorAll('.wb-steps button[data-step]')];
   const spec=studySpec(source,n);
   let saved=book.studies?.find(s=>s.key===spec.key&&isStudy(s));
-  let current=saved,attempt=spec,pending,player,disposed=false,started;
+  let current=saved,attempt=spec,pending,player,disposed=false,started,showGeometry=true;
   const sources=$('Sources'),comparison=$('Comparison'),compare=$('Compare');
   const active=()=>!disposed&&!pending&&!!player;
   const text=(hint,title,line)=>{
@@ -97,6 +97,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
       b.disabled=!active()||sources.open||!form.hidden;
       b.setAttribute('aria-pressed',String(i===step));
     });
+    $('Geometry').hidden=!!pending||!current?.guide;
     $('Draw').hidden=!!pending||!current||current.issue==='unsuitable';
     $('Draw').innerHTML=icon('pen')+(current?.guide?'Edit trace':'Draw trace');
     $('Change').hidden=!!pending;
@@ -130,7 +131,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
   function observe(){
     const item=current||attempt,feature=item.feature.split(' · ')[0];
     $('Phase').textContent=feature||'Feature study';
-    text(current?.edited?'AI study · Edited trace':'AI-generated study',item.subject||'Choose a feature',
+    text(current?.edited?'AI study · Edited trace':current?.reused?'Original AI inspiration · same image':'AI-generated study',item.subject||'Choose a feature',
       current?.guide?'Look for the highlighted feature.':'');
   }
   function enter(step,links=false){
@@ -144,7 +145,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
     if(step===1){
       $('Phase').textContent=guide.label||current.feature.split(' · ')[0];
       text(current.edited?'Edited trace':'Study outline',subject,
-        guide.lines.length===1?'Follow the highlighted edge.':'Follow the separate edges of the feature.');
+        (guide.lines.length===1?'Follow the highlighted edge.':'Follow the separate edges of the feature.')+' Dashed guides show illustrative image-plane geometry, not measured anatomy.');
     }
     if(step===2){
       const rule=[guide.rule,source.trait?.traceRule,n.rule].find(r=>r&&r.length<58);
@@ -190,6 +191,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
     const tmp=document.createElement('template');
     tmp.innerHTML=studyArt(current);
     image.querySelector('.wb-plate').append(tmp.content.querySelector('.pd-guide'));
+    image.classList.toggle('ts-hide-geometry',!showGeometry);
     player=tracePlayback(image,current,enter,controls,mark);
     player.start(auto&&!sources.open);
   }
@@ -206,15 +208,15 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
     const controller=pending=new AbortController(),{signal}=controller;
     const live=()=>!disposed&&controller===pending&&!signal.aborted;
     reset();
-    const fresh=mode==='generate',cached=mode==='cached';
+    const fresh=mode==='generate'||mode==='reuse',cached=mode==='cached';
     current=fresh?null:next;
     image.replaceChildren();
     const name=next.subject,feature=next.feature.split(' · ')[0];
     const side=/\b(cat|kitten|feline)\b/i.test(name)&&/tail/i.test(feature)&&['auto','profile'].includes(next.angle);
     const message=side?'Creating a side view of the cat’s tail…':'Creating one view of the '+feature.toLowerCase()+'…';
-    observe();loading(fresh?message:'Opening your study…');controls();
+    observe();loading(mode==='reuse'?'Opening the original inspiration…':fresh?message:'Opening your study…');controls();
     $('SourceHint').textContent=fresh?'Preparing AI study':'AI-generated study';
-    $('Line').textContent='Your original photos are available below.';
+    $('Line').textContent='Reference images and research are available below.';
     const deadline=setTimeout(()=>controller.abort(),85000);
     const slow=setTimeout(()=>{
       if(!live())return;
@@ -223,7 +225,8 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
     },8000);
     let error='',painted=false;
     try{
-      const candidate=fresh?await requestStudy(book,next,signal):next;
+      const reused=mode==='reuse'?await reusePrimaryStudy(source.ref,next):null;
+      const candidate=reused||(fresh?await requestStudy(book,next,signal):next);
       if(!live())return;
       current=fresh?{...candidate,revision:(saved?.revision||0)+1}:candidate;
       image.innerHTML=studyArt({...current,guide:null});
@@ -285,6 +288,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
   $('Keep').onclick=()=>prepare(saved,'cached');
   $('Back').onclick=back;
   compare.onclick=()=>setComparison(comparison.hidden);
+  $('Geometry').onclick=()=>{showGeometry=!showGeometry;image.classList.toggle('ts-hide-geometry',!showGeometry);$('Geometry').setAttribute('aria-pressed',String(showGeometry));$('Geometry').textContent='Geometry guides: '+(showGeometry?'on':'off')};
   function controlsFromState(){
     const selected=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
     controls(Math.max(0,selected),play.textContent);
@@ -319,7 +323,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
     prepare({key:spec.key,subject:subject.value.trim(),feature:feature.value.trim(),angle:angle.value});
   };
   if(current)prepare(current,current.guide||current.issue||current.edited?'cached':'trace');
-  else if(spec.subject&&spec.feature)prepare(spec);
+  else if(spec.subject&&spec.feature)prepare(spec,'reuse');
   else{observe();loading('Name the subject and feature');brief(true);controls()}
   return {stop,apply,dispose(){disposed=true;player?.dispose();pending?.abort()}};
 }

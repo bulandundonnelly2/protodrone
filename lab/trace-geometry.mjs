@@ -74,14 +74,33 @@ export function frame(lines,width,height){
   const scale=Math.min(width*.8/(r-l||1),height*.74/(b-t||1));
   return {scale,x:width/2-scale*(l+r)/2,y:height/2-scale*(t+b)/2};
 }
+// Geometry is derived from the traced image-space points, never generated
+// as a claimed biological measurement. Keep it separate from editable contours.
+export function geometryGuides(lines){
+  const pts=lines.flat();
+  if(pts.length<4)return null;
+  const c=mean(pts);let xx=0,xy=0,yy=0;
+  for(const [x,y] of pts){const u=x-c[0],v=y-c[1];xx+=u*u;xy+=u*v;yy+=v*v}
+  if(xx+yy<1||Math.hypot(xx-yy,2*xy)/(xx+yy)<.20)return null;
+  const angle=.5*Math.atan2(2*xy,xx-yy),u=[Math.cos(angle),Math.sin(angle)],v=[-u[1],u[0]];
+  const project=(p,axis)=>p.reduce((s,x,i)=>s+(x-c[i])*axis[i],0);
+  const a=pts.map(p=>project(p,u)),b=pts.map(p=>project(p,v));
+  const lo=Math.min(...a),hi=Math.max(...a),span=hi-lo;
+  if(span<40)return null;
+  const point=(a,b)=>[c[0]+u[0]*a+v[0]*b,c[1]+u[1]*a+v[1]*b];
+  const width=Math.min(span*.14,Math.max(...b)-Math.min(...b));
+  const ticks=[lo,hi].map(t=>[point(t,-width*.35),point(t,width*.35)]);
+  return {axis:[point(lo,0),point(hi,0)],ticks,angle:Math.round(angle*180/Math.PI),label:point(lo+span*.55,-Math.min(35,width*.6))};
+}
 export function studyArt(study){
   if(!isStudy(study))return '';
   const w=1000*study.aspect,lines=study.guide?drawingLines(study):[];
+  const g=geometryGuides(lines);
   return `<div class="wb-plate wb-synthetic">
     <img alt="AI-generated feature study" src="${study.image}">
     ${!lines.length?'':`<svg class="pd-guide" aria-hidden="true" viewBox="0 0 ${w} 1000">
     <g class="ts-lines">${lines.map(q=>`<path d="${guidePath(q)}" pathLength="1"/>`).join('')}
-    </g></svg>`}
+    </g>${g?`<g class="ts-geometry"><polyline points="${g.axis.map(p=>p.join(',')).join(' ')}"/>${g.ticks.map(q=>`<polyline points="${q.map(p=>p.join(',')).join(' ')}"/>`).join('')}<text x="${g.label[0]}" y="${g.label[1]}">Axis ${g.angle}°</text></g>`:''}</svg>`}
     </div>`;
 }
 export function liftedTransform(study){

@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {registerGuide} from '../lab/trace-contour.mjs';
-import {requestStudy,readStudies} from '../lab/trace-study.mjs';
+import {requestStudy,readStudies,reusePrimaryStudy} from '../lab/trace-study.mjs';
+import {geometryGuides} from '../lab/trace-geometry.mjs';
 import {traceIds} from '../lab/transfer.mjs';
 
 // Analytic boundaries let us measure accuracy independently of the noisy
@@ -238,4 +239,21 @@ test('a tail stops at its base even when a sharp body edge continues below it',(
     }
     assert.ok(p95(edge,actual)<height*.01&&p95(actual,edge)<height*.01);
   }
+});
+
+
+test('primary AI inspiration is reused without a new render; real photos are not promoted',async t=>{
+ globalThis.Image=class {naturalWidth=800;naturalHeight=600;async decode(){}};
+ t.after(()=>delete globalThis.Image);
+ const spec={subject:'Shark',feature:'Body outline',key:'shark',angle:'auto'};
+ const reference={license:'AI-generated reference (Gemini)',image:'data:image/jpeg;base64,AAAA'};
+ const study=await reusePrimaryStudy(reference,spec);
+ assert.equal(study.image,reference.image);assert.equal(study.reused,true);assert.equal(study.aspect,4/3);
+ assert.equal(readStudies([study])[0].reused,true);
+ assert.equal(await reusePrimaryStudy({...reference,license:'CC BY 4.0'},spec),null);
+});
+test('construction guides describe the trace plane, not unrelated geometry',()=>{
+ const g=geometryGuides([[[100,200],[200,200],[300,200],[400,200]]]);
+ assert.equal(g.angle,0);assert.deepEqual(g.axis,[[100,200],[400,200]]);
+ assert.equal(geometryGuides([[[100,100],[100,200],[200,200],[200,100]]]),null);
 });

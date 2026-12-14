@@ -397,3 +397,9 @@ body:has(#pdBench[open]){overflow:hidden}
 #pdTraceEditor .te-modes{justify-content:flex-start}
 #pdTraceEditor #teReset{margin-left:auto}
 #pdTraceEditor .te-modes [aria-pressed=true]{color:var(--green);border-color:var(--green);background:#26362b}
+
+/* Separate image-plane construction guides from the biological edge. */
+#pdBench .ts-geometry{display:none;pointer-events:none}
+#pdBench #wbImage[data-step="1"]:not(.ts-hide-geometry) .ts-geometry{display:block}
+#pdBench .ts-geometry polyline{fill:none;stroke:#bdeaf4;stroke-width:1.3;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;opacity:.9}
+#pdBench .ts-geometry text{fill:#e3f6fb;stroke:#0b1716;stroke-width:3;paint-order:stroke;font-size:18px;font-weight:600}
