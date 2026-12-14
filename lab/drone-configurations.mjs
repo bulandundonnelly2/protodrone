@@ -12,7 +12,7 @@ export function recommendConfiguration(objective,subject=''){
  if(/adaptability/.test(goal))return 'hybrid';
  if(/speed|energy efficiency|aerodynamics/.test(goal))return 'swept';
  if(/agility|stability|noise reduction/.test(goal))return 'multirotor';
- if(/shark|ray|albatross|falcon|swift|shinkansen/.test(topic))return 'swept';
+ if(/shark|ray|albatross|falcon|swift|shinkansen|maple seed|samara/.test(topic))return 'swept';
  if(/kingfisher|dragonfly|hummingbird/.test(topic))return 'hybrid';
  return 'multirotor';
 }

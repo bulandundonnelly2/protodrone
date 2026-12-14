@@ -1,0 +1,71 @@
+// Plan-view concept safeguards. No flight-performance or airworthiness claims.
+export function sampleConceptPath(p){
+ const q=p.pts||[],v=q.map(p=>[p.x,p.y]);
+ if(v.length<2)return [];
+ if(p.kind==='ellipse'){const [a,b]=v;return Array.from({length:65},(_,i)=>{const t=i*Math.PI/32;return [(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(t),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(t)]})}
+ if(p.kind==='bezier'&&v.length===4)return Array.from({length:33},(_,i)=>{const t=i/32,u=1-t;return [0,1].map(k=>u*u*u*v[0][k]+3*u*u*t*v[1][k]+3*u*t*t*v[2][k]+t*t*t*v[3][k])});
+ const out=[v[0]];for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5));for(let j=1;j<=n;j++)out.push(a.map((x,k)=>x+(b[k]-x)*j/n))}return out;
+}
+
+function contains(p,poly){
+ let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+ const [x,y]=poly[i],[u,v]=poly[j];
+ if((y>p[1])!==(v>p[1])&&p[0]<(u-x)*(p[1]-y)/(v-y)+x)inside=!inside;
+ }return inside;
+}
+
+function segmentGap(p,a,b){const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-x*t,p[1]-a[1]-y*t)}
+
+function conceptSurfaces(paths){
+ const groups=new Map();for(const p of paths){if(!p.surfaceGroup||!['body','shell','frame'].includes(p.surfaceRole)||p.bioLayer)continue;if(!groups.has(p.surfaceGroup))groups.set(p.surfaceGroup,[]);groups.get(p.surfaceGroup).push(p)}
+ const out=[];for(const group of groups.values()){group.sort((a,b)=>a.surfaceOrder-b.surfaceOrder);if(group[0].surfaceCount!==group.length)continue;
+ const lines=group.map(sampleConceptPath);if(lines.some(q=>q.length<2))continue;
+ if(group[0].surfaceJoin==='strip'&&lines.length!==2)continue;
+ const poly=lines.flatMap((q,i)=>i&&group[0].surfaceJoin==='strip'?[...q].reverse():q);
+ if(poly.length>=3)out.push({role:group[0].surfaceRole,poly,group});
+ }return out;
+}
+
+function propulsionDiscs(paths){
+ const groups=new Map();for(const p of paths){if(p.kind!=='ellipse'||p.visualRole!=='ring'||!['rotor','fan'].includes(p.partType))continue;
+ const [a,b]=p.pts,x=(a.x+b.x)/2,y=(a.y+b.y)/2,r=Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))/2,key=p.partGroup??p.id;
+ const previous=groups.get(key);if(!previous||r>previous.r)groups.set(key,{x,y,r,key});
+ }return [...groups.values()];
+}
+
+function supportedMotif(p,surfaces,discs){
+ // An image-plane sketch cannot establish clearance for raised additions.
+ // Reject those rather than fabricating a 3D feature or certifying it.
+ if(p.spatial||p.formIntent||p.surfaceGroup||p.architectureSymbol||p.partGroup!=null)return false;
+ const q=sampleConceptPath(p);if(q.length<2||q.some(v=>!v.every(Number.isFinite)))return false;
+ if(q.some(([x,y])=>discs.some(d=>Math.hypot(x-d.x,y-d.y)<=d.r+3)))return false;
+ return surfaces.some(({poly})=>q.every(v=>contains(v,poly)||poly.some((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])<=.8)));
+}
+
+export function inspectConcept(paths,form){
+ const errors=[],warnings=[];
+ const surfaces=conceptSurfaces(paths),discs=propulsionDiscs(paths);
+ if(!surfaces.some(s=>s.role==='body'))errors.push('A complete body outline is missing.');
+ for(const s of surfaces.filter(s=>s.role==='body')){
+ const q=s.group.map(sampleConceptPath);
+ if(q.some((l,i)=>Math.hypot(l.at(-1)[0]-q[(i+1)%q.length][0][0],l.at(-1)[1]-q[(i+1)%q.length][0][1])>1.5))errors.push('The body outline has an open joint.');
+ }
+ const expected={multirotor:4,enclosed:4,single:2,hybrid:4,swept:0,flapping:0}[form];
+ if(expected!==undefined&&discs.length!==expected)errors.push('Propulsion layout does not match the selected configuration.');
+ for(let i=0;i<discs.length;i++)for(const b of discs.slice(i+1)){const a=discs[i];if(Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r)errors.push('Propulsion envelopes overlap in plan view.');}
+ if(['swept','hybrid','flapping'].includes(form)&&surfaces.filter(s=>s.role==='shell').length<2)errors.push('Paired wing outlines are missing.');
+ if(['swept','hybrid'].includes(form)&&!paths.some(p=>p.partType==='pusher'||p.visualRole==='pod'))errors.push('A forward propulsion concept is missing.');
+ if(paths.some(p=>p.bioLayer&&!p.surfaceGroup&&!supportedMotif(p,surfaces,discs)))errors.push('A generated feature lacks a supported footprint or crosses a propulsion envelope.');
+ if(form==='single')warnings.push('Anti-torque and control require engineering review.');
+ if(form==='hybrid')warnings.push('Vertical clearance and transition control are not established.');
+ if(form==='flapping')warnings.push('Experimental wing actuation and flight control are not established.');
+ warnings.push('Mass, lift, stability, loads and 3D clearances are unverified.');
+ return {errors:[...new Set(errors)],warnings,ok:errors.length===0};
+}
+
+export function constrainConcept(architecture,motifs,form){
+ const surfaces=conceptSurfaces(architecture),discs=propulsionDiscs(architecture);
+ const accepted=motifs.filter(p=>supportedMotif(p,surfaces,discs)).map(p=>({...p,bioLayer:true,visualRole:'detail'}));
+ const paths=[...architecture,...accepted],result=inspectConcept(paths,form);
+ return {...result,paths,removed:motifs.length-accepted.length};
+}
