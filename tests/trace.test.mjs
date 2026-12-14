@@ -96,5 +96,12 @@ test('discovery keeps feature text only and tracing requires a generated study',
   response={guide:{lines:[[[1,2],[1200,44]]]}};
   assert.deepEqual((await study()).data,{guide:null,reason:'uncertain'});
   assert.equal((await request('trace','')).status,400);
-  assert.equal(calls.length,4);
+  // Advance the fixture clock to a new analysis quota window.
+  const later=Date.now()+61000;
+  t.mock.method(Date,'now',()=>later);
+  for(const reason of ['uncertain','unsuitable']){
+    response={guide,reason};
+    assert.deepEqual((await study()).data,{guide:null,reason});
+  }
+  assert.equal(calls.length,6);
 });

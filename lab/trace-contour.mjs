@@ -124,8 +124,10 @@ export function registerGuide(guide,study,pixels){
   const focus=study.feature.split(' · ')[0];
   const pair=/^(paired |webbed |spread )?(hind|rear) (flipper|foot|feet)/i.test(focus);
   const tail=/\b(cat|cats|kitten|feline|felis catus)\b/i.test(study.subject)&&/\btail\b/i.test(focus)&&!/body|back|posture/i.test(focus);
-  const silhouette=pair||tail||/silhouette|profile|outline|contour|body arch|dorsal fin/i.test(focus);
-  if(!guide?.lines?.length||pair&&guide.lines.length!==2||tail&&guide.lines.length!==1)return null;
+  const arch=/\bseals?\b|pinniped/i.test(study.subject)&&
+    /(?:body|spine|back) arch|arched (?:back|spine)|crescent (?:silhouette|outline)|dorsal torso/i.test(focus);
+  const silhouette=pair||tail||arch||/silhouette|profile|outline|contour|body arch|dorsal fin/i.test(focus);
+  if(!guide?.lines?.length||pair&&guide.lines.length!==2||(tail||arch)&&guide.lines.length!==1)return null;
   const lines=guide.lines.map(q=>snapLine(q,pixels,{silhouette}));
   if(lines.some(q=>!q))return null;
   if(pair&&intersects(lines[0],lines[1]))return null;

@@ -64,6 +64,10 @@ test('a folded seal is given a new view of the paired feet without passing the o
   await send({...body,feature:'Body arch · Curve reaching the hind flippers'});
   assert.match(calls[3].contents[0].parts[0].text,/lateral profile.*entire body/i);
   assert.doesNotMatch(calls[3].contents[0].parts[0].text,/overhead/);
+  for(const feature of ['crescent outline','curved spine arch','dorsal torso contour']){
+    await send({...body,feature},{'x-real-ip':'fixture-body'});
+    assert.match(calls.at(-1).contents[0].parts[0].text,/lateral profile.*entire body/i);
+  }
 });
 
 test('no legacy photo, pasted link or untyped study can open the trace viewer or trigger location',async()=>{

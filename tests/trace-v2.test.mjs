@@ -54,7 +54,7 @@ function p95(a,b){
   }
   return distances.sort((x,y)=>x-y)[Math.ceil(.95*distances.length)-1];
 }
-for(const pair of [false,true])test((pair?'Two separated flippers':'One striped tail')+' stay on their boundaries in three fixtures',()=>{
+for(const pair of [false,true])test((pair?'Separated flippers':'Striped tails')+' stay on their boundaries in three fixtures',()=>{
   for(let seed=0;seed<3;seed++){
     const {guide,pixels,truth}=fixture(pair,seed);
     const fitted=registerGuide(guide,pair?feet:tail,pixels);
@@ -75,6 +75,7 @@ test('no suggested stroke bridges a missing perimeter or duplicates a flipper',(
   assert.equal(registerGuide({lines:[one]},feet,pixels),null);
   assert.equal(registerGuide({lines:[one,one]},feet,pixels),null);
   assert.equal(registerGuide(guide,tail,pixels),null);
+  assert.equal(registerGuide(guide,{...feet,feature:'Curved spine arch'},pixels),null);
   const broken=fixture(false,0,true);
   assert.equal(registerGuide(broken.guide,tail,broken.pixels),null);
 });
