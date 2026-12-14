@@ -88,6 +88,22 @@ function followRoot(points,side,limit,light){
   return weak?extra.slice(0,-1):extra;
 }
 
+// The root can be in focus and still lead the trace onto the rump.
+// Trim the short turn only when it disagrees with both adjacent flanks.
+function tailAttachment(points){
+  if(points.length<40)return points;
+  const step=Math.max(1,Math.round(points.length*.02));
+  function aligned(a,b,c,d){
+    const dot=(b[0]-a[0])*(d[0]-c[0])+(b[1]-a[1])*(d[1]-c[1]);
+    return dot>=Math.SQRT1_2*dist(a,b)*dist(c,d);
+  }
+  function trim(q){
+    const a=q[0],b=q[step];
+    return !aligned(a,b,b,q[step*3])&&!aligned(a,b,q.at(-1),q.at(-1-step*3))?step:0;
+  }
+  return points.slice(trim(points),points.length-trim([...points].reverse()));
+}
+
 // The body-arch guide runs from head to back. A raised hind limb can
 // continue the silhouette with a new slope and a different coat tone.
 // Stop at that transition only when both cues persist near the end.
@@ -225,7 +241,7 @@ export function snapLine(line,pixels,{silhouette=false,tail=false,arch=false}={}
     }
   }
   const points=resample(fitted,Math.min(96,q.length));
-  return normalise(arch?dorsalArc(points,light):points,pixels);
+  return normalise(arch?dorsalArc(points,light):tail?tailAttachment(points):points,pixels);
 }
 
 // Simplify by distance instead of retaining every Nth vertex. This leaves

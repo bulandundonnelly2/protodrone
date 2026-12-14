@@ -94,19 +94,25 @@ function section(outline,guide,short,other){
       index=(index+dir+ring.length)%ring.length;
     }
     if(best>=short*.11)return -1;
-    // Prefer the first pronounced notch where the water gap ends, but
-    // only on the inside of the foot. Never continue up the central tail.
-    if(closest(other,points[0]).d>=closest(other,points.at(-1)).d)return result;
+    const outer=closest(other,points[0]).d>=closest(other,points.at(-1)).d;
     const at=i=>ring[(i+ring.length)%ring.length];
-    const span=Math.round(short*.04);
+    const span=Math.round(short*(outer ? .06:.04));
+    let shoulder=result,strongest=Math.PI/8;
     for(let j=0;j<2*span;j++){
       const k=result+j*dir,p=at(k),a=at(k-span),b=at(k+span);
-      if(dist(p,points[0])>short*.07)continue;
+      if(dist(p,points[0])>short*(outer ? .10:.07))break;
       const u=p[0]-a[0],v=p[1]-a[1],x=b[0]-p[0],y=b[1]-p[1];
       const turn=-Math.sign(area)*Math.atan2(u*y-v*x,u*x+v*y);
-      if(turn>Math.PI/3)return (k+ring.length)%ring.length;
+      // On the inside, stop at the first notch where the water ends.
+      if(!outer&&turn>Math.PI/3)return (k+ring.length)%ring.length;
+      // On the outside, look for a broad bend where the flared foot
+      // narrows into the torso. Stop searching when the bend reverses.
+      if(outer&&turn<=0)break;
+      if(outer&&turn>strongest&&turn<Math.PI/3){
+        strongest=turn;shoulder=(k+ring.length)%ring.length;
+      }
     }
-    return result;
+    return shoulder;
   }
   const start=root(guide,-1),end=root([...guide].reverse(),1);
   if(start<0||end<0)return null;
