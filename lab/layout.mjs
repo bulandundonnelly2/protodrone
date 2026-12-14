@@ -2,6 +2,7 @@ import {studies} from './studies.mjs';
 import {keys} from './geometry.mjs';
 
 const icons={
+  tour:'M22 12a10 10 0 11-20 0 10 10 0 1120 0ZM10 8.5l5.5 3.5-5.5 3.5z',
   folder:'M3 18V5a1 1 0 011-1h5l2 3h8a1 1 0 011 1v2M3 19h16l3-9H6z',
   arrow:'M4 12h16m-6-6 6 6-6 6',
   link:'M6 18 18 6M7 6h11v11',
@@ -33,6 +34,7 @@ export function layout(logo){
     <nav aria-label="Workspace">
       <span aria-current="page">${icon('leaf')}Biomimicry lab</span>
       <a href="#studio" id="pdStudio">${icon('pen')}Design studio</a>
+      <button type="button" id="pdTour" aria-haspopup="dialog" aria-controls="studioTour" title="Take the Design Studio tour">${icon('tour')}Take tour</button>
     </nav>
     <div class="pd-navtools">
       <button class="pd-work" id="pdPresent">${icon('expand')}Present</button>

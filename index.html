@@ -99,6 +99,7 @@
 @media(max-width:1100px) and (min-width:761px){.layout{--reference-width:235px}.layout.references-wide{--reference-width:min(400px,40vw)}.layout.references-folded{--reference-width:38px}.reference-panel>.body{padding:10px}.reference-panel>.head .tag{display:none}.nature-search-actions button{font-size:11px}.references-wide #photoResults{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.layout,.layout.references-wide,.layout.references-folded{grid-template-columns:minmax(0,1fr)}#expandReferences{display:none}.reference-panel>.body{overflow:visible;padding:14px}.reference-panel .refimg{max-height:360px}}
 #purposePanel,#functionalLens{overflow-wrap:anywhere}#purposeBrief,#functionalNotes{display:block;width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:9px;font:inherit;line-height:1.5;resize:vertical;margin:8px 0}#purposePanel{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:7px}#purposePanel summary{color:var(--lime);font-size:11px;letter-spacing:.7px;cursor:pointer}.functional-row{border-top:1px solid var(--line);padding:10px 0;font-size:12px;line-height:1.55}.functional-row strong{display:block;color:var(--ink);margin-bottom:3px}.functional-row .functional-state{color:#e8ca83;font-size:11px}.functional-row .functional-state.represented{color:var(--lime)}#functionalPurpose{font-size:12px;line-height:1.6;padding:8px 0}#functionalPurpose strong{display:block;color:var(--lime)}#functionalResults:empty{display:none}/* Indeterminate drafting animation: no simulated completion percentage. */
+#generationGraphic[visibility=hidden]{display:none}
 .generation-orbit{transform-box:fill-box;transform-origin:center;animation:generationOrbit 1.7s linear infinite}
 .generation-draft path{stroke-dasharray:100;stroke-dashoffset:100;animation:generationDraw 2.1s ease-in-out infinite}
 .generation-draft path:nth-child(2){animation-delay:.18s}
@@ -126,15 +127,12 @@
 @media print{@page{size:A4;margin:15mm}body.presentation-print{display:block!important;height:auto!important;overflow:visible!important;background:white!important;color:#17231d!important}body.presentation-print>*:not(#presentationDialog){display:none!important}body.presentation-print #presentationDialog{display:block!important;position:static!important;inset:auto!important;margin:0!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;background:white!important;color:#17231d!important}#presentationDialog::backdrop{display:none!important}.presentation-toolbar{display:none!important}#presentationReport{padding:0!important;color:#17231d!important;font-size:10.5pt!important}.presentation-cover h1,.presentation-section h2,.presentation-kicker,.presentation-card h3,.presentation-link{color:#18382d!important}.presentation-note,.presentation-meta,.presentation-figure figcaption{color:#4c5b53!important}.presentation-section,.presentation-cover,.presentation-card,.presentation-figure{border-color:#d0dbd4!important}.presentation-section h2{break-after:avoid}.presentation-grid{gap:10px}.presentation-figure{break-inside:avoid;background:white!important}.presentation-figure svg{background:white!important}.presentation-figure svg path{stroke:#27493b!important}.presentation-figure img{max-height:220px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.presentation-figure svg{max-height:220px}.presentation-card{padding:8px}.presentation-card p{margin:4px 0}}
 #presentationDialog.presentation-fallback{position:fixed;inset:16px;z-index:10000;margin:auto;box-shadow:0 0 0 100vmax #050e0be8}#presentationDialog:not([open]){display:none}.exploration-start{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.exploration-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.exploration-tabs button{font-size:11px;padding:9px 4px;min-width:0;white-space:normal;line-height:1.4}.exploration-tabs button[aria-pressed="true"]{border-color:var(--lime);color:var(--lime);background:#293c2c}.exploration-start .muted{margin:7px 0}.exploration-start [hidden],#purposePanel[hidden]{display:none!important}.reference-domain{color:var(--muted)!important;font-size:10px!important;margin:5px 4px 0!important;letter-spacing:.3px}.references-wide .exploration-tabs button{font-size:13px}#objectiveIdeas{display:grid;gap:7px;margin-top:8px}#objectiveIdeas:empty,#objectiveStatus:empty{display:none}#objectiveIdeas .nature-idea-card{margin:0}#objectiveStatus{color:var(--lime);font-size:12px}.references-wide #objectiveIdeas{grid-template-columns:repeat(2,minmax(0,1fr))}
 #studentAnalysis[hidden],#studentQualities[hidden],#studentSketchActions[hidden]{display:none!important}.student-options{margin:12px 0;border:1px solid var(--line);border-radius:6px;padding:10px}.student-options>summary{cursor:pointer;color:var(--text);font-size:12px;font-weight:600}.student-options[open]>summary{margin-bottom:10px}#studentQualities,#studentAnalysis{margin-top:12px}#studentSketchActions #applySketch:not(:disabled){background:var(--lime);color:#14221f;border-color:var(--lime);font-weight:700}#studentSketchActions #applySketch:disabled,#studentSketchActions #dismissSketch:disabled{display:none}#processNext:not(:disabled){font-weight:700}
-.photo-filters,.review-photos{grid-column:1/-1}.photo-filters{display:flex;flex-wrap:wrap;gap:5px}.photo-filters button{font-size:11px;padding:6px 9px;border-radius:16px}.photo-filters button[aria-pressed=true]{background:var(--lime);color:#111}.photo-tip{font-size:11px;line-height:1.35;color:var(--lime);margin:5px 0;white-space:normal}.review-photos{font-size:12px}#fileExports{width:min(390px,92vw);max-height:90vh;overflow:auto;color:#e6efea;background:#12231e;border:1px solid #466152;border-radius:14px;padding:20px}#fileExports::backdrop{background:#020908ad}.export-head,#fileExports [data-output]{display:flex;align-items:center;justify-content:space-between;gap:8px}#fileExports [data-output]{width:100%;margin:6px 0;padding:11px 12px;text-align:left}#fileExports span,#exportMessage{color:var(--lime)}#fileExports h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;margin:16px 0 8px}#exportMessage{font-size:12px;overflow-wrap:anywhere}#fileExports [disabled]{opacity:.42}
+.photo-filters,.review-photos{grid-column:1/-1}.photo-filters{display:flex;flex-wrap:wrap;gap:5px}.photo-filters button{font-size:11px;padding:6px 9px;border-radius:16px}.photo-filters button[aria-pressed=true]{background:var(--lime);color:#111}.photo-tip{font-size:11px;line-height:1.35;color:var(--lime);margin:5px 0;white-space:normal}.review-photos{font-size:12px}#fileExports{width:min(390px,92vw);max-height:90vh;overflow:auto;color:#e6efea;background:#12231e;border:1px solid #466152;border-radius:14px;padding:20px}#fileExports::backdrop{background:#020908ad}.export-head,#fileExports [data-output]{display:flex;align-items:center;justify-content:space-between;gap:8px}#fileExports [data-output]{width:100%;margin:6px 0;padding:11px 12px;text-align:left}#fileExports span,#exportMessage{color:var(--lime)}#fileExports h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;margin:16px 0 8px}#exportMessage{font-size:12px;overflow-wrap:anywhere}#fileExports [disabled]:not([data-working]){opacity:.42}
 .photo-review-option{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;color:var(--muted)}
 .photo-review-option input{margin:0;accent-color:var(--lime)}
 #localPhotos{color:var(--lime);border-color:var(--lime)}
 #discoveryStatus:empty{display:none}
-#discoveryStatus.searching{color:var(--text)}
-#discoveryStatus.searching::before{content:"";display:inline-block;width:10px;height:10px;border:2px solid var(--line);border-top-color:var(--lime);border-radius:50%;margin-right:7px;vertical-align:-1px}
-@media(prefers-reduced-motion:no-preference){#discoveryStatus.searching::before{animation:photoSpin .8s linear infinite}}
-@keyframes photoSpin{to{transform:rotate(360deg)}}
+
 #photoResults .nature-photo-card:nth-child(2){grid-column:1/-1}
 #photoResults .nature-photo-card:nth-child(2) img{aspect-ratio:3/2}
 #photoResults .nature-photo-card:nth-child(2) .photo-tip{font-size:13px;margin-block:6px}
@@ -146,11 +144,6 @@
 .quality-card summary{font-size:11px;color:var(--muted);cursor:pointer}
 #localPhotos,#browseAgain,#morePrinciples{width:100%;font-size:12px;margin:4px 0 8px}
 
-#studioTourToggle{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding:7px 11px;border-radius:20px;font-size:12px}
-#studioTourToggle i{width:23px;height:13px;border-radius:20px;background:#49625b;padding:2px;box-sizing:border-box}
-#studioTourToggle i::after{display:block;content:"";width:9px;height:9px;border-radius:50%;background:#dfede3}
-#studioTourToggle[aria-checked=true] i{background:var(--lime)}
-#studioTourToggle[aria-checked=true] i::after{transform:translateX(10px);background:#10211c}
 @media(max-width:980px){body>header{gap:8px;padding-inline:10px}body>header .stage{gap:3px}body>header .stage button{font-size:10px;padding-inline:3px}}
 @media(max-width:820px){body>header{flex-wrap:wrap;height:auto;padding-block:9px}body>header .stage{order:3;width:100%;justify-content:space-between;flex-wrap:wrap}.brand{gap:8px}.brand strong{font-size:17px}.brand small{letter-spacing:1px;font-size:9px}.brand svg{width:32px}}
 #studioTour{position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;margin:0;padding:0;border:0;background:transparent;color:#ecf6ed;overflow:hidden}
@@ -173,7 +166,9 @@
 <link rel="preload" href="./assets/specimens/dragonfly.webp" as="image">
 <link rel="stylesheet" href="./lab/lab.css">
 <link rel="stylesheet" href="./lab/workbench.css">
-</head><body class="pd-home"><div id="pdLab"></div><header><div class="brand"><svg viewBox="140 205 968 870" fill="none" stroke="#b1d2af" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="ProtoDrone biomimetic drone logo"><path d="M624 332C557 426 567 585 584 704L624 980 664 704C681 585 691 426 624 332Z"/><path d="M578 465C470 334 310 252 198 340C244 469 423 550 575 560M670 465C778 334 938 252 1050 340C1004 469 825 550 673 560M575 574C407 574 264 652 221 762C352 836 503 756 580 654M673 574C841 574 984 652 1027 762C896 836 745 756 668 654"/><g stroke-width="12"><circle cx="380" cy="416" r="46"/><circle cx="868" cy="416" r="46"/><circle cx="392" cy="697" r="44"/><circle cx="856" cy="697" r="44"/></g></svg><div><strong>PROTODRONE</strong><small>DESIGN CONCEPT STUDIO</small></div></div><div class="stage" aria-label="Creative process"><button data-stage="1">01 / INSPIRE</button><button data-stage="2">02 / SKETCH</button><button data-stage="3">03 / WIREFRAME</button><button data-stage="4">04 / SCULPT</button><button data-stage="5">05 / SKIN</button></div><button type="button" id="pdBack">← Biomimicry lab</button><button id="studioTourToggle" type="button" role="switch" aria-checked="false" aria-controls="studioTour" title="Start or replay the studio tour">Tour <i aria-hidden="true"></i></button></header>
+</head><body class="pd-home"><div id="pdLab"></div><header><div class="brand"><svg viewBox="140 205 968 870" fill="none" stroke="#b1d2af" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="ProtoDrone biomimetic drone logo"><path d="M624 332C557 426 567 585 584 704L624 980 664 704C681 585 691 426 624 332Z"/><path d="M578 465C470 334 310 252 198 340C244 469 423 550 575 560M670 465C778 334 938 252 1050 340C1004 469 825 550 673 560M575 574C407 574 264 652 221 762C352 836 503 756 580 654M673 574C841 574 984 652 1027 762C896 836 745 756 668 654"/><g stroke-width="12"><circle cx="380" cy="416" r="46"/><circle cx="868" cy="416" r="46"/><circle cx="392" cy="697" r="44"/><circle cx="856" cy="697" r="44"/></g></svg><div><strong>PROTODRONE</strong><small>DESIGN CONCEPT STUDIO</small></div></div><div class="stage" aria-label="Creative process"><button data-stage="1">01 / INSPIRE</button><button data-stage="2">02 / SKETCH</button><button data-stage="3">03 / WIREFRAME</button><button data-stage="4">04 / SCULPT</button><button data-stage="5">05 / SKIN</button></div><button type="button" id="pdBack" aria-label="Back to Biomimicry lab">← <span>Biomimicry </span>Lab</button>
+<button id="studioTourToggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="studioTour" title="Start or replay the studio tour">
+<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg>Take tour</button></header>
 <main class="layout" id="studioLayout"><aside class="panel reference-panel foldable-panel" id="referencePanel"><div class="head"><h2>Visual Reference</h2><span class="tag">01</span><button id="expandReferences" class="panel-fold" type="button" aria-label="Expand visual reference" title="Expand reading view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H5v8M5 5l7 7M11 19h8v-8m0 8-7-7"/></svg></button><button type="button" class="panel-fold" id="foldReferences" aria-controls="referencePanel" aria-expanded="true" aria-label="Collapse visual reference" title="Collapse visual reference"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div><div class="body"><div id="explorationStart" class="exploration-start"><p class="eyebrow">HOW WOULD YOU LIKE TO START?</p><div class="exploration-tabs" role="group" aria-label="Exploration starting point"><button id="inspirationLed" type="button" aria-pressed="true">I have an idea</button><button id="objectiveLed" type="button" aria-pressed="false">I have a challenge</button></div><p id="explorationHint" class="muted">Search for something that inspires you, such as a shark, owl or leaf.</p><div id="objectiveStart" hidden><label for="designPurpose" class="muted">Design objective</label><select id="designPurpose" style="width:100%"><option value="open">Choose an objective</option><option value="Aerodynamics">Aerodynamics</option><option value="Lightweight design">Lightweight design</option><option value="Structural strength">Structural strength</option><option value="Speed">Speed</option><option value="Stability">Stability</option><option value="Agility">Agility</option><option value="Energy efficiency">Energy efficiency</option><option value="Noise reduction">Noise reduction</option><option value="Resilience">Resilience</option><option value="Adaptability">Adaptability</option></select><button id="discoverObjective" type="button" class="active" style="width:100%;margin-top:8px">Discover relevant references</button><p id="purposeHint" class="muted"></p><p id="objectiveStatus" class="muted" role="status" aria-live="polite"></p><div id="objectiveIdeas" aria-label="Relevant reference suggestions"></div></div></div><div id="manualReferenceControls"><form id="photoSearchForm" role="search"><input id="natureSearch" type="search" enterkeyhint="search" aria-label="Search reference photos" maxlength="180" placeholder="e.g. shark, owl, honeycomb" style="width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px"><div class="nature-search-actions"><button id="searchPhotos" type="submit">Find best views</button><button id="addVisualReference" type="button" class="active">Upload image</button></div></form><label class="photo-review-option"><input id="reviewPublic" type="checkbox" checked> Check public previews with Gemini</label></div><p id="discoveryStatus" class="muted" role="status"></p><button type="button" id="localPhotos" hidden>Show local picks now</button><details id="natureIdeasPanel" class="nature-ideas-disclosure" hidden><summary>INSPIRATION IDEAS <span id="natureIdeaCount"></span></summary><div id="natureIdeas"></div></details><button type="button" id="browseAgain" hidden aria-controls="photoResults">Browse other photos</button><div id="photoResults" aria-label="Reference image results"></div><input id="file" type="file" accept="image/*" hidden><div id="referenceSelection"><div id="reference" class="hidden"><img class="refimg" id="refPreview" alt="Selected visual reference"><div class="refcard"><strong id="refName"></strong><p>Reference · sent to an external analysis service only on request.</p></div><button id="traceBtn" style="width:100%">Overlay on canvas</button></div><input id="purposeBrief" type="hidden" value=""><div id="purposePanel" hidden></div><div id="studentAnalysis" hidden><p class="eyebrow" style="margin-top:18px">2 / EXPLORE YOUR REFERENCE</p><button id="analyseRef" class="active" style="width:100%">✧ Discover design qualities</button><p class="muted">Find ideas from this reference that could inspire your drone.</p><div id="aiResult" class="hint hidden" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></div><div id="studentQualities" hidden><p class="eyebrow" style="margin-top:14px">3 / CHOOSE WHAT TO USE</p><p class="muted">These ideas are starting points. Performance hasn't been tested.</p><p id="sketchGuide" aria-live="polite"></p><div id="qualityList"></div><button hidden type="button" id="morePrinciples" aria-controls="qualityList"></button><details class="student-options" id="visualChoices"><summary id="visualSummary">Visual traits</summary><p class="muted">Choose the forms, contours and visual rhythms you want to express in the drone.</p><div id="visualQualityList" class="muted">Analyse a photograph to discover its visual character.</div></details><details class="student-options" id="studentAdvanced"><summary>More design options</summary><div class="setting visualInfluenceSetting"><label for="visualInfluence">Visual qualities influence <output id="visualInfluenceVal">65%</output></label><input type="range" id="visualInfluence" min="0" max="100" value="65" step="5"><div class="directionEnds"><span>Conventional</span><span>Expressive</span></div><p id="visualInfluenceHint" class="muted" aria-live="polite">Strong natural identity. Generate a sketch to see the effect.</p></div><button id="pinQualities" disabled style="width:100%;margin-top:8px">＋ Pin selected qualities</button><p class="eyebrow" style="margin-top:18px">COMBINE REFERENCES</p><div id="inspirationBank" class="muted">Pin selected qualities, then explore another photograph.</div><button id="clearBank" disabled style="width:100%;margin-top:6px">Clear pinned qualities</button><div class="setting" style="margin-top:18px"><label>Design character <output id="organicVal">50%</output></label><input type="range" id="organic" min="0" max="100" value="50"><div class="directionEnds"><span>Mechanical</span><span>Organic</span></div><label style="margin-top:12px">Visual complexity <output id="detailVal">50%</output></label><input type="range" id="detail" min="0" max="100" value="50"><div class="directionEnds"><span>Minimal</span><span>Intricate</span></div><label style="margin-top:12px">Form language</label><select id="formDirection"><option value="auto">Automatic</option><option value="multirotor">Open frame</option><option value="swept">Swept wing</option><option value="enclosed">Enclosed body</option></select><label style="margin-top:12px">Creative freedom <output id="freedomVal">50%</output></label><input type="range" id="freedom" min="0" max="100" value="50"><div class="directionEnds"><span>Restrained</span><span>Exploratory</span></div></div></details></div><div id="studentSketchActions" hidden><button id="makeSketch" disabled class="primary" style="width:100%;margin-top:10px">02 / Generate editable sketch</button><div id="sketchReason" class="hint hidden" role="status"></div><button id="applySketch" disabled style="width:100%;margin-top:7px">Accept sketch</button><button id="dismissSketch" disabled style="width:100%;margin-top:4px">Dismiss sketch</button></div></div></div><div class="bottom muted">Reference images · Wikimedia Commons</div></aside>
 <section class="panel canvasPanel"><div class="head canvasHead"><h2>Concept canvas <span class="muted">/ <input id="projectTitle" aria-label="Project name" maxlength="80" value="Untitled study"></span></h2><div class="actions"><div class="canvas-layout-actions" role="group" aria-label="Canvas workspace layout"><button id="toggleReferences" type="button" aria-controls="referencePanel" aria-expanded="true" title="Toggle visual reference" aria-label="Toggle visual reference"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button id="focusCanvas" type="button" aria-pressed="false" title="Focus mode — fold both side panels" aria-label="Focus canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span id="focusCanvasLabel">Focus</span></button><button id="toggleControls" type="button" aria-controls="controlsPanel" aria-expanded="true" title="Toggle design intelligence" aria-label="Toggle design intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button></div><button id="presentationMode" type="button" title="Open printable design presentation">Presentation ↗</button><button id="exportDesign" type="button" class="primary">Export ↓</button><button id="saveProject" type="button" title="Save an editable ProtoDrone project file">Save project</button><button id="openProject" type="button" title="Open a saved ProtoDrone project">Open project</button><input id="projectFile" type="file" accept=".protodrone,.json,application/json" hidden><button class="active" id="assistTop">✧ Assisted drawing on</button><button id="undo" title="Undo">↶</button><button id="redo" title="Redo">↷</button><button id="clear">Clear</button></div></div><div class="stagebar"><b id="processTitle">01 / INSPIRED BY NATURE</b><span id="processHint" style="flex:1">Choose a reference and discover its design qualities.</span><button id="processBack" hidden type="button">← Edit sketch</button><button type="button" id="addComponents" aria-controls="droneComponentsPanel" aria-expanded="false">Components</button><button type="button" id="exploreDirections" hidden>Explore designs</button><button id="processNext" disabled>Generate sketch →</button><button type="button" id="studioChecks" hidden>Design checks</button><button type="button" id="studioReview" hidden disabled>Review in Biomimicry Lab ↗</button></div><div class="work"><div class="tools" id="tools"><button data-tool="select" title="Select / move (V)"><svg viewBox="0 0 24 24"><path d="m5 3 13 10-6 1-3 6z"/></svg></button><button data-tool="pen" class="active" title="Freehand sketch (P)"><svg viewBox="0 0 24 24"><path d="m4 19 2-6L17 2l5 5L11 18zM6 13l5 5M15 4l5 5"/></svg></button><button data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24"><path d="M4 19 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg></button><button data-tool="ellipse" title="Ellipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></button><button data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button><button data-tool="erase" title="Delete path (E)"><svg viewBox="0 0 24 24"><path d="m3 15 10-12 8 7-10 11H8zM8 9l9 8M11 21h10"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button id="componentTool" type="button" title="Drone components and editable layouts" aria-label="Drone components" aria-expanded="false" aria-controls="droneComponentsPanel"><svg viewBox="0 0 24 24"><path d="M8 8L16 16M16 8L8 16"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><rect x="9" y="9" width="6" height="6" rx="2" fill="#14221f"/></svg></button><button id="drawingSettingsTool" type="button" title="Drawing settings" aria-label="Drawing settings" aria-controls="drawingSettingsPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20M4 12H20M4 18H20"/><circle cx="8" cy="6" r="2.5" fill="#14221f"/><circle cx="16" cy="12" r="2.5" fill="#14221f"/><circle cx="10" cy="18" r="2.5" fill="#14221f"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button data-tool="form-thickness" title="3D Line" aria-label="3D Line"><svg viewBox="0 0 24 24"><path d="M4 18 17 5 21 9 8 22Z M4 18 8 22 M17 5 21 9 M6 20 19 7"/></svg></button><button data-tool="form-surface" title="Create surface" aria-label="Create surface"><svg viewBox="0 0 24 24"><path d="M3 16Q11 2 21 7L17 20Q9 15 3 16ZM3 16 21 7"/></svg></button><button data-tool="form-solid" title="3D Shape" aria-label="3D Shape"><svg viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7l9 5 9-5M12 12v10"/></svg></button><button data-tool="form-join" title="Join shapes" aria-label="Join shapes"><svg viewBox="0 0 24 24"><path d="M4 7h5l3 5 3-5h5M4 17h5l3-5 3 5h5"/></svg></button><button data-tool="form-construction" title="Construction line" aria-label="Construction line"><svg viewBox="0 0 24 24"><path d="M3 19l4-4m3-3 4-4m3-3 4-4M3 5v4m-2-2h4M19 17v4m-2-2h4"/></svg></button><button data-tool="form-automatic" title="Automatic interpretation" aria-label="Automatic interpretation"><svg viewBox="0 0 24 24"><path d="M4 20 16 8l3 3L7 23ZM15 3v4m-2-2h4M21 14v4m-2-2h4"/></svg></button></div><div id="droneComponentsPanel" role="region" aria-label="Drone components" hidden><div class="component-flyout-head"><strong>DRONE COMPONENTS</strong><button id="closeComponentLibrary" type="button" title="Close components" aria-label="Close components">×</button></div><div id="layoutPicker">
 <label for="starterForm">Editable layout</label>
@@ -213,12 +208,13 @@
 <dialog id="studioTour" aria-labelledby="tourTitle" aria-describedby="tourCopy">
 <div id="tourRing" aria-hidden="true"></div>
 <div id="tourPanel">
-<div class="tourRow"><strong id="tourCount"></strong><button type="button" id="tourOff">Turn tour off ×</button></div>
+<div class="tourRow"><strong id="tourCount"></strong><button type="button" id="tourOff">End tour ×</button></div>
 <div id="tourProgress" aria-hidden="true"><div id="tourFill"></div></div>
 <div aria-live="polite" aria-atomic="true"><h2 id="tourTitle"></h2><p id="tourCopy"></p></div>
 <div class="tourRow"><button type="button" id="tourBack">← Back</button><button type="button" class="primary" id="tourNext" autofocus>Next →</button></div>
 </div></dialog>
 <script type="module">
+import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {buildComponents,visiblePart,hasParts} from './lab/component-detail.mjs';
 import {createRenderer,lightScene} from './lab/hardware.mjs';
 import {framePaths,isLabPart,componentPaths,groupComponents,groupLabParts,transformPath,moveHandle} from './lab/component-paths.mjs';
@@ -228,11 +224,34 @@ import {framePaths,isLabPart,componentPaths,groupComponents,groupLabParts,transf
  const member=paths.find(v=>v.id===orig.id);
  member.pts=orig.pts.map(a=>({x:a.x+q.x-drawing.start.x,y:a.y+q.y-drawing.start.y}));
  }}render()});function end(e){if(!drawing)return;let x=drawing;drawing=null;if(x.draft){let p=x.draft;if(x.formAction&&e.type==='pointercancel'){render();return}if(p.smooth)p.pts=smoothPoints(p.pts);const moved=p.pts.some(a=>Math.hypot(a.x-p.pts[0].x,a.y-p.pts[0].y)>2);if(!moved){if(x.formAction==='automatic'&&x.formTarget!==null){const target=paths.find(a=>a.id===x.formTarget);if(target?.formIntent){delete target.formIntent;selected=target.id;commit();$('status').textContent='Automatic form interpretation restored';return}}render();return}if(x.formAction==='solid')p=shapeGesture(p);if(['surface','solid'].includes(x.formAction)){if(p.kind!=='rect')p.pts.push({...p.pts[0]});p.smooth=false;const q=p.pts.map(v=>[v.x,v.y]),b=bounds(q),valid=p.kind==='rect'?b.w*b.h>=12:q.length>=4&&Math.abs(area(q))>=12;if(!valid){render();$('status').textContent='Draw a larger shape';return}p.formIntent.thickness=x.formAction==='surface'?3:Math.max(6,Math.min(30,Math.min(b.w,b.h)*.18))}if(x.formAction&&creativeStage===1)creativeStage=2;addDraft(p);if(x.formAction)$('status').textContent=({thickness:'3D Line drawn',surface:'Surface drawn',solid:'3D Shape drawn',construction:'Construction guide drawn',automatic:'Freehand form drawn'})[x.formAction]+' · editable'}else{if(JSON.stringify(paths.find(p=>p.id===x.move))!==JSON.stringify(x.original)){suggestion=null;commit()}else render()}}svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);$('tools').addEventListener('click',e=>{let b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool)});$('accept').onclick=()=>{if(suggestion){paths.push(suggestion);suggestion=null;commit()}};$('discard').onclick=()=>{suggestion=null;render()};$('undo').onclick=()=>{if(hi>0){paths=clone(history[--hi]);selected=null;suggestion=null;render()}};$('redo').onclick=()=>{if(hi<history.length-1){paths=clone(history[++hi]);selected=null;suggestion=null;render()}};$('clear').onclick=()=>{if(paths.length&&confirm('Clear this sketch? You can undo this.')){paths=[];suggestion=null;selected=null;commit()}};$('del').onclick=()=>{if(selected!==null){paths=paths.filter(p=>p.id!==selected);selected=null;suggestion=null;commit()}};function updateAssist(){$('assistTop').classList.toggle('active',$('assist').checked);$('assistTop').textContent='✧ Assisted drawing '+($('assist').checked?'on':'off')};$('assist').onchange=updateAssist;$('assistTop').onclick=()=>{$('assist').checked=!$('assist').checked;updateAssist()};for(let [key,suffix] of [['smooth','%'],['weight',' px'],['opacity','%']])$(key).oninput=()=>{$(key+'Val').textContent=$(key).value+suffix;if(key==='opacity')$('trace').setAttribute('opacity',+$('opacity').value/100)};$('showGuides').onchange=()=>$('guides').style.display=$('showGuides').checked?'':'none';$('showGrid').onchange=()=>$('grid').style.display=$('showGrid').checked?'':'none';$('sym').onchange=()=>{suggestion=null;render()};$('file').onchange=()=>{let f=$('file').files[0];if(!f)return;if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(f);$('refPreview').src=refURL;$('refName').textContent=f.name;$('reference').classList.remove('hidden');$('trace').setAttribute('href',refURL);traceVisible=true;$('trace').setAttribute('visibility','visible');$('traceBtn').textContent='Hide canvas overlay';render()};$('traceBtn').onclick=()=>{traceVisible=!traceVisible;$('trace').setAttribute('visibility',traceVisible?'visible':'hidden');$('traceBtn').textContent=traceVisible?'Hide canvas overlay':'Overlay on canvas';render()};$('demo').onclick=()=>{if(paths.length&&!confirm('Replace the current sketch with a sample? You can undo this.'))return;let mk=(a,k='bezier')=>({id:id(),kind:k,pts:a.map(([x,y])=>({x,y})),weight:1,smooth:true});let left=mk([[439,300],[352,202],[206,143],[137,236]]),left2=mk([[137,236],[155,304],[310,338],[439,334]]);paths=[left,left2,mirror(left),mirror(left2),mk([[450,170],[408,204],[420,421],[450,516]]),mk([[450,170],[492,204],[480,421],[450,516]]),mk([[433,209],[467,278]],'ellipse'),mk([[437,347],[463,373]],'ellipse'),mk([[439,366],[300,370],[194,419],[153,471]])];suggestion=mirror(paths.at(-1));selected=null;commit();setTool('select')};$('export').onclick=()=>{let root=el('svg',{xmlns:NS,viewBox:'0 0 900 700',width:'900',height:'700'});root.append(el('rect',{width:900,height:700,fill:'#0b1716'}));for(let p of paths)root.append(shape(p,'#b1d2af'));let blob=new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='protodrone-sketch.svg';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};window.addEventListener('keydown',e=>{if(document.body.classList.contains('pd-home'))return;if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?$('redo'):$('undo')).click();return}if(e.key==='Escape'&&tool.startsWith('form-')){drawing=null;setTool('select');return}if(e.key==='Delete'||e.key==='Backspace'){$('del').click();return}let t={v:'select',p:'pen',l:'line',o:'ellipse',r:'rect',e:'erase'}[e.key.toLowerCase()];if(t)setTool(t)});
-let chosen=null,proposed=[],seq=0,photoRequest=null,generationRun=null;
-function setGenerating(run){generationRun=run;const busy=run!==null;$('generationGraphic').setAttribute('visibility',busy?'visible':'hidden');$('drawing').setAttribute('aria-busy',String(busy));$('makeSketch').textContent=busy?'Generating concept…':'02 / Generate editable sketch';if(busy){$('makeSketch').disabled=true;$('intro').style.display='none';$('status').textContent='Generating concept…'}}
+let chosen=null,proposed=[],seq=0,photoRequest=null,generationRun=null,analysisRun=null;
+function setGenerating(run){
+ generationRun=run;
+ const busy=run!==null;
+ setWorking(busy,$('makeSketch'));
+ $('generationGraphic').setAttribute('visibility',busy?'visible':'hidden');
+ $('drawing').setAttribute('aria-busy',String(busy));
+ $('makeSketch').textContent=busy?'Generating concept…':'02 / Generate editable sketch';
+ if(busy){$('makeSketch').disabled=true;$('intro').style.display='none';$('status').textContent='Generating concept…'}
+}
 const query=$('natureSearch'),feedback=$('discoveryStatus'),out=$('aiResult'),results=$('photoResults');
 function node(t,s){const e=document.createElement(t);if(s)e.textContent=s;return e}
-function clearAI(){if(generationRun!==null)setGenerating(null);visualPreview=null;proposed=[];$('aiGhost').classList.remove('reveal-preview');$('aiGhost').replaceChildren();$('applySketch').disabled=$('dismissSketch').disabled=true}
+function setAnalysing(run){
+ analysisRun=run;
+ const button=$('analyseRef'),busy=run!==null;
+ button.disabled=busy;
+ button.textContent=busy?'Discovering qualities…':'✧ Discover design qualities';
+ setWorking(busy,button,out);
+}
+function clearAI(){
+ if(analysisRun!==null&&analysisRun!==seq){setAnalysing(null);out.textContent='';out.classList.add('hidden')}
+ if(generationRun!==null){
+  setGenerating(null);$('sketchReason').textContent='';$('sketchReason').classList.add('hidden');
+  $('status').textContent='Sketch generation cancelled';
+ }
+ visualPreview=null;proposed=[];$('aiGhost').classList.remove('reveal-preview');
+ $('aiGhost').replaceChildren();$('applySketch').disabled=$('dismissSketch').disabled=true;
+}
 function invalidateAI(){seq++;clearAI();out.classList.add('hidden');resetQualities()}
 // A later search cancels the work in flight, including response body reads.
 async function withDeadline(ms,signal,read){
@@ -409,7 +428,7 @@ async function findViews(q,lens,objective,review,isCurrent,{signal,onLocal}={}){
 }
 function cancelPhotoSearch(){
  photoRequest?.controller.abort();photoRequest=null;
- feedback.classList.remove('searching');
+ setWorking(false,$('searchPhotos'),feedback);
  results.removeAttribute('aria-busy');
  $('localPhotos').hidden=true;$('localPhotos').onclick=null;
 }
@@ -430,7 +449,7 @@ async function search(){
  photoRequest={key,controller};
  const current=()=>!signal.aborted;
  $('natureIdeasPanel').open=false;results.replaceChildren();foldPhotos(false);
- results.setAttribute('aria-busy','true');feedback.classList.add('searching');
+ results.setAttribute('aria-busy','true');setWorking(true,$('searchPhotos'),feedback);
  feedback.textContent='Finding photos of “'+q+'”…';
  const filters=node('div');filters.className='photo-filters';
  for(const label of Object.keys(photoLenses)){
@@ -474,7 +493,7 @@ $('file').addEventListener('change',()=>{
 async function encodePhoto(url){let im=new Image();im.crossOrigin='anonymous';im.src=url;await im.decode();let s=Math.min(1,1000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}
 
 let qualityData=[],chosenQuality=new Set(),visualData=[],chosenVisual=new Set(),referenceTopic='',referenceId='',pinned=[],pinnedVisual=[],lastConcept=null,visualPreview=null;
-const biologicalReferences=new Map(),referenceMarks=new Map(),dnaRecords=new Map(),dnaRegistry=new Map(),dnaVersions=[];let dnaSignature='',dnaSkinUsed=false;const evoLocks=new Set(),evoEvents=new Map(),evoParents=[];let evoLockSignature='',evoBase=null,evoCandidates=[],evoBusy=false,evoRun=0;
+const biologicalReferences=new Map(),referenceMarks=new Map(),dnaRecords=new Map(),dnaRegistry=new Map(),dnaVersions=[];let dnaSignature='',dnaSkinUsed=false;const evoLocks=new Set(),evoEvents=new Map(),evoParents=[];let evoLockSignature='',evoBase=null,evoCandidates=[],evoBusy=false,evoAction='',evoRun=0;
 function currentVisual(){return visualData.filter((q,i)=>chosenVisual.has(i)).map(q=>({...q,source:referenceTopic,referenceId}))}
 function selectedVisual(){const map=new Map();for(const q of [...pinnedVisual,...currentVisual()])map.set((q.referenceId||q.source)+'|'+q.quality,q);return [...map.values()].slice(0,12)}
 function visualLevel(){return +$('visualInfluence').value}
@@ -556,7 +575,7 @@ $('browseAgain').onclick=()=>{
 };
 
 function showQualities(data){qualityData=data;chosenQuality.clear();let root=$('qualityList');root.replaceChildren();root.dataset.expanded='no';$('visualChoices').open=false;for(let [i,q] of data.entries()){let card=node('div');card.className='quality-card';let lab=node('label'),check=node('input');check.type='checkbox';lab.append(check,node('strong',q.quality));const badge=node('span','SUGGESTED START');badge.className='firstHint';badge.hidden=true;card.append(badge,lab);const notes=node('details');notes.append(node('summary','Observation, reasoning and limits'));for(let [k,v] of [['Observation',q.feature],['Principle to investigate',q.why],['Conceptual translation',q.translation],['Uncertainty',q.caveat]]){let p=node('p');p.append(node('b',k+': '),document.createTextNode(v||''));if(k==='Conceptual translation'){p.textContent=v||q.feature;card.append(p)}else notes.append(p)}card.append(notes);check.onchange=()=>{if(check.checked)chosenQuality.add(i);else chosenQuality.delete(i);seq++;syncQualityButtons();clearAI();$('sketchReason').classList.add('hidden')};root.append(card)}}
-$('analyseRef').onclick=async()=>{let b=$('analyseRef'),run=++seq;clearAI();resetQualities();b.disabled=true;syncProcess();out.classList.remove('hidden');out.textContent='Identifying design qualities…';try{let url=chosen?.url||refURL,topic=chosen?.name||$('file').files[0]?.name||$('refName').textContent||query.value.trim();if(!url)throw Error('Select a real image or upload a photograph first.');const provenance=chosen?{name:chosen.name,sourceUrl:chosen.sourceUrl,license:chosen.license,artist:chosen.artist}:{name:topic,license:'User-supplied photograph'};let image;try{image=await encodePhoto(url)}catch{throw Error('Could not read this photograph. Download it from its source and upload it, or choose another.')}if(run!==seq)return;out.textContent='Photograph loaded · analysing design qualities…';let j=await ai({mode:'qualities',topic,image,objective:inquiryObjective()});if(run!==seq)return;referenceTopic=topic;referenceId='reference-'+run;biologicalReferences.set(referenceId,{...provenance,image,english:j.subjectEnglish||'',original:j.subjectOriginal||'',scientific:j.subjectScientific||''});out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);showVisual(j.visualQualities||[]);syncDNA();if(!qualityData.length&&!visualData.length)out.textContent+=' No suitable qualities returned. Try another reference.'}catch(e){if(run===seq)out.textContent=e.message}finally{b.disabled=false;syncProcess()}};
+$('analyseRef').onclick=async()=>{if(analysisRun!==null)return;const run=++seq;clearAI();resetQualities();setAnalysing(run);syncProcess();out.classList.remove('hidden');out.textContent='Identifying design qualities…';try{let url=chosen?.url||refURL,topic=chosen?.name||$('file').files[0]?.name||$('refName').textContent||query.value.trim();if(!url)throw Error('Select a real image or upload a photograph first.');const provenance=chosen?{name:chosen.name,sourceUrl:chosen.sourceUrl,license:chosen.license,artist:chosen.artist}:{name:topic,license:'User-supplied photograph'};let image;try{image=await encodePhoto(url)}catch{throw Error('Could not read this photograph. Download it from its source and upload it, or choose another.')}if(run!==seq)return;out.textContent='Photograph loaded · analysing design qualities…';let j=await ai({mode:'qualities',topic,image,objective:inquiryObjective()});if(run!==seq)return;referenceTopic=topic;referenceId='reference-'+run;biologicalReferences.set(referenceId,{...provenance,image,english:j.subjectEnglish||'',original:j.subjectOriginal||'',scientific:j.subjectScientific||''});out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);showVisual(j.visualQualities||[]);syncDNA();if(!qualityData.length&&!visualData.length)out.textContent+=' No suitable qualities returned. Try another reference.'}catch(e){if(run===seq)out.textContent=e.message}finally{if(analysisRun===run){setAnalysing(null);syncProcess()}}};
 
 function styleConcept(items,style,dir){
  const unit=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0;
@@ -884,7 +903,10 @@ let THREE=null,renderer=null,scene=null,camera=null,modelGroup=null,overlayGroup
 const canvas=$('modelCanvas');
 let renderFrame=0,bufferW=0,bufferH=0,contextLost=false,interactionTimer=0,pendingRefinement=null;
 function stopModelFrame(){if(renderFrame){cancelAnimationFrame(renderFrame);renderFrame=0}}
-function cancelRefinement(){clearTimeout(interactionTimer);interactionTimer=0;pendingRefinement=null}
+function cancelRefinement(){
+ clearTimeout(interactionTimer);interactionTimer=0;pendingRefinement=null;
+ setWorking(false,$('modelStatus'));
+}
 function settleModelInteraction(){clearTimeout(interactionTimer);interactionTimer=setTimeout(()=>{interactionTimer=0;if(drag||contextLost||document.body.classList.contains('pd-home'))return;let f=pendingRefinement;pendingRefinement=null;if(f)f()},350)}
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;stopModelFrame();drag=null;$('modelStatus').textContent='Graphics context interrupted. Your sketch is still intact. Recovering the 3D viewer…'});
 canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;bufferW=bufferH=0;$('modelStatus').textContent='Graphics restored · model preserved';drawModel();settleModelInteraction()});
@@ -1307,7 +1329,17 @@ function makeSkinTexture(){
  if(mode==='reference'||mode==='upload'){
   const q=lensQualities().find(q=>lensId(q)===lensKey),ref=q&&biologicalReferences.get(q.referenceId),url=mode==='upload'?skinUpload:ref?.image;
   if(!url){$('skinStatus').textContent=mode==='upload'?'Upload a custom image first.':'Select an original natural reference in the Technology Lens first.';return}
-  const rev=++skinRevision,im=new Image();im.onload=()=>{if(rev!==skinRevision)return;const fit=Math.max(512/im.width,512/im.height)*scale,w=im.width*fit,h=im.height*fit;g.save();g.translate(256,256);g.rotate(+$('skinRotation').value*Math.PI/180);g.drawImage(im,-w/2,-h/2,w,h);g.restore();skinTexture=new THREE.CanvasTexture(c);skinTexture.colorSpace=THREE.SRGBColorSpace;skinTexture.anisotropy=4;updateSketchDisplay();drawModel();$('skinStatus').textContent='Image applied · visual projection only.'};im.onerror=()=>{$('skinStatus').textContent='Image could not be read.'};im.src=url;return;
+  const rev=++skinRevision,im=new Image(),status=$('skinStatus');
+  setWorking(true,status);status.textContent='Applying the image to your design…';
+  im.onload=()=>{
+   if(rev!==skinRevision)return;
+   try{
+    const fit=Math.max(512/im.width,512/im.height)*scale,w=im.width*fit,h=im.height*fit;g.save();g.translate(256,256);g.rotate(+$('skinRotation').value*Math.PI/180);g.drawImage(im,-w/2,-h/2,w,h);g.restore();skinTexture=new THREE.CanvasTexture(c);skinTexture.colorSpace=THREE.SRGBColorSpace;skinTexture.anisotropy=4;updateSketchDisplay();drawModel();status.textContent='Image applied · visual projection only.';
+   }catch{status.textContent='Could not apply this image.'}
+   finally{setWorking(false,status)}
+  };
+  im.onerror=()=>{if(rev===skinRevision){setWorking(false,status);status.textContent='Image could not be read.'}};
+  im.src=url;return;
  }
  g.globalAlpha=1;paintSkinPattern(g,mode,base,accent,alpha,scale,+$('skinRotation').value);
  skinTexture=new THREE.CanvasTexture(c);skinTexture.colorSpace=THREE.SRGBColorSpace;skinTexture.anisotropy=4;
@@ -1323,11 +1355,43 @@ function applySkin(target=modelGroup){
  for(const mat of Array.isArray(m.material)?m.material:[m.material]){if(mat.color)mat.color.set(skinTexture?'#ffffff':$('skinColour').value);mat.map=skinTexture;mat.roughness=finish[0];mat.metalness=finish[1];mat.needsUpdate=true}
  });
 }
-function refreshSkin(){dnaSkinUsed=true;skinRevision++;$('skinRotationVal').textContent=$('skinRotation').value+'°';drawSkinSwatches();$('skinStrengthVal').textContent=$('skinStrength').value+'%';$('skinScaleVal').textContent=$('skinScale').value+'%';$('skinStatus').textContent='';makeSkinTexture();updateSketchDisplay();drawModel();syncDNA()}
+function refreshSkin(){dnaSkinUsed=true;skinRevision++;setWorking(false,$('skinStatus'));$('skinRotationVal').textContent=$('skinRotation').value+'°';drawSkinSwatches();$('skinStrengthVal').textContent=$('skinStrength').value+'%';$('skinScaleVal').textContent=$('skinScale').value+'%';$('skinStatus').textContent='';makeSkinTexture();updateSketchDisplay();drawModel();syncDNA()}
 for(const id of ['skinColour','skinAccent','skinFinish','skinPattern','skinStrength','skinScale','skinRotation'])$(id).addEventListener('change',()=>id==='skinPattern'?chooseSkin($(id).value):refreshSkin());
-$('skinFile').onchange=()=>{const f=$('skinFile').files[0];if(!f)return;if(f.size>12000000||!['image/png','image/jpeg','image/webp'].includes(f.type)){$('skinStatus').textContent='Choose a PNG, JPEG or WebP under 12 MB.';return}const reader=new FileReader();reader.onload=()=>{skinUpload=reader.result;$('skinPattern').value='upload';refreshSkin()};reader.readAsDataURL(f)};
+$('skinFile').onchange=()=>{
+ const f=$('skinFile').files[0],status=$('skinStatus');
+ if(!f)return;
+ const rev=++skinRevision;
+ setWorking(false,status);
+ if(f.size>12000000||!['image/png','image/jpeg','image/webp'].includes(f.type)){
+  status.textContent='Choose a PNG, JPEG or WebP under 12 MB.';return;
+ }
+ const reader=new FileReader();
+ setWorking(true,status);status.textContent='Reading the skin image…';
+ reader.onload=()=>{
+  if(rev!==skinRevision)return;
+  skinUpload=reader.result;$('skinPattern').value='upload';refreshSkin();
+ };
+ reader.onerror=reader.onabort=()=>{
+  if(rev===skinRevision){setWorking(false,status);status.textContent='Image could not be read.'}
+ };
+ reader.readAsDataURL(f);
+};
 $('skinReset').onclick=()=>{$('skinColour').value='#aeb7be';$('skinAccent').value='#273e37';$('skinPattern').value='plain';$('skinFinish').value='satin';$('skinStrength').value=70;$('skinScale').value=100;$('skinRotation').value=0;refreshSkin()};
-$('skinSave').onclick=()=>{if(!renderer||!scene||!camera)return;try{renderer.render(scene,camera);canvas.toBlob(blob=>{if(!blob){$('skinStatus').textContent='Image export unavailable.';return}const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='protodrone-skin.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png')}catch(e){$('skinStatus').textContent='Image export unavailable.'}};
+$('skinSave').onclick=async()=>{
+ if(!renderer||!scene||!camera)return;
+ const button=$('skinSave'),status=$('skinStatus');
+ const finish=beginActivity(button,status),rev=skinRevision;
+ button.disabled=true;status.textContent='Preparing your rendered image…';
+ try{
+  renderer.render(scene,camera);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error('Missing image');
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);
+  a.href=url;a.download='protodrone-skin.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(rev===skinRevision)status.textContent='Image download requested.';
+ }catch{if(rev===skinRevision)status.textContent='Image export unavailable.'}
+ finally{finish();button.disabled=false}
+};
 function updateSketchDisplay(){
  $('partDetail').hidden=!hasParts(modelGroup)||creativeStage<4||displayMode!=='solid';
  $('partDetail').setAttribute('aria-pressed',String(showParts));
@@ -1404,7 +1468,10 @@ function syncEvolution(){
  const ready=paths.length>0&&!proposed.length,hasNew=evoDraftTraits().length>0;
  $('exploreDirections').hidden=creativeStage>2||!ready;$('exploreDirections').disabled=evoBusy||generationRun!==null;
  $('evoGenerate').disabled=!ready||evoBusy;$('evoCross').disabled=!ready||!hasNew||evoBusy;$('evoRestore').hidden=!evoParents.length;$('evoRestore').disabled=evoBusy;
- if(evoBase&&(JSON.stringify(paths)!==evoBase.signature||evoSettings()!==evoBase.settings)){evoRun++;evoBase=null;evoCandidates=[];evoBusy=false;$('evoCompare').replaceChildren();$('evoStatus').textContent='Sketch or protection changed. Generate a fresh comparison.';$('evoGenerate').disabled=!ready;$('evoCross').disabled=!ready||!hasNew}syncLargeComparison();
+ if(evoBase&&(JSON.stringify(paths)!==evoBase.signature||evoSettings()!==evoBase.settings)){evoRun++;evoBase=null;evoCandidates=[];evoBusy=false;$('evoCompare').replaceChildren();$('evoStatus').textContent='Sketch or protection changed. Generate a fresh comparison.';$('evoGenerate').disabled=!ready;$('evoCross').disabled=!ready||!hasNew}
+ for(const id of ['evoGenerate','evoCross'])setWorking(evoBusy&&evoAction===id,$(id));
+ setWorking(evoBusy,$('evoStatus'));
+ syncLargeComparison();
 }
 function evoViewBox(parent,variant){const pts=[...parent,...variant].flatMap(p=>p.pts||[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));if(!pts.length)return '0 0 900 700';let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const p of pts){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}const pad=Math.max(24,Math.max(x1-x0,y1-y0)*.09);return [x0-pad,y0-pad,Math.max(1,x1-x0+2*pad),Math.max(1,y1-y0+2*pad)].join(' ')}
 function evoPreview(snapshot,changed,protectedIds,viewBox='0 0 900 700'){const pic=el('svg',{viewBox,role:'img','aria-label':'Concept sketch preview'});for(const p of snapshot){const color=changed.has(p.id)?'#c6f184':protectedIds.has(p.id)?'#b1d2af':'#a0b9ad';const line=shape({...p,weight:1.6},color);line.setAttribute('vector-effect','non-scaling-stroke');pic.append(line)}return pic}
@@ -1424,10 +1491,23 @@ function acceptEvolution(i){
  evoEvents.set(eventId,event);for(const p of newPaths)if(changed.has(p.id))p.evolutionIds=[...new Set([...(p.evolutionIds||[]),eventId])];
  paths=newPaths;evoBase=null;evoCandidates=[];evoBusy=false;evoRun++;$('evoCompare').replaceChildren();selected=null;suggestion=null;creativeStage=2;wireReady=sculptReady=false;lastLive='';commit();setTool('select');$('evoStatus').textContent=v.name+' accepted · parent captured · undo or restore to return. Review changed geometry in Technology Lens.';
 }
-$('evoGenerate').onclick=()=>{if(!paths.length||proposed.length)return;evoRun++;const base=evoStart();evoCandidates=evoModes.map(mode=>({...mode,kind:'form',...evolveGeometry(base.paths,base.protected,mode,+$('evoStrength').value)}));evoCompare();$('evoStatus').textContent=evoCandidates.some(v=>v.changed.length)?'Three rule-based form studies · endpoints and protected geometry unchanged. Unlinked or unlocked curves may be edited.':'No eligible Bézier curves. Unlock a trait or draw a curve before exploring.';syncEvolution()};
+$('evoGenerate').onclick=async()=>{
+ if(!paths.length||proposed.length||evoBusy)return;
+ const run=++evoRun,base=evoStart();
+ evoBusy=true;evoAction='evoGenerate';syncEvolution();
+ $('evoStatus').textContent='Exploring three variations…';
+ try{
+  await paintActivity();
+  if(run!==evoRun||evoBase!==base)return;
+  evoCandidates=evoModes.map(mode=>({...mode,kind:'form',...evolveGeometry(base.paths,base.protected,mode,+$('evoStrength').value)}));
+  evoCompare();
+  $('evoStatus').textContent=evoCandidates.some(v=>v.changed.length)?'Three rule-based form studies · endpoints and protected geometry unchanged. Unlinked or unlocked curves may be edited.':'No eligible Bézier curves. Unlock a trait or draw a curve before exploring.';
+ }catch(e){if(run===evoRun)$('evoStatus').textContent='Exploration unavailable: '+e.message}
+ finally{if(run===evoRun){evoBusy=false;syncEvolution()}}
+};
 $('evoStrength').oninput=()=>{$('evoStrengthValue').textContent=$('evoStrength').value+'%';if(evoBase||evoBusy)evoInvalidate('Variation strength changed. Generate again.')};
 $('evoProtectParts').onchange=()=>evoInvalidate('Protection changed. Generate again.');
-$('evoCross').onclick=async()=>{const qualities=evoDraftTraits();if(!paths.length||proposed.length||!qualities.length||evoBusy)return;const base=evoStart(),run=++evoRun,strength=+$('evoStrength').value,dir=direction();evoBusy=true;syncEvolution();$('evoStatus').textContent='Exploring visual motifs from the selected natural qualities…';try{const functional=qualities.filter(q=>!q.visualOnly).map((q,i)=>({...q,linkId:'F'+i})),visual=qualities.filter(q=>q.visualOnly).map((q,i)=>({...q,linkId:'V'+i})),lookup=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)])),topic=[...new Set(qualities.map(q=>q.source))].join('; '),j=await ai({mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:strength,direction:dir});if(run!==evoRun||evoBase!==base)return;if(JSON.stringify(paths)!==base.signature||evoSettings()!==base.settings){evoInvalidate('Sketch changed during exploration. Try again.');return}
+$('evoCross').onclick=async()=>{const qualities=evoDraftTraits();if(!paths.length||proposed.length||!qualities.length||evoBusy)return;const base=evoStart(),run=++evoRun,strength=+$('evoStrength').value,dir=direction();evoAction='evoCross';evoBusy=true;syncEvolution();$('evoStatus').textContent='Exploring visual motifs from the selected natural qualities…';try{const functional=qualities.filter(q=>!q.visualOnly).map((q,i)=>({...q,linkId:'F'+i})),visual=qualities.filter(q=>q.visualOnly).map((q,i)=>({...q,linkId:'V'+i})),lookup=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)])),topic=[...new Set(qualities.map(q=>q.source))].join('; '),j=await ai({mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:strength,direction:dir});if(run!==evoRun||evoBase!==base)return;if(JSON.stringify(paths)!==base.signature||evoSettings()!==base.settings){evoInvalidate('Sketch changed during exploration. Try again.');return}
  const proposals=[...(j.visualPaths||[]).map(p=>({...p,role:'motif'})),...(j.paths||[]).map(p=>({...p,role:'detail'}))].filter(p=>Array.isArray(p.pts)&&p.pts.length>=2&&p.pts.every(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite))&&['line','pen','ellipse','rect','bezier'].includes(p.kind)&&((p.kind!=='bezier'||p.pts.length===4)&&(!['ellipse','rect'].includes(p.kind)||p.pts.length===2))).map(p=>({id:id(),kind:p.kind,pts:p.pts.map(([x,y])=>({x:Math.max(8,Math.min(892,x)),y:Math.max(8,Math.min(692,y))})),weight:1,smooth:false,visualRole:p.role,provenanceVersion:2,inspirationKeys:[...new Set((Array.isArray(p.links)?p.links:[]).map(k=>lookup.get(k)).filter(Boolean))]})).filter(p=>p.inspirationKeys.length).slice(0,Math.max(1,Math.round(5*strength/100)));
  if(!proposals.length){$('evoStatus').textContent='No explicitly linked visual motifs were generated. No changes made.';return}const used=new Set(proposals.flatMap(p=>p.inspirationKeys));evoCandidates=[{name:'Cross-pollination',kind:'cross',description:'Proposed visual details from '+topic+'. Placement and correspondence require review; original curves are untouched.',paths:[...clone(base.paths),...proposals],changed:proposals.map(p=>p.id),qualities:qualities.filter(q=>used.has(lensId(q))),topic,strength,direction:dir}];evoCompare();$('evoStatus').textContent='New details are highlighted in lime. Review their placement before accepting.';
  }catch(e){if(run===evoRun)$('evoStatus').textContent='Exploration unavailable: '+e.message}finally{if(run===evoRun){evoBusy=false;syncEvolution()}}};
@@ -1572,6 +1652,12 @@ function syncStudentJourney(has){
  const found=!!(qualityData.length||visualData.length||pinned.length||pinnedVisual.length),busy=generationRun!==null,preview=!!proposed.length,canGenerate=!$('makeSketch').disabled;
  $('studentAnalysis').hidden=!refURL;$('studentQualities').hidden=!found;$('studentSketchActions').hidden=!found&&!busy&&!preview;
  if(found)updateSketchGuide();const next=$('processNext'),hint=$('processHint');
+ const analysing=creativeStage===1&&analysisRun!==null&&!canGenerate;
+ setWorking(analysing||creativeStage===2&&busy,next,hint);
+ if(analysing){
+  hint.textContent='Looking for features in your reference…';
+  next.textContent='Discovering qualities…';next.disabled=true;return;
+ }
  if(creativeStage===1&&$('referenceSelection').hidden){
   hint.textContent='Choose a new photo or go back to your current reference.';
   next.textContent='Choose a photo';next.disabled=true;return;
@@ -1584,25 +1670,43 @@ function goStage(n){
  if(n<=2){if(generationRun!==null){seq++;clearAI();syncQualityButtons()}returnToSketch(n);return}
  if(n===3){$('preview3DBtn').click();return}
  if(n===4&&wireReady)$('modelBtn').click();
- if(n===5&&wireReady&&sculptReady&&modelGroup){displayMode='solid';moveMode=false;$('move3D').classList.remove('active');setStage(5);refreshSkin();drawLensHighlight();$('modelStatus').textContent='Skin & finish · visual material study';drawModel()}
+ if(n===5&&wireReady&&sculptReady&&modelGroup){displayMode='solid';moveMode=false;$('move3D').classList.remove('active');setStage(5);refreshSkin();drawLensHighlight();$('modelStatus').textContent=$('modelStatus').hasAttribute('data-working')?'Skin & finish · refining the model…':'Skin & finish · visual material study';drawModel()}
 }
 for(const b of document.querySelectorAll('[data-stage]'))b.onclick=()=>goStage(+b.dataset.stage);
 $('processBack').onclick=()=>returnToSketch(2);
 $('processNext').onclick=()=>{if(creativeStage===1){if(!$('makeSketch').disabled)$('makeSketch').click();else if(refURL&&!$('analyseRef').disabled)$('analyseRef').click()}else if(creativeStage===2){if(proposed.length)$('applySketch').click();else if(!paths.length&&!$('makeSketch').disabled)$('makeSketch').click();else goStage(3)}else if(creativeStage===3)goStage(4);else if(creativeStage===4)goStage(5);else goStage(4)};
 function scheduleWorkspace(){if(creativeStage<3||workspace.classList.contains('hidden'))return;clearTimeout(liveTimer);liveTimer=setTimeout(refreshWorkspace,180)}
-async function refreshWorkspace(){if(liveBusy||creativeStage<3||workspace.classList.contains('hidden'))return;const ticket=modelRun;let snapshot=clone(paths);if(!snapshot.length)return;let signature=JSON.stringify(snapshot);if(signature===lastLive)return;lastLive=signature;liveBusy=true;try{if(workspace.classList.contains('hidden')||creativeStage<3)return;await init3D();if(ticket!==modelRun||creativeStage<3||workspace.classList.contains('hidden')||JSON.stringify(paths)!==signature){lastLive='';return;}cancelRefinement();modelRun++;buildScene(snapshot,snapshot.map(p=>samplePath(p)),[]);wireSignature=signature;wireReady=true;sculptReady=creativeStage>=4;syncProcess();$('modelStatus').textContent='Updated 3D structure · same sketch geometry'}catch(e){lastLive='';$('modelStatus').textContent='3D update unavailable: '+e.message}finally{liveBusy=false}}
+async function refreshWorkspace(){if(liveBusy||creativeStage<3||workspace.classList.contains('hidden'))return;const ticket=modelRun;let snapshot=clone(paths);if(!snapshot.length)return;let signature=JSON.stringify(snapshot);if(signature===lastLive)return;lastLive=signature;liveBusy=true;
+ const finish=beginActivity($('modelStatus'));
+ $('modelStatus').textContent='Updating the 3D structure…';
+ try{if(workspace.classList.contains('hidden')||creativeStage<3)return;await init3D();if(ticket!==modelRun||creativeStage<3||workspace.classList.contains('hidden')||JSON.stringify(paths)!==signature){lastLive='';return;}cancelRefinement();modelRun++;buildScene(snapshot,snapshot.map(p=>samplePath(p)),[]);wireSignature=signature;wireReady=true;sculptReady=creativeStage>=4;syncProcess();$('modelStatus').textContent='Updated 3D structure · same sketch geometry'}catch(e){lastLive='';$('modelStatus').textContent='3D update unavailable: '+e.message}finally{finish();liveBusy=false}}
 
 $('preview3DBtn').onclick=()=>{if(!paths.length||proposed.length)return;openAsSketch=true;openModelStage();openAsSketch=false};
-$('modelBtn').onclick=()=>{if(!wireReady)return;if(modelGroup&&!workspace.classList.contains('hidden')&&JSON.stringify(paths)===wireSignature){displayMode='solid';sculptReady=true;setStage(4);updateSketchDisplay();drawLensHighlight();drawModel();$('modelStatus').textContent='Solid sculpt · developed from your approved wireframe';return}openModelStage()};
+$('modelBtn').onclick=()=>{if(!wireReady)return;if(modelGroup&&!workspace.classList.contains('hidden')&&JSON.stringify(paths)===wireSignature){displayMode='solid';sculptReady=true;setStage(4);updateSketchDisplay();drawLensHighlight();drawModel();$('modelStatus').textContent=$('modelStatus').hasAttribute('data-working')?'Solid sculpt ready · refining the model…':'Solid sculpt · developed from your approved wireframe';return}openModelStage()};
 async function openModelStage(){let initialSketch=openAsSketch;let snapshot=clone(paths);if(!snapshot.length){$('status').textContent='Generate a concept or draw a sketch first';return}if(snapshot.length>120){$('status').textContent='3D preview supports up to 120 visible paths';return}
  let run=++modelRun;clearTimeout(liveTimer);cancelRefinement();stopModelFrame();drag=null;setStage(initialSketch?3:4);$('modelModal').classList.remove('hidden');workspace.style.pointerEvents='auto';$('modelStatus').textContent='Interpreting '+snapshot.length+' visible paths into surfaces, openings and details…';$('semanticSummary').textContent='';$('exportModel').disabled=true;center=null;setInitialView(snapshot);overlayOn=false;lineSketchOn=initialSketch;displayMode=initialSketch?'wire':'solid';$('wireModel').textContent='Show sketch overlay';
- try{await init3D();if(run!==modelRun||JSON.stringify(snapshot)!==JSON.stringify(paths))return;let samples=snapshot.map(p=>{try{return samplePath(p)}catch{return []}});buildScene(snapshot,samples,[]);wireSignature=JSON.stringify(snapshot);lastLive=wireSignature;wireReady=true;sculptReady=!initialSketch;syncProcess();$('modelStatus').textContent=initialSketch?'3D wireframe ready · inspecting structure…':'Solid sculpt ready · refining visual finish…';
+ const finish=beginActivity($('modelStatus'));
+ let deferred=false;
+ try{
+  await paintActivity();
+  if(run!==modelRun)return;
+  await init3D();if(run!==modelRun||JSON.stringify(snapshot)!==JSON.stringify(paths))return;let samples=snapshot.map(p=>{try{return samplePath(p)}catch{return []}});buildScene(snapshot,samples,[]);wireSignature=JSON.stringify(snapshot);lastLive=wireSignature;wireReady=true;sculptReady=!initialSketch;syncProcess();$('modelStatus').textContent=initialSketch?'3D wireframe ready · inspecting structure…':'Solid sculpt ready · refining visual finish…';
  if(snapshot.some(p=>p.lab)||snapshot.every(p=>p.partGroup!=null||p.surfaceGroup||p.visualRole==='detail'&&!p.bioLayer&&!p.inspirationKeys?.length)){
    $('modelStatus').textContent='Study rebuilt from editable curves · concept geometry';
    drawModel();return;
  }
- let sketch=snapshot.map((p,index)=>({index,kind:p.kind,role:p.surfaceRole||p.visualRole||'',pts:samples[index].filter((_,i,a)=>a.length<=22||i===0||i===a.length-1||i%Math.ceil(a.length/20)===0).map(([x,y])=>[x+450,350-y])}));try{let j=await ai({mode:'model',topic:visualPreview?.topic||lastConcept?.topic||referenceTopic||'Civilian educational concept',qualities:visualPreview?.qualities||lastConcept?.qualities||selectedQualities(),visualQualities:visualPreview?.visuals||lastConcept?.visualQualities||selectedVisual(),visualInfluence:visualPreview?visualLevel():(lastConcept?.visualInfluence??visualLevel()),sketch});if(run!==modelRun)return;pendingRefinement=()=>{if(run!==modelRun||contextLost||creativeStage<3||workspace.classList.contains('hidden')||JSON.stringify(snapshot)!==JSON.stringify(paths))return;try{buildScene(snapshot,samples,j.styles||[],j.volumeGroups||[]);$('modelStatus').textContent=j.description||'Semantic concept model ready'}catch(e){$('modelStatus').textContent='3D refinement interrupted · return to sketch to retry.';console.warn(e)}};settleModelInteraction()}catch(e){if(run===modelRun)$('modelStatus').textContent='Concept model ready · Automatic refinement unavailable: '+e.message}
+ let sketch=snapshot.map((p,index)=>({index,kind:p.kind,role:p.surfaceRole||p.visualRole||'',pts:samples[index].filter((_,i,a)=>a.length<=22||i===0||i===a.length-1||i%Math.ceil(a.length/20)===0).map(([x,y])=>[x+450,350-y])}));try{let j=await ai({mode:'model',topic:visualPreview?.topic||lastConcept?.topic||referenceTopic||'Civilian educational concept',qualities:visualPreview?.qualities||lastConcept?.qualities||selectedQualities(),visualQualities:visualPreview?.visuals||lastConcept?.visualQualities||selectedVisual(),visualInfluence:visualPreview?visualLevel():(lastConcept?.visualInfluence??visualLevel()),sketch});if(run!==modelRun)return;
+ // A response can land during a drag. Keep the indicator until the scene has actually updated.
+ deferred=true;
+ pendingRefinement=()=>{
+  try{
+   if(run!==modelRun||contextLost||creativeStage<3||workspace.classList.contains('hidden')||JSON.stringify(snapshot)!==JSON.stringify(paths))return;
+   buildScene(snapshot,samples,j.styles||[],j.volumeGroups||[]);$('modelStatus').textContent=j.description||'Semantic concept model ready'}catch(e){$('modelStatus').textContent='3D refinement interrupted · return to sketch to retry.';console.warn(e)}
+  finally{finish()}
+ };
+ settleModelInteraction()}catch(e){if(run===modelRun)$('modelStatus').textContent='Concept model ready · Automatic refinement unavailable: '+e.message}
  }catch(e){if(run===modelRun){$('modelStatus').textContent='3D viewer could not start: '+e.message+' · Return to the sketch and try a WebGL-enabled browser.';$('exportModel').disabled=true}}
+ finally{if(!deferred)finish()}
 }
 function returnToSketch(stage=2){
  // Hide the derived view first, cancel every outstanding model update, and restore the original editor.
@@ -1736,7 +1840,7 @@ function studyVariants(snapshot,protectedIds,scope,strength){
     hit.setAttribute('data-lock',p.id);hit.onclick=()=>togglePath(p.id);pic.append(hit);
    }
    const note=node('p','Checking sketch…'),b=node('button',i===1?'Keep original':'Use '+v.name);
-   checks.push(note);b.disabled=i!==1&&(!v.changed.length||evoParents.length>=20);
+   setWorking(true,note);checks.push(note);b.disabled=i!==1&&(!v.changed.length||evoParents.length>=20);
    b.onclick=()=>{
     if(i===1){modal.close();return}
     if(!current()){$('labInfo').textContent='Sketch changed. Close and reopen the comparison.';return}
@@ -1754,7 +1858,7 @@ function studyVariants(snapshot,protectedIds,scope,strength){
     const report=scanStudy(v.paths),counts={};
     for(const f of report.findings)counts[f.type]=(counts[f.type]||0)+1;
     const summary=Object.entries(counts).map(([k,n])=>n+' '+({isolated:'isolated',asymmetry:'asymmetric',overlap:'overlapping',crossing:'crossing'}[k]||k)).join(' · ');
-    checks[i].textContent=(i===1?'Original':v.changed.length+' changed')+' · '+(summary?'Review '+summary:'No flags in checked lines')+(report.skipped?' · partial check':'');
+    setWorking(false,checks[i]);checks[i].textContent=(i===1?'Original':v.changed.length+' changed')+' · '+(summary?'Review '+summary:'No flags in checked lines')+(report.skipped?' · partial check':'');
    }
   },180);
  }
@@ -1828,9 +1932,16 @@ const purposeOptions=Object.fromEntries(['open',...objectiveLabels].map(key=>[ke
 let explorationMode='inspiration',ideaRun=0,objectiveBusy=false;
 const objectiveStarters={"Aerodynamics":[["Kingfisher","Nature","The kingfisher’s tapered bill offers a natural reference for exploring streamlined form."],["Shark","Nature","A shark’s tapered body offers a reference for studying streamlined shapes in fluid environments."],["Shinkansen","Engineering","The Shinkansen’s elongated nose is a real example of streamlining and the relationship between form and airflow."],["Streamline visualization","Physics","Streamline diagrams reveal how flow interacts with different shapes."]],"Lightweight design":[["Honeycomb","Nature","Honeycomb cells demonstrate how repeated hollow structures can use relatively little material while retaining rigidity."],["Aerogel","Materials science","Aerogel’s porous structure illustrates how a material can contain very little solid matter for its volume."],["Diatom","Microscopy","Diatom shells feature intricate porous patterns that illustrate the relationship between material distribution and form."],["Architectural lattice","Architecture","Architectural lattices show how open frameworks distribute material through repeated structural members."]],"Structural strength":[["Bamboo","Nature","Bamboo combines a hollow stem, nodes and longitudinal fibres, illustrating hierarchical structural organisation."],["Honeycomb","Nature","Honeycomb illustrates how interconnected cells share loads and provide rigidity."],["Basalt columns","Geology","Basalt columns reveal repeated polygonal geometry formed by cooling rock, inspiring exploration of interlocking patterns."],["Truss bridge","Engineering","Truss bridges demonstrate how triangular arrangements distribute forces."]],"Speed":[["Peregrine falcon","Nature","The peregrine falcon’s compact silhouette in a dive offers a natural reference for the visual language of fast movement."],["Cheetah","Nature","A cheetah’s elongated body and flexible spine illustrate adaptations associated with rapid movement on land."],["High speed train","Engineering","High-speed trains feature continuous, tapered forms that offer examples of visual streamlining."],["Wind tunnel visualization","Physics","Wind tunnel visualisations reveal flow around objects and the relationship between shape and movement."]],"Stability":[["Dragonfly","Nature","A dragonfly’s four wings and controlled flight offer a reference for exploring symmetry and balance."],["Maple seed","Nature","A maple seed rotates as it falls, illustrating a relationship between asymmetric shape and rotational motion."],["Gyroscope","Physics","A gyroscope demonstrates how rotation relates to orientation and balance."],["Geometric symmetry","Geometry","Symmetrical geometry offers a visual example of balanced arrangements and distribution of form."]],"Agility":[["Hummingbird","Nature","Hummingbirds can hover, fly backwards and change direction rapidly. Their controlled wing motion offers a reference for exploring manoeuvrability and responsive movement."],["Dragonfly","Nature","Dragonflies can hover and change direction using four independently controlled wings, offering a reference for exploring coordinated movement and agility."],["Octopus","Nature","An octopus changes its body shape and coordinates flexible arms to navigate complex surroundings, inspiring exploration of adaptable movement."],["Kinetic sculpture","Art","Kinetic sculptures use articulated elements to demonstrate how forms can change orientation and respond to motion."]],"Energy efficiency":[["Leaf venation","Nature","Leaf venation illustrates branching networks that distribute resources throughout a thin surface, inspiring efficient organisation."],["Solar cell","Materials science","Solar cells demonstrate the relationship between exposed surface area, light capture and energy conversion."],["Albatross","Nature","Albatrosses use wind gradients during dynamic soaring, illustrating movement that draws on environmental energy."],["Radiolaria","Microscopy","Radiolaria exhibit intricate skeletal patterns that offer a reference for economical material distribution."]],"Noise reduction":[["Owl feather","Nature","Owl feathers have fringed and soft surfaces associated with quieter flight, illustrating a relationship between texture and sound."],["Acoustic foam","Materials science","Acoustic foam uses porous surfaces to absorb sound, offering a material example of how texture interacts with sound waves."],["Anechoic chamber","Physics","Anechoic chambers use specialised surfaces to reduce sound reflections, revealing the role of geometry and material in acoustics."],["Sound wave visualization","Physics","Sound wave visualisations reveal patterns of vibration and interference."]],"Resilience":[["Nautilus shell","Nature","The nautilus shell combines a spiral form with internal chambers, offering a reference for protective natural structures."],["Pine cone","Nature","Pine cone scales respond to changing moisture, illustrating repeated environmental responsiveness."],["Bamboo","Nature","Bamboo can bend under loads and combines nodes with a fibrous structure, offering an example of resilience."],["Geodesic dome","Architecture","A geodesic dome uses a network of triangles to distribute loads across its curved surface."]],"Adaptability":[["Pine cone","Nature","Pine cone scales open and close with changes in moisture, illustrating passive environmental responsiveness."],["Octopus","Nature","An octopus changes shape and coordinates flexible arms, providing a reference for adaptable forms."],["Origami","Geometry","Origami transforms a flat sheet into different three-dimensional configurations, illustrating reconfiguration through folding."],["Shape memory alloy","Materials science","Shape memory alloys can recover a programmed shape under certain conditions, offering an example of responsive transformation."]]};
 function starterIdeas(objective){return (objectiveStarters[objective]||[]).map(([query,domain,why])=>({query,domain,why}))}
-function renderObjectiveIdeas(items){const root=$('objectiveIdeas');root.replaceChildren();for(const item of items){if(!item||typeof item.query!=='string'||!item.query.trim())continue;const card=node('div');card.className='nature-idea-card';const btn=node('button',item.query);btn.type='button';btn.className='nature-idea-search';btn.onclick=()=>{ideaRun++;objectiveBusy=false;$('discoverObjective').disabled=!inquiryObjective();$('discoverObjective').textContent='Discover relevant references';$('objectiveStatus').textContent='Selected '+item.query+' · finding real images…';query.value=item.query;photoLens='All';search();$('discoveryStatus').scrollIntoView({block:'nearest',behavior:'smooth'})};card.append(btn);if(item.domain){const domain=node('p',item.domain);domain.className='reference-domain';card.append(domain)}if(item.why){const detail=node('details'),summary=node('summary','Why explore this?');detail.append(summary,node('p',item.why));card.append(detail)}root.append(card)}}
-async function discoverObjectiveIdeas(){const objective=inquiryObjective();if(!objective||objectiveBusy)return;const run=++ideaRun;objectiveBusy=true;$('discoverObjective').disabled=true;$('discoverObjective').textContent='Exploring references…';const starter=starterIdeas(objective);renderObjectiveIdeas(starter);$('objectiveStatus').textContent='Starting references · exploring additional ideas…';try{const j=await ai({mode:'suggest',topic:objective,objective});if(run!==ideaRun)return;const remote=Array.isArray(j.ideas)?j.ideas.filter(i=>typeof i?.query==='string'&&i.query.trim()&&typeof i.why==='string'&&i.why.trim().length>=30&&!/not a validated performance claim|explore the real reference and its observable forms/i.test(i.why)):[];const unique=new Map([...starter,...remote.filter(i=>!starter.some(k=>k.query.trim().toLowerCase()===i.query.trim().toLowerCase()))].map(i=>[i.query.trim().toLowerCase(),i]));renderObjectiveIdeas([...unique.values()].slice(0,8));$('objectiveStatus').textContent=remote.length?'Choose a reference to find real images.':'Choose a starting reference to find real images.'}catch(e){if(run===ideaRun)$('objectiveStatus').textContent='Additional suggestions unavailable. You can still explore the starting references below.'}finally{if(run===ideaRun){objectiveBusy=false;$('discoverObjective').disabled=!inquiryObjective();$('discoverObjective').textContent='Discover relevant references'}}}
-function resetObjectiveIdeas(){objectiveBusy=false;$('objectiveIdeas').replaceChildren();$('objectiveStatus').textContent='';$('discoverObjective').textContent='Discover relevant references';}
+function setObjectiveBusy(active){
+ objectiveBusy=active;
+ const button=$('discoverObjective');
+ button.disabled=active||!inquiryObjective();
+ button.textContent=active?'Exploring references…':'Discover relevant references';
+ setWorking(active,button,$('objectiveStatus'));
+}
+function renderObjectiveIdeas(items){const root=$('objectiveIdeas');root.replaceChildren();for(const item of items){if(!item||typeof item.query!=='string'||!item.query.trim())continue;const card=node('div');card.className='nature-idea-card';const btn=node('button',item.query);btn.type='button';btn.className='nature-idea-search';btn.onclick=()=>{ideaRun++;setObjectiveBusy(false);$('objectiveStatus').textContent='Selected '+item.query+' · finding real images…';query.value=item.query;photoLens='All';search();$('discoveryStatus').scrollIntoView({block:'nearest',behavior:'smooth'})};card.append(btn);if(item.domain){const domain=node('p',item.domain);domain.className='reference-domain';card.append(domain)}if(item.why){const detail=node('details'),summary=node('summary','Why explore this?');detail.append(summary,node('p',item.why));card.append(detail)}root.append(card)}}
+async function discoverObjectiveIdeas(){const objective=inquiryObjective();if(!objective||objectiveBusy)return;const run=++ideaRun;setObjectiveBusy(true);const starter=starterIdeas(objective);renderObjectiveIdeas(starter);$('objectiveStatus').textContent='Starting references · exploring additional ideas…';try{const j=await ai({mode:'suggest',topic:objective,objective});if(run!==ideaRun)return;const remote=Array.isArray(j.ideas)?j.ideas.filter(i=>typeof i?.query==='string'&&i.query.trim()&&typeof i.why==='string'&&i.why.trim().length>=30&&!/not a validated performance claim|explore the real reference and its observable forms/i.test(i.why)):[];const unique=new Map([...starter,...remote.filter(i=>!starter.some(k=>k.query.trim().toLowerCase()===i.query.trim().toLowerCase()))].map(i=>[i.query.trim().toLowerCase(),i]));renderObjectiveIdeas([...unique.values()].slice(0,8));$('objectiveStatus').textContent=remote.length?'Choose a reference to find real images.':'Choose a starting reference to find real images.'}catch(e){if(run===ideaRun)$('objectiveStatus').textContent='Additional suggestions unavailable. You can still explore the starting references below.'}finally{if(run===ideaRun){setObjectiveBusy(false)}}}
+function resetObjectiveIdeas(){setObjectiveBusy(false);$('objectiveIdeas').replaceChildren();$('objectiveStatus').textContent=''}
 function inquiryObjective(){const v=$('designPurpose').value;return explorationMode==='objective'&&objectiveLabels.includes(v)?v:''}
 function setExplorationMode(mode){explorationMode=mode==='objective'?'objective':'inspiration';$('inspirationLed').setAttribute('aria-pressed',String(explorationMode==='inspiration'));$('objectiveLed').setAttribute('aria-pressed',String(explorationMode==='objective'));$('objectiveStart').hidden=explorationMode!=='objective';$('manualReferenceControls').hidden=explorationMode==='objective';$('explorationHint').textContent=explorationMode==='objective'?'Choose what you want your drone to do better, then explore suggested references.':'Search for something that inspires you, such as a shark, owl or leaf.';$('discoverObjective').disabled=!inquiryObjective()}
 $('inspirationLed').onclick=()=>{ideaRun++;resetObjectiveIdeas();setExplorationMode('inspiration');syncFunctionalLens();syncDNA()};$('objectiveLed').onclick=()=>{ideaRun++;resetObjectiveIdeas();setExplorationMode('objective');syncFunctionalLens();syncDNA()};
@@ -1907,7 +2018,10 @@ const projectFields=['designPurpose','protectArchitecture','functionalShow','coh
 const projectDisclosures=['designDNA','technologyLens','functionalLens','coherencePanel','designEvolution'];
 let projectBusy=false;
 function projectMessage(message){$('projectStatus').textContent=message}
-function projectSetBusy(b){projectBusy=b;$('addFrame').disabled=b||!!proposed.length||generationRun!==null;$('studioChecks').disabled=$('studioReview').disabled=b||!$('pdLab').childElementCount;$('saveProject').disabled=$('openProject').disabled=b}
+function projectSetBusy(b,trigger){
+ setWorking(false,$('saveProject'),$('openProject'),$('projectStatus'));
+ if(b)setWorking(true,$(trigger),$('projectStatus'));
+ projectBusy=b;$('addFrame').disabled=b||!!proposed.length||generationRun!==null;$('studioChecks').disabled=$('studioReview').disabled=b||!$('pdLab').childElementCount;$('saveProject').disabled=$('openProject').disabled=b}
 function projectSettings(){return Object.fromEntries(projectFields.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value]))}
 const projectPlain=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const projectImage=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v);
@@ -1960,7 +2074,7 @@ function projectSnapshot(){
 }
 async function saveProjectFile(){
  if(projectBusy)return;if(generationRun!==null||proposed.length||drawing||drag?.move||evoBusy){projectMessage('Finish or dismiss the current preview or gesture before saving.');return}
- projectSetBusy(true);projectMessage('Preparing portable project…');try{const p=projectSnapshot(),source=refURL,photoName=chosen?.name||$('refName').textContent||'Natural reference',meta=chosen?{name:photoName,sourceUrl:chosen.sourceUrl||'',license:chosen.license||'',artist:chosen.artist||''}:{name:photoName,sourceUrl:'',license:'User-supplied photograph',artist:''},visible=traceVisible;
+ projectSetBusy(true,'saveProject');projectMessage('Preparing portable project…');try{const p=projectSnapshot(),source=refURL,photoName=chosen?.name||$('refName').textContent||'Natural reference',meta=chosen?{name:photoName,sourceUrl:chosen.sourceUrl||'',license:chosen.license||'',artist:chosen.artist||''}:{name:photoName,sourceUrl:'',license:'User-supplied photograph',artist:''},visible=traceVisible;
  if(source){let image=projectImage(source)?source:await encodePhoto(source);p.inspiration.current={...meta,image,traceVisible:visible}}
  validateProject(p);const blob=new Blob([JSON.stringify(p)],{type:'application/json'});if(blob.size>projectMaxBytes)throw Error('Project exceeds 64 MB. Reduce image sizes or version history.');
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(p.title.replace(/[^a-zA-Z0-9 _-]/g,'').trim().replace(/\s+/g,'-')||'untitled-study')+'.protodrone';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);projectMessage('Project file created · '+(blob.size/1024/1024).toFixed(2)+' MB. Keep the file to reopen your design.');
@@ -1974,7 +2088,7 @@ function replaceMap(map,entries){map.clear();for(const [k,v] of entries)map.set(
 async function restoreProject(p){
  // Cancel outstanding work and old rendering resources before replacing the accepted project.
  seq++;cancelPhotoSearch();photoLens='All';evoRun++;evoBusy=false;evoBase=null;evoCandidates=[];$('evoCompare').replaceChildren();drawing=null;returnToSketch(2);clearAI();partMode=null;partCursor=null;partSliderDirty=false;joinStart=null;componentContextDismissed=null;setDrawingSettings(false);setComponentLibrary(false);partPreview();document.querySelectorAll('[data-component]').forEach(b=>b.classList.remove('active'));selected=null;suggestion=null;
- skinRevision++;if(skinTexture){skinTexture.dispose();skinTexture=null}skinUpload=p.skinUpload; $('skinFile').value='';
+ skinRevision++;setWorking(false,$('skinStatus'));if(skinTexture){skinTexture.dispose();skinTexture=null}skinUpload=p.skinUpload; $('skinFile').value='';
  bioLab?.loadBook(p.book,p.dna.records.some(([,record])=>record.labState));
  showParts=p.showParts!==false;paths=groupComponents(groupLabParts(clone(p.paths)));coherenceDecisions.clear();for(const [k,v] of p.coherence?.decisions||[])coherenceDecisions.set(k,v);$('coherenceMode').value='balanced';$('coherenceShow').checked=true;clearCoherence('Project opened. Run a fresh review of the saved geometry.');history=[clone(paths)];hi=0;uid=Math.max(p.uid,...paths.map(v=>v.id),0);seq=Math.max(seq,p.seq)+1;
  const q=p.inspiration,d=p.dna,e=p.evolution;replaceMap(biologicalReferences,q.references);replaceMap(referenceMarks,d.marks);replaceMap(dnaRecords,d.records);replaceMap(dnaRegistry,d.registry);replaceMap(lensNotes,d.notes);replaceMap(evoEvents,e.events);dnaVersions.splice(0,dnaVersions.length,...d.versions);evoParents.splice(0,evoParents.length,...e.parents);evoLocks.clear();for(const k of e.locks)evoLocks.add(k);lastConcept=q.lastConcept;referenceTopic=q.topic;referenceId=q.referenceId;pinned=q.pinned;pinnedVisual=q.pinnedVisual;
@@ -1990,7 +2104,7 @@ async function restoreProject(p){
  }else{projectMessage(p.stage>=3?'Project opened in Sketch · rebuild the 3D view using the saved geometry.':'Project opened · editable sketch, references and creative history restored.')}
 }
 $('saveProject').onclick=saveProjectFile;$('openProject').onclick=()=>{if(!projectBusy)$('projectFile').click()};
-$('projectFile').onchange=async()=>{const file=$('projectFile').files[0];$('projectFile').value='';if(!file||projectBusy)return;projectSetBusy(true);try{if(file.size>projectMaxBytes)throw Error('Project exceeds the 64 MB size limit.');projectMessage('Validating project file…');const p=validateProject(JSON.parse(await file.text()));if((paths.length||biologicalReferences.size||refURL||dnaVersions.length||proposed.length)&&!confirm('Open "'+p.title+'"? This replaces the current workspace. Save your current project first if you want to keep it.')){projectMessage('Open cancelled · current project unchanged.');return}await restoreProject(p)}catch(e){projectMessage('Could not open project: '+e.message)}finally{projectSetBusy(false)}};
+$('projectFile').onchange=async()=>{const file=$('projectFile').files[0];$('projectFile').value='';if(!file||projectBusy)return;projectSetBusy(true,'openProject');try{if(file.size>projectMaxBytes)throw Error('Project exceeds the 64 MB size limit.');projectMessage('Validating project file…');const p=validateProject(JSON.parse(await file.text()));if((paths.length||biologicalReferences.size||refURL||dnaVersions.length||proposed.length)&&!confirm('Open "'+p.title+'"? This replaces the current workspace. Save your current project first if you want to keep it.')){projectMessage('Open cancelled · current project unchanged.');return}await restoreProject(p)}catch(e){projectMessage('Could not open project: '+e.message)}finally{projectSetBusy(false)}};
 window.addEventListener('keydown',e=>{if(document.body.classList.contains('pd-home'))return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveProjectFile()}});
 
 // Clean exports use accepted geometry only. Keep the working camera and editor state intact.
@@ -2076,7 +2190,7 @@ function exportReady(){
 }
 function refreshExports(){
  const ready=exportReady();
- for(const b of fileExports.querySelectorAll('[data-output]'))b.disabled=!paths.length||(b.hasAttribute('data-model')&&!ready);
+ for(const b of fileExports.querySelectorAll('[data-output]'))b.disabled=b.hasAttribute('data-working')||!paths.length||(b.hasAttribute('data-model')&&!ready);
  $('exportHint').textContent=!paths.length?'Draw or accept a sketch first.':ready?'3D images use your current camera angle.':'Open Wireframe or Sculpt and wait for the current model to enable 3D exports.';
 }
 for(const id of ['exportDesign','exportViews'])$(id).onclick=()=>{
@@ -2089,12 +2203,15 @@ for(const b of fileExports.querySelectorAll('[data-output]'))b.onclick=async()=>
  const base=$('projectTitle').value.trim().replace(/[^a-z0-9_-]+/gi,'-')||'protodrone';
  const cad=kind==='plan'||kind==='mesh',suffix={plan:'sketch-2d',mesh:'model-3d',wire:'wireframe',solid:'solid-3d',sketch:'sketch'}[kind];
  const filename=base+'-'+suffix+(cad?'.dxf':'.jpg');
+ const finish=beginActivity(b,msg);
  b.disabled=true;msg.textContent='Preparing file…';
  try{
+  await paintActivity();
+  if(!fileExports.open)return;
   const blob=cad?drawingDXF(kind==='mesh'):await (kind==='sketch'?sketchJPEG():modelJPEG(kind==='wire'));
   downloadDesign(blob,filename);msg.textContent='Download requested · '+filename;
  }catch(e){msg.textContent='Export failed. '+e.message}
- finally{refreshExports()}
+ finally{finish();refreshExports()}
 };
 
 $('exportModel').onclick=()=>{if(!modelGroup)return;let out=['# PROTODRONE visual concept; arbitrary units; not engineering CAD'],offset=1;modelGroup.updateMatrixWorld(true);modelGroup.traverse(m=>{if(!m.isMesh||!visiblePart(m,assembled()))return;let a=m.geometry.attributes.position,idx=m.geometry.index;out.push('o '+m.name);for(let i=0;i<a.count;i++){let p=new THREE.Vector3().fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld);out.push('v '+[p.x,p.y,p.z].map(n=>n.toFixed(4)).join(' '))}for(let i=0;i<(idx?idx.count:a.count);i+=3){let face=[0,1,2].map(k=>offset+(idx?idx.getX(i+k):i+k));out.push('f '+face.join(' '))}offset+=a.count});let url=URL.createObjectURL(new Blob([out.join('\n')],{type:'text/plain'})),link=document.createElement('a');link.href=url;link.download='protodrone-concept.obj';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
@@ -2250,26 +2367,37 @@ async function studioStudy(){
   }
  };
 }
+let reviewTrigger,tourRequested=false;
 async function routeWorkspace(){
  const open=location.hash==='#studio';
  if(bioLab){
    const reviewing=location.hash==='#review';
    if(reviewing&&!bioLab.reviewing()){
-    // Mesh construction and plan measurements can run without a GPU.
-    try{await loadGeometryTools()}catch{ /* The SVG plan is still available. */ }
-    if(location.hash!=='#review'||bioLab.reviewing())return;
-    const study=await studioStudy();
-    if(location.hash!=='#review'||bioLab.reviewing())return;
-    if(study)bioLab.review(study);
-    else window.history.replaceState(null,'','#lab');
+    const finish=beginActivity(reviewTrigger||$('pdResumeReview'));
+    reviewTrigger=null;
+    try{
+     // Mesh construction and plan measurements can run without a GPU.
+     try{await loadGeometryTools()}catch{ /* The SVG plan is still available. */ }
+     if(location.hash!=='#review'||bioLab.reviewing())return;
+     const study=await studioStudy();
+     if(location.hash!=='#review'||bioLab.reviewing())return;
+     if(study)bioLab.review(study);
+     else window.history.replaceState(null,'','#lab');
+    }finally{finish()}
    }else if(!reviewing&&bioLab.reviewing())bioLab.endReview();
  }
  showStudioPage(open);
+ // Position the first highlight after Studio has reset the page scroll.
+ if(tourRequested&&open){
+  $('studioTourToggle').focus({preventScroll:true});
+  $('studioTourToggle').click();
+ }
+ tourRequested=false;
 }
-$('studioChecks').onclick=()=>bioLab?.checks();
+$('studioChecks').onclick=()=>{reviewTrigger=$('studioChecks');bioLab?.checks()};
 $('studioReview').onclick=()=>{
  if(!bioLab||!paths.length||proposed.length)return;
- location.hash='review';
+ reviewTrigger=$('studioReview');location.hash='review';
 };
 $('pdBack').onclick=()=>{location.hash='lab'};
 window.addEventListener('hashchange',routeWorkspace);
@@ -2277,6 +2405,7 @@ showStudioPage(location.hash==='#studio');
 import('./lab/app.mjs').then(({start})=>{
  bioLab=start({
    openLabStudy,
+   takeTour(){tourRequested=true;location.hash='studio'},
    canReview:()=>paths.length>0&&paths.length<=120&&!projectBusy&&!proposed.length&&generationRun===null,
    openFile(){showStudioPage(true);location.hash='studio';$('openProject').click()},
    openStudio(custom){
@@ -2332,7 +2461,7 @@ import('./lab/app.mjs').then(({start})=>{
  function off(){
   if(!dialog.open)return;
   try{localStorage.setItem(key,'off')}catch{}
-  dialog.close();toggle.setAttribute('aria-checked','false');
+  dialog.close();toggle.setAttribute('aria-expanded','false');
   for(const [e,x,y] of origin){e.scrollLeft=x;e.scrollTop=y}
   origin=[];(prior&&prior!==document.body?prior:toggle).focus({preventScroll:true});
  }
@@ -2340,7 +2469,7 @@ import('./lab/app.mjs').then(({start})=>{
   if(dialog.open||document.querySelector('dialog[open]'))return;
   prior=document.activeElement;
   origin=[document.scrollingElement,...document.querySelectorAll('header,main,.body,.panel,.actions,.stage,.stagebar')].filter(e=>e&&(e.scrollWidth>e.clientWidth||e.scrollHeight>e.clientHeight)).map(e=>[e,e.scrollLeft,e.scrollTop]);
-  dialog.showModal();toggle.setAttribute('aria-checked','true');change(0);
+  dialog.showModal();toggle.setAttribute('aria-expanded','true');change(0);
  }
  function next(){if(index===steps.length-1)off();else change(index+1)}
  toggle.onclick=()=>dialog.open?off():start();

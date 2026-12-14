@@ -2,6 +2,7 @@ import {cleanGuide,guidePath,simplify} from './photo-guide.mjs';
 import {esc} from './studio-report.mjs';
 import {tool,icon} from './layout.mjs';
 import {isStudy,locateStudy} from './trace-study.mjs';
+import {beginActivity} from './activity.mjs';
 
 // The editor has no access to the source collection or to the drone. Save
 // only returns coordinates belonging to this one generated frame.
@@ -171,6 +172,7 @@ export function editGuide(parent,study,changed){
   get('Clear').onclick=()=>{replace([]);redraw()};
   get('Suggest').onclick=async()=>{
     const ticket=++revision;pending=true;redraw('Checking the study for a visible edge…');
+    const finish=beginActivity(get('Suggest'),get('Status'));
     let message;
     try{
       const guide=await locateStudy(study,controller.signal);
@@ -182,7 +184,7 @@ export function editGuide(parent,study,changed){
         message='Suggested trace. Check the alignment before saving. Undo returns to your previous lines.';
       }else message='No clear outline found. Try a closer view or trace the visible feature by hand.';
     }catch{message='The suggestion is unavailable. You can still draw on this study.'}
-    finally{pending=false;if(dialog.open)redraw(ticket===revision||ticket+1===revision?message:'')}
+    finally{finish();pending=false;if(dialog.open)redraw(ticket===revision||ticket+1===revision?message:'')}
   };
   get('Save').onclick=()=>{
     const next=cleanGuide({...names(),lines});

@@ -1,4 +1,5 @@
 import {workbench} from './workbench.mjs';
+import {beginActivity} from './activity.mjs';
 import {readBook,analyse} from './design-checks.mjs';
 import {labPlan} from './experiments.mjs';
 import {studies} from './studies.mjs';
@@ -196,6 +197,7 @@ export function start(studio){
   $('Expand').onclick=expand;
   document.addEventListener('keydown',e=>{if(enlarged&&e.key==='Escape')expand()});
   $('Studio').onclick=()=>studio.openStudio(false);
+  $('Tour').onclick=studio.takeTour;
   window.addEventListener('hashchange',()=>{if(enlarged)expand()});
   $('Custom').onclick=()=>studio.openStudio(true);
   $('Open').onclick=studio.openFile;
@@ -208,9 +210,10 @@ export function start(studio){
       ' Manual edits require a new engineering review.';
     $('Lab').inert=true;
     $('Message').textContent='Preparing editable curves…';
+    const finish=beginActivity($('Edit'),$('Message'));
     try{await studio.openLabStudy({geometry,definitions,state:structuredClone(state),application});$('Message').textContent=''}
     catch(e){$('Message').textContent=e.message}
-    finally{$('Lab').inert=false}
+    finally{finish();$('Lab').inert=false}
   };
   const open=reader({state,data:()=>current,changed:()=>{base=false;draw()},fill});
   $('Full').onclick=$('Point').onclick=()=>open('photo');
@@ -219,7 +222,8 @@ export function start(studio){
   $('Review').onclick=()=>open('geometry');
   choose(state.focus);
   function fallback(){lost=true;draw(false)}
-  preview(canvas,fallback).then(v=>{viewer=v;draw(false)}).catch(fallback);
+  const ready=beginActivity($('3d'));
+  preview(canvas,fallback).then(v=>{viewer=v;draw(false)}).catch(fallback).finally(ready);
   const library=document.querySelector('.pd-library'),source=document.querySelector('.pd-source'),build=document.querySelector('.pd-build');
   const backToReview=$('ResumeReview');
   backToReview.onclick=()=>location.hash='review';

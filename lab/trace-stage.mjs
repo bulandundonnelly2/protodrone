@@ -1,4 +1,5 @@
 import {icon} from './layout.mjs';
+import {setWorking} from './activity.mjs';
 import {esc,credit,planView} from './studio-report.mjs';
 import {editGuide} from './trace-editor.mjs';
 import {studySpec,requestStudy,locateStudy,storeStudy,isStudy} from './trace-study.mjs';
@@ -231,6 +232,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
       await img.decode();
       if(!live())return;
       fitPhoto();loading('');observe();
+      setWorking(!cached,$('Line'));
       $('Line').textContent=cached?'Look closely at the visible feature.':'Finding the visible edge…';
       await paint();
       if(!live())return;
@@ -257,6 +259,7 @@ export function traceStage(root,source,n,book,onPhase,inspect,fitPhoto,back){
       clearTimeout(deadline);clearTimeout(slow);
       if(!disposed&&controller===pending){
         pending=null;
+        setWorking(false,$('Line'));
         if(signal.aborted)error='The study timed out. Please try again.';
         if(!painted){current=null;image.replaceChildren()}
         loading(current?'':'Study unavailable');
