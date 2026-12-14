@@ -3,10 +3,18 @@ const forms=['multirotor','swept','single','hybrid','enclosed','flapping'];
 const all=forms.slice();
 const modes=['fuselage','wing','internal','acoustic','attachment','review'];
 const componentForms={fuselage:all,wing:['swept','hybrid','flapping'],internal:all,acoustic:['multirotor','swept','single','hybrid','enclosed'],attachment:['multirotor','hybrid','enclosed'],review:[]};
+// A known local fuselage study is compatible with the implemented quadcopter
+// component model even if the AI suggested a particular long-range mission.
+export function sharkFuselageStudy(q,subject=q?.source||''){
+ const r=q?.relevance;
+ return /\bshark\b/i.test(subject)&&r?.mode==='fuselage'&&r.classification!=='unsuitable'&&
+ /taper|fusiform|streamlin|spindle/i.test([q.feature,r.mechanism,r.application].join(' '))&&
+ typeof r.mechanism==='string'&&!!r.mechanism.trim()&&typeof r.validation==='string'&&!!r.validation.trim();
+}
 export function compatibleForms(q){
  const r=q?.relevance;
  if(!r||r.classification==='unsuitable'||!Array.isArray(r.compatible))return [];
- return (componentForms[r.mode]||[]).filter(form=>r.compatible.includes(form));
+ return (componentForms[r.mode]||[]).filter(form=>r.compatible.includes(form)||(form==='multirotor'&&sharkFuselageStudy(q)));
 }
 const labels={fuselage:'Fuselage geometry',wing:'Wing geometry',internal:'Internal structure',acoustic:'Aerodynamic noise treatment',attachment:'Surface attachment system',review:'Engineering investigation'};
 const clean=v=>typeof v==='string'?v.trim().slice(0,650):'';
@@ -24,9 +32,10 @@ export function assessTrait(q,subject){
  if(known){const {subject:_,feature:__,featureName,quality,...r}=known;return {...q,relevance:{...r,component:labels[r.mode],alternative:'Consider another mechanism if this component is not relevant to the mission.'}};}
  const raw=q.relevance||{},mode=modes.includes(raw.mode)?raw.mode:'review';
  const compatible=Array.isArray(raw.compatible)?[...new Set(raw.compatible.filter(v=>(componentForms[mode]||[]).includes(v)))]:[];
+ const localShark=sharkFuselageStudy(q,subject);if(localShark&&!compatible.includes('multirotor'))compatible.unshift('multirotor');
  const mechanism=clean(raw.mechanism),application=clean(raw.application),validation=clean(raw.validation);
  const usable=raw.classification!=='unsuitable'&&mode!=='review'&&mechanism&&application&&validation&&compatible.length;
- return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
+ return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:localShark?'Explore a gradual taper of the existing fuselage on a compatible aircraft. On a multi-rotor, investigate this only for forward-flight conditions; hover benefit is not established.':application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
 }
 export function assessTraits(list,subject){
  const out=list.map(q=>assessTrait(q,subject));
