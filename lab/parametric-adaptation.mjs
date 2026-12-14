@@ -27,6 +27,18 @@ export function generationMode(trait,form){
 export function recoveryOpportunity(list,subject){
  return list.findIndex(q=>generationMode({...q,source:subject},'multirotor')==='geometry');
 }
+// A single actionable generation route. Recommendations for unreleased
+// aircraft are research information, never a dead-end modelling selection.
+export function generationPlan(trait,form,list,subject){
+ const mode=generationMode(trait,form);
+ if(mode!=='unavailable')return {action:'generate',mode,form,label:mode==='study'?'Generate baseline study':'Generate editable sketch'};
+ const local=generationMode(trait,'multirotor');
+ if(local!=='unavailable')return {action:'switch',mode:local,form:'multirotor',label:local==='study'?'Generate Multi-rotor baseline study':'Generate Multi-rotor model'};
+ const index=recoveryOpportunity(list,subject);
+ if(index>=0)return {action:'alternative',mode:'geometry',form:'multirotor',index,label:'Model '+(list[index].feature||list[index].quality)+' · Multi-rotor'};
+ if(!trait)return {action:'none',label:'Choose an opportunity'};
+ return {action:'none',label:'Research only · no compatible model'};
+}
 const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour'};
 export function parameterLabel(q){return familyLabels[adaptationFamily(q)]||'Component variation'}
 function valueFor(family,t){
