@@ -44,6 +44,7 @@ export function distinctViews(candidates){
 // Keep explicit searches (including a particular species or object) intact.
 export function photoTerms(query,specific){
   if(/^seals?$/i.test(query))return ['harbour seal','grey seal'];
+  if(/^sharks?$/i.test(query))return ['shark fish underwater','shark fish side profile'];
   return specific?[query,specific]:[query];
 }
 
@@ -71,9 +72,8 @@ async function sample(item,signal){
 export async function bestPhotos(items,{query,focus,objective,review,isCurrent,analyse,signal,onLocal}){
   const tiles=distinctViews((await Promise.all(items.filter(item=>subjectMatches(item,query)).slice(0,12).map(item=>sample(item,signal)))).filter(Boolean));
   if(!isCurrent()||!tiles.length)return {picks:[],reviewed:false};
-  const local=tiles.slice(0,3).map(v=>v.item);
-  if(!review)return {picks:local,reviewed:false};
-  onLocal?.(local);
+  // Local sharpness is not semantic verification. Never publish unreviewed candidates.
+  onLocal?.();
   if(!isCurrent())return;
   const sheet=document.createElement('canvas');sheet.width=1120;sheet.height=840;
   const ctx=sheet.getContext('2d');ctx.fillStyle='#161d1b';ctx.fillRect(0,0,sheet.width,sheet.height);
@@ -87,15 +87,15 @@ export async function bestPhotos(items,{query,focus,objective,review,isCurrent,a
       titles:tiles.map(v=>v.item.name.slice(0,140)),image:sheet.toDataURL('image/jpeg',.88)},signal);
     if(!isCurrent())return;
     // An explicit empty review means the visible evidence was insufficient.
-    // Only a service failure may fall back to local, visibly unverified picks.
+    // A service failure also returns no picks; the user can retry or upload.
     const picks=[],seen=new Set();
     for(const {id,tip} of data.picks||[]){
       if(!Number.isInteger(id)||!tiles[id-1]||seen.has(id)||!tip?.trim())continue;
       seen.add(id);picks.push({...tiles[id-1].item,tip});
-      if(picks.length===3)break;
+      if(picks.length===2)break;
     }
     return {picks,reviewed:true};
-  }catch{if(isCurrent())return {picks:local,reviewed:false,unavailable:true}}
+  }catch{if(isCurrent())return {picks:[],reviewed:false,unavailable:true}}
 }
 // "Dolphin dorsal fin" must match the subject, not just "dorsal fin".
 // Keep feature-only searches and technical names (e.g. named trains) valid.
@@ -103,7 +103,12 @@ export function subjectMatches(item,query){
   const words=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
   const detail=/^(?:the|in|of|on|and|a|an|view|front|side|top|down|photo|photograph|close|up|macro|detail|profile|silhouette|contour|dorsal|ventral|fin|flipper|wing|vein|venation|structure|pattern|edge|leading|trailing|notch|tail|feather|scales?|skin|beak|texture|flight|flying|surface|lateral|upper|lower|full|length|curved|outline|shape|tip|spine|body|swept|vertical|horizontal)s?$/;
   const terms=words(query);
-  if(terms.length<2||!terms.some(t=>detail.test(t))||/shinkansen|bullet train|新幹線/i.test(query))return true;
+  const title=String(item.name||'');
+  // Disambiguate natural subjects without blocking explicitly requested artifacts.
+  const vehicle=/\b(?:byd|pickup|pick-up|truck|suv|automobile|car|vehicle|motorcycle|dealership)\b/i;
+  if(terms.some(t=>/^sharks?$/.test(t))&&!vehicle.test(query)&&vehicle.test(title))return false;
+  if(terms.some(t=>/^seals?$/.test(t))&&!/\b(?:wax|stamp|emblem|official|logo|mechanical|rubber|oil)\b/i.test(query)&&/\b(?:wax|stamp|emblem|official|logo|coat of arms|mechanical|rubber|oil seal)\b/i.test(title))return false;
+  if(!terms.some(t=>detail.test(t))||/shinkansen|bullet train|新幹線/i.test(query))return true;
   const subjects=terms.filter(t=>!detail.test(t)&&t.length>1);
   if(!subjects.length)return true;
   const name=words(item.name);

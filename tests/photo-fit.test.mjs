@@ -15,9 +15,10 @@ test('a generic seal query looks for wildlife and specific subjects keep their o
   assert.deepEqual(photoTerms('elephant seal','elephant seal side view'),['elephant seal','elephant seal side view']);
   assert.deepEqual(photoTerms('wax seal',''),['wax seal']);
   assert.deepEqual(photoTerms('owl','owl macro'),['owl','owl macro']);
+  assert.deepEqual(photoTerms('shark','shark side view'),['shark fish underwater','shark fish side profile']);
 });
 
-test('local picks are available during review and cancelled reviews never republish them',async t=>{
+test('local candidates are never published and cancelled reviews never republish them',async t=>{
   const data=new Uint8ClampedArray(64*64*4);
   data.fill(255,data.length/2);
   const ctx={drawImage(){},fillRect(){},fillText(){},getImageData:()=>({data})};
@@ -33,7 +34,7 @@ test('local picks are available during review and cancelled reviews never republ
       onLocal:picks=>{local=picks},
       analyse:(payload,actualSignal)=>{started.resolve(actualSignal);return review.promise}});
     assert.equal(await started.promise,signal);
-    assert.deepEqual(local,[item]);
+    assert.equal(local,undefined);
     controller.abort();
     if(failed)review.reject(Error('Cancelled'));
     else review.resolve({picks:[{id:1,tip:'Late result'}]});
@@ -48,6 +49,11 @@ test('a similar feature on a different named subject is not a match',()=>{
   assert.equal(match('Damselfly wing','Dragonfly wing'),false);
   assert.equal(match('Harbor porpoise dorsal fin','Dorsal fin'),true);
   assert.equal(match('N700 series','Shinkansen side view'),true);
+  assert.equal(match('BYD Shark 6 side view in West Gosford','shark'),false);
+  assert.equal(match('Whitetip Reef shark side view','shark'),true);
+  assert.equal(match('BYD Shark 6 pickup truck','BYD Shark truck'),true);
+  assert.equal(match('Official seal of a city','seal'),false);
+  assert.equal(match('Grey seal swimming','seal'),true);
   assert.equal(referenceQuery({english:'Dolphin dorsal fin'},trait),'Dolphin dorsal fin');
 });
 
@@ -121,7 +127,7 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
   });
   const request=mode=>handler({method:'POST',headers:{},body:{mode,image:ref.image,topic:trait.feature,source:'gemini-study'}},
     {setHeader(){},json:x=>x});
-  assert.equal((await request('curate')).picks.length,3);
+  assert.equal((await request('curate')).picks.length,2);
   response={picks:[]};
   assert.deepEqual((await request('curate')).picks,[]);
   response={guide:trait.guide};
@@ -137,4 +143,21 @@ test('enforce a three-photo maximum and discard a suggested pointer at the API b
   }
   assert.equal(result.qualities[0].guide,undefined);
   assert.equal(result.qualities[0].traceLabel,trait.guide.label);
+});
+
+
+test('mandatory visual review never publishes fallback candidates',async t=>{
+ const data=new Uint8ClampedArray(64*64*4);data.fill(255,data.length/2);
+ const ctx={drawImage(){},fillRect(){},fillText(){},getImageData:()=>({data})};
+ globalThis.document={createElement:()=>({getContext:()=>ctx,toDataURL:()=>''})};
+ globalThis.Image=class {naturalWidth=480;naturalHeight=320;async decode(){}};
+ t.after(()=>{delete globalThis.document;delete globalThis.Image});
+ const items=[{name:'BYD Shark pickup truck',i:{url:'truck.jpg'},score:999},{name:'Reef shark side view',i:{url:'shark.jpg'},score:1}];
+ const options={query:'shark',review:false,isCurrent:()=>true};
+ const ok=await bestPhotos(items,{...options,analyse:async p=>{assert.deepEqual(p.titles,['Reef shark side view']);return {picks:[{id:1,tip:'Study the profile'},{id:2,tip:'Wrong tile'}]}}});
+ assert.equal(ok.reviewed,true);assert.equal(ok.picks.length,1);assert.equal(ok.picks[0].name,'Reef shark side view');
+ const failed=await bestPhotos(items,{...options,analyse:async()=>{throw Error('Unavailable')}});
+ assert.deepEqual(failed,{picks:[],reviewed:false,unavailable:true});
+ const empty=await bestPhotos(items,{...options,analyse:async()=>({picks:[]})});
+ assert.deepEqual(empty,{picks:[],reviewed:true});
 });
