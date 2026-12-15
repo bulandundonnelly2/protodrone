@@ -42,6 +42,12 @@ function supportedMotif(p,surfaces,discs){
  return surfaces.some(({poly})=>q.every(v=>contains(v,poly)||poly.some((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])<=.8)));
 }
 
+function supportedSpatial(p,surfaces,discs){
+ const spec=p.spatial||{},q=sampleConceptPath(p),w=Number(spec.thickness),h=Number(spec.height);
+ if(spec.orientation!=='vertical'||!Number.isFinite(w)||w<1.5||w>12||!Number.isFinite(h)||h<3||h>75||q.length<3)return false;
+ if(q.some(v=>!v.every(Number.isFinite)||discs.some(d=>Math.hypot(v[0]-d.x,v[1]-d.y)<d.r+w+8)))return false;
+ return surfaces.some(({role,poly})=>role==='body'&&q.every(v=>contains(v,poly)&&poly.every((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])>=w+2)));
+}
 function attachments(paths){
  const surfaces=conceptSurfaces(paths);
  const nodes=surfaces.map(s=>({role:s.role,poly:s.poly,key:s.group[0].surfaceGroup}));
@@ -77,7 +83,8 @@ export function inspectConcept(paths,form){
  if(['swept','hybrid','flapping'].includes(form)&&surfaces.filter(s=>s.role==='shell').length<2)errors.push('Paired wing outlines are missing.');
  if(['swept','hybrid'].includes(form)&&!paths.some(p=>p.partType==='pusher'||p.visualRole==='pod'))errors.push('A forward propulsion concept is missing.');
  if(attachments(paths).length)errors.push('A structural part or propulsion hub is disconnected in plan view.');
- if(paths.some(p=>p.bioLayer&&!p.surfaceGroup&&!supportedMotif(p,surfaces,discs)))errors.push('A generated feature lacks a supported footprint or crosses a propulsion envelope.');
+ if(paths.some(p=>p.spatial&&!supportedSpatial(p,surfaces,discs)))errors.push('A raised component lacks a clear body attachment or crosses propulsion clearance.');
+ if(paths.some(p=>p.bioLayer&&!p.spatial&&!p.surfaceGroup&&!supportedMotif(p,surfaces,discs)))errors.push('A generated feature lacks a supported footprint or crosses a propulsion envelope.');
  if(form==='single')warnings.push('Anti-torque and control require engineering review.');
  if(form==='hybrid'){if(hybridSurfaceConflicts(paths).length)errors.push('Hybrid lift-rotor envelopes overlap a wing, tail or fuselage in plan view. Review the layout.');warnings.push('Plan-view separation is checked; vertical clearance and transition control are not established.');}
  if(form==='flapping')warnings.push('Experimental wing actuation and flight control are not established.');
