@@ -31,16 +31,19 @@ export function createIntegratedPreview(baseline,{trait,requested,profile={},lin
   for(const p of paths){
    if(!ids.has(p.id)||!t||p.pts.length!==4)continue;
    const original=p.pts;
+   const evidence=[trait?.feature,trait?.description,trait?.relevance?.mechanism].join(' ').toLowerCase();
+   const slender=/slender|elongat|narrow|sprint/.test(evidence),fusiform=/fusiform|spindle|maximum girth/.test(evidence);
+   const bodyWidth=slender?-.65:fusiform?.45:0,bodyLength=slender?.85:fusiform?.35:0;
    // Preserve all shared endpoints, existing hardware, and unrelated paths.
    p.pts=original.map((q,i)=>{
     if(i===0||i===3)return q;
     const side=q.x<450?-1:1,front=q.y<350,width=bounded(front?profile.frontWidth:profile.rearWidth);
-    const x=target==='body'?q.x+side*t*(width*12+bounded(profile.fullness)*8):q.x;
-    const y=target==='body'?q.y+t*((front?-1:1)*bounded(profile.elongation)*15+(front?bounded(profile.nosePoint)*8:0)):q.y+t*(bounded(profile.edgeSweep)*14+bounded(profile.fullness)*8);
+    const x=target==='body'?q.x+side*t*(width*14+bounded(profile.fullness)*10+bodyWidth*22):q.x;
+    const y=target==='body'?q.y+t*((front?-1:1)*(bounded(profile.elongation)*20+bodyLength*22)+(front?bounded(profile.nosePoint)*8:0)):q.y+t*(bounded(profile.edgeSweep)*14+bounded(profile.fullness)*8);
     return {x:cap(x,12,888),y:cap(y,12,688)};
    });
    if(p.pts.some((q,i)=>Math.hypot(q.x-original[i].x,q.y-original[i].y)>1)){
-    changed.push(p.id);p.inspirationKeys=[...new Set(links.filter(Boolean))];p.provenanceVersion=2;p.bioOffset=p.pts.map((q,i)=>[q.x-original[i].x,q.y-original[i].y]);
+    changed.push(p.id);p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),...links.filter(Boolean)])];p.provenanceVersion=2;p.bioOffset=p.pts.map((q,i)=>[q.x-original[i].x+(p.bioOffset?.[i]?.[0]||0),q.y-original[i].y+(p.bioOffset?.[i]?.[1]||0)]);
    }else p.pts=original;
   }
   const added=[];
