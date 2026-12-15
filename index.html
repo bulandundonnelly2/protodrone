@@ -701,7 +701,7 @@ function refreshCreativePreview(v){
  v.physics=checked;proposed=checked.paths;
  const applied=checked.mode!=='study'&&changes.length>0;
  const panel=$('physicsReview');panel.hidden=false;panel.toggleAttribute('data-blocked',!checked.ok);
- panel.replaceChildren(node('strong',applied?'Integrated component · '+checked.label:'Research study · no modelled adaptation'),node('span',(applied?'The selected component is changed; unrelated outlines are preserved. ':((checked.studyReason||'The selected mechanism is not modelled.')+' '))+(checked.ok?'':'Geometry review: '+checked.errors.join(' ')+' ')+'Concept only; performance unverified.'));
+ panel.replaceChildren(node('strong',applied?'Integrated component · '+checked.label:'Research study · no modelled adaptation'),node('span',(applied?'The selected component is changed; unrelated outlines are preserved. ':((checked.studyReason||'The selected mechanism is not modelled.')+' '))+(checked.studyReason&&applied?checked.studyReason+' ':'')+(checked.ok?'':'Geometry review: '+checked.errors.join(' ')+' ')+'Concept only; performance unverified.'));
  $('adaptationPreviewControls').hidden=v.component.target==='research';
  $('aiGhost').classList.remove('reveal-preview');$('aiGhost').replaceChildren();
  const comparison=$('adaptationComparison').value,ids=new Set(changes);
@@ -744,6 +744,21 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  const compatible=!chosen.length||canApply(chosen[0],form);
  const q=chosen[0],family=adaptationFamily(q),known=compatible&&form==='multirotor'&&hasReleasedModel(q,form);
  let component=known?createParametricPreview({...q,key:lensId(q)},id,j.visualProfile):createIntegratedPreview(droneScaffold(form),{trait:compatible?q:{relevance:{mode:'review'}},requested:j.componentTarget,profile:j.visualProfile,links:q?[lensId(q)]:visuals.filter((_,i)=>(j.componentLinks||[]).includes('V'+i)).map(lensId),form});
+ if(chosen.length>1&&form==='multirotor'){
+ const supported=chosen.filter(trait=>canApply(trait,form)&&hasReleasedModel(trait,form)),studies=supported.map(trait=>({trait,preview:createParametricPreview({...trait,key:lensId(trait)},id,j.visualProfile)}));
+ const base=studies[0]?.preview.baseline||component.baseline;
+ const keyed=list=>{const counts=new Map();return new Map(list.map(p=>{const k=[p.lab?.kind,p.lab?.part,p.lab?.assembly].join('|'),n=counts.get(k)||0;counts.set(k,n+1);return [k+'|'+n,p]}));};
+ const originals=keyed(base),newIds=new Map();
+ component={baseline:base,target:'combined',at(strength){let merged=new Map(originals),applied=[],unmodelled=chosen.filter(q=>!supported.includes(q)).map(q=>q.feature),used=new Set();
+ for(const {trait,preview} of studies){const result=preview.at(strength),candidate=new Map(merged),keys=new Set();if(!result.ok||!result.difference.meaningful){unmodelled.push(trait.feature);continue;}
+ const changedIds=new Set([...result.difference.changed,...result.difference.added]);
+ const source=keyed(result.paths);for(const [k,p] of source){if(!changedIds.has(p.id)&&!p.inspirationKeys?.includes(lensId(trait)))continue;keys.add(k);}
+ if([...keys].some(k=>used.has(k))){unmodelled.push(trait.feature+' (overlapping component)');continue;}
+ for(const k of keys){const p=source.get(k),old=originals.get(k);if(!old&&!newIds.has(k))newIds.set(k,id());const groupKey=p.lab?.assembly||p.lab?.part||p.lab?.kind;const host=base.find(v=>(v.lab?.assembly||v.lab?.part||v.lab?.kind)===groupKey);candidate.set(k,{...p,id:old?.id??newIds.get(k),partGroup:old?.partGroup??host?.partGroup??p.partGroup});}
+ if(!inspectGenerated([...candidate.values()],form).ok){unmodelled.push(trait.feature+' (geometry review)');continue;}merged=candidate;keys.forEach(k=>used.add(k));applied.push(trait.feature);}
+ const paths=[...merged.values()],checked=inspectGenerated(paths,form),changed=[...used].filter(k=>originals.has(k)).map(k=>merged.get(k).id),added=[...used].filter(k=>!originals.has(k)).map(k=>merged.get(k).id);
+ return {...checked,paths,mode:applied.length?'creative':'study',difference:{changed,added,meaningful:!!applied.length},label:applied.join(' + ')||'Research study',studyReason:unmodelled.length?'Not modelled: '+unmodelled.join('; '):''};}};
+ }
  if(chosen.length>1&&form!=='multirotor'){const base=component.baseline;component={baseline:base,target:'combined',at(strength){let paths=base,changed=[],added=[],applied=[],unmodelled=[];for(const trait of chosen){if(!canApply(trait,form)){unmodelled.push(trait.feature);continue;}const result=createIntegratedPreview(paths,{trait,profile:j.visualProfile,links:[lensId(trait)],form}).at(strength);if(result.ok&&result.difference.meaningful){paths=result.paths;changed.push(...result.difference.changed);added.push(...result.difference.added);applied.push(trait.feature);}else unmodelled.push(trait.feature);}const checked=inspectGenerated(paths,form);return {...checked,paths,mode:applied.length?'creative':'study',difference:{changed:[...new Set(changed)],added:[...new Set(added)],meaningful:!!applied.length},label:applied.join(' + ')||'Research study',studyReason:unmodelled.length?'Not modelled: '+unmodelled.join('; '):''};}};}
  const scaffold=component.baseline;
  visualPreview={creative:true,component,scaffold,base:scaffold,visuals,qualities:chosen,topic,form,purpose:currentPurpose(),direction:{...clone(dir),form},application:(known?'Reference Lab component study.':j.application||'Explore the selected component.')+'\nVisual concept only; no flight-performance validation.'};
