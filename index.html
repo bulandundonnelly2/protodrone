@@ -556,7 +556,7 @@ async function encodePhoto(url){let im=new Image();im.crossOrigin='anonymous';im
 let qualityData=[],chosenQuality=new Set(),visualData=[],chosenVisual=new Set(),referenceTopic='',referenceId='',pinned=[],pinnedVisual=[],lastConcept=null,visualPreview=null;
 const biologicalReferences=new Map(),referenceMarks=new Map(),dnaRecords=new Map(),dnaRegistry=new Map(),dnaVersions=[];let dnaSignature='',dnaSkinUsed=false;const evoLocks=new Set(),evoEvents=new Map(),evoParents=[];let evoLockSignature='',evoBase=null,evoCandidates=[],evoBusy=false,evoAction='',evoRun=0;
 function currentVisual(){return visualData.filter((q,i)=>chosenVisual.has(i)).map(q=>({...q,source:referenceTopic,referenceId}))}
-function creativeApproach(){return $('generationApproach').value==='creative'}
+function creativeApproach(){const q=selectedQualities()[0];return $('generationApproach').value==='creative'&&!(q&&hasReleasedModel(q,'multirotor'))}
 function selectedVisual(){return creativeApproach()?currentVisual():[]}
 function generationMode(q,form){return creativeApproach()?(q&&canApply(q,form)||!q&&selectedVisual().length?'geometry':'unavailable'):controlledGenerationMode(q,form)}
 $('generationApproach').onchange=()=>{seq++;clearAI();$('formDirection').value='auto';syncQualityButtons();refreshVisualLabel()};
@@ -694,7 +694,7 @@ function droneScaffold(type){
 function canAcceptPreview(v,list,comparison){
  if(!v?.physics||!list.length||comparison==='baseline')return false;
  try{projectGeometry(list)}catch{return false}
- return v.creative===true||v.physics.ok&&inspectGenerated(list,v.form).ok;
+ return v.physics.ok&&inspectGenerated(list,v.form).ok;
 }
 function refreshCreativePreview(v){
  const checked=v.component.at(visualLevel()),d=checked.difference||{changed:[],added:[]},changes=[...d.changed,...d.added];
@@ -709,7 +709,7 @@ function refreshCreativePreview(v){
  if(applied&&comparison==='difference')for(const p of v.scaffold.filter(p=>ids.has(p.id)))$('aiGhost').append(shape({...p,weight:1.8},'#7c9cb5',true));
  $('applySketch').toggleAttribute('data-review',!!proposed.length);
  $('applySketch').disabled=!canAcceptPreview(v,proposed,applied?comparison:'adapted');
- $('applySketch').textContent=!applied?'Accept research draft':checked.ok?'Accept sketch':'Accept sketch as draft';
+ $('applySketch').textContent=!applied?'Accept research draft':checked.ok?'Accept sketch':'Review required';
  $('dismissSketch').disabled=!proposed.length;
  $('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;
  $('status').textContent=applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
@@ -738,11 +738,11 @@ function windowlessShape(p){let e=shape({...p,weight:Math.max(p.spatial?2.4:1.35
 function prepareGeneration(){if(creativeApproach())return activeGenerationPlan().action!=='none';const plan=activeGenerationPlan();if(plan.action==='none')return false;if(plan.action==='alternative'){chosenQuality.add(plan.index);syncPrimaryOpportunity();$('primaryOpportunity').value=String(plan.index);for(const [j,b] of [...$('qualityList').querySelectorAll('input[type=checkbox]')].entries())b.checked=chosenQuality.has(j);}if(plan.action==='alternative'||plan.action==='switch'){$('formDirection').value=plan.form;syncQualityButtons();}return generationMode(selectedQualities()[0],currentConfiguration())!=='unavailable';}
 $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())return;let b=$('makeSketch'),run=++seq,chosen=selectedQualities(),visuals=selectedVisual();if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();setGenerating(run);syncProcess();let reason=$('sketchReason');reason.classList.remove('hidden');reason.textContent='Translating functional and visual qualities into editable drone geometry…';
  try{let topic=[...new Set([...chosen,...visuals].map(q=>q.source))].join('; '),dir=direction();const functional=chosen.map((q,i)=>({...q,linkId:'F'+i})),visual=visuals.map((q,i)=>({...q,linkId:'V'+i})),linkMap=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)]));const explore=creativeApproach();if(explore&&$('formDirection').value==='auto'){dir.form=currentConfiguration();dir.compatible=chosen.length?compatibleForms(chosen[0]):Object.keys(configurations);dir.recommended=dir.form;}let j=explore?await ai({mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:visualLevel(),direction:dir}):{archetype:'multirotor',formStyle:{}};if(run!==seq)return;
- const form=explore?j.archetype:dir.form;
+ const form=dir.form;
  if(!j.archetype||!configurations[form]){reason.classList.remove('hidden');reason.textContent='No compatible concept was returned. Generate again or choose an aircraft configuration.';$('status').textContent=reason.textContent;return}
  if(explore){
  if(chosen.length&&!canApply(chosen[0],form))throw Error('Choose a compatible aircraft.');
- const q=chosen[0],family=adaptationFamily(q),known=form==='multirotor'&&['dragonfly','owl','kingfisher','honeycomb'].includes(family);
+ const q=chosen[0],family=adaptationFamily(q),known=form==='multirotor'&&hasReleasedModel(q,form);
  const component=known?createParametricPreview({...q,key:lensId(q)},id):createIntegratedPreview(droneScaffold(form),{trait:q,requested:j.componentTarget,profile:j.visualProfile,links:q?[lensId(q)]:visuals.filter((_,i)=>(j.componentLinks||[]).includes('V'+i)).map(lensId),form});
  const scaffold=component.baseline;
  visualPreview={creative:true,component,scaffold,base:scaffold,visuals,qualities:chosen,topic,form,purpose:currentPurpose(),direction:{...clone(dir),form},application:(known?'Reference Lab component study.':j.application||'Explore the selected component.')+'\nVisual concept only; no flight-performance validation.'};
