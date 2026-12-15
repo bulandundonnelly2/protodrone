@@ -16,6 +16,14 @@ export function adaptationFamily(q){
  if(/kingfisher/.test(name)&&r.mode==='fuselage')return 'kingfisher';
  if(/honeycomb|bee comb/.test(name)&&r.mode==='internal'&&/perforated|open cellular|cellular cover/.test(feature))return 'honeycomb';
  if(r.mode==='fuselage'&&((/shark/.test(name)&&/taper|fusiform|streamlin|spindle/.test(feature))||(/fusiform|spindle/.test(feature)&&r.mechanism&&r.validation)))return 'shark';
+ const plan=q?.designPlan;
+ // Shared modelling operations, selected by mechanism rather than subject name.
+ if(r.classification!=='unsuitable'&&plan){
+  if(r.mode==='internal'&&plan.target==='frame'&&plan.operation==='lattice')return 'dragonfly';
+  if(r.mode==='internal'&&plan.target==='panel'&&plan.operation==='cellular')return 'honeycomb';
+  if(r.mode==='acoustic'&&plan.target==='blade'&&plan.operation==='serrated'&&/serrat|comb.like|edge teeth/.test(feature))return 'owl';
+  if(r.mode==='fuselage'&&plan.target==='body'&&plan.operation==='contour')return 'profileContour';
+ }
  return '';
 }
 // Generation availability is separate from biological compatibility.
@@ -48,7 +56,7 @@ export const interpretationStrengths={Conservative:35,Balanced:65,Exploratory:10
 // not physical measurements or performance validation.
 export function geometryDifference(baseline,paths,family){
  const old=new Map(baseline.map(p=>[p.id,p])),fresh=new Map(paths.map(p=>[p.id,p]));
- const allowed={dragonfly:['arm','opening'],owl:['blade'],kingfisher:['hull','optic'],honeycomb:['deck','opening'],shark:['hull'],teardrop:['hull']}[family]||[];
+ const allowed={dragonfly:['arm','opening'],owl:['blade'],kingfisher:['hull','optic'],honeycomb:['deck','opening'],shark:['hull'],teardrop:['hull'],profileContour:['hull']}[family]||[];
  const changed=[],added=[],unexpected=[];let maxShift=0;
  for(const p of paths){
   const before=old.get(p.id),kind=p.lab?.kind;
@@ -59,7 +67,7 @@ export function geometryDifference(baseline,paths,family){
  for(const p of baseline)if(!fresh.has(p.id)&&!allowed.includes(p.lab?.kind))unexpected.push(p.id);
  return {changed,added,unexpected,maxShift,meaningful:!!family&&!unexpected.length&&(added.length>0||maxShift>=2)};
 }
-const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour',teardrop:'Teardrop body curvature'};
+const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour',teardrop:'Teardrop body curvature',profileContour:'Reference-led body contour'};
 export function parameterLabel(q){return adaptationFamily(q)==='shark'?'Fuselage taper and length':familyLabels[adaptationFamily(q)]||'Component variation'}
 function valueFor(family,t){
  if(!t)return 0;
@@ -97,7 +105,7 @@ export function createParametricPreview(trait,id,profile={}){
  if(family==='owl')for(const p of baseline)if(p.lab.trait==='owl')p.lab.trait=null;
  function at(strength){
   const t=clamp(Number(strength)/100||0,0,1),value=valueFor(family,t);
-  let a=generate(family==='owl'?{owl:value||1e-10}:family&&!['shark','teardrop'].includes(family)&&value?{[family]:value}:{});
+  let a=generate(family==='owl'?{owl:value||1e-10}:family&&!['shark','teardrop','profileContour'].includes(family)&&value?{[family]:value}:{});
   if(family==='owl'&&!value)for(const p of a)if(p.lab.trait==='owl')p.lab.trait=null;
   // For a shark, reshape the existing hull's end stations only; the central
   // arm attachments, equipment and propulsion geometry stay unchanged.
@@ -110,6 +118,13 @@ export function createParametricPreview(trait,id,profile={}){
   if(family==='teardrop'&&t)for(const p of a)if(p.lab.kind==='hull'){
    // Rear contour only; the nose and central attachment stations stay fixed.
    p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i);const scale=[.55,.78,.92][j];if(scale===undefined)return v;return {x:450+(v.x-450)*(1-(1-scale)*t),y:v.y-t*[18,10,3][j]};});
+  }
+  if(family==='profileContour'&&t)for(const p of a)if(p.lab.kind==='hull'){
+   // Modify only the end stations; retain central equipment and arm-root stations.
+   const b=k=>clamp(Number(profile[k])||0,-1,1);
+   p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i),end=j<3?(3-j)/3:j>6?(j-6)/3:0,front=j>6;if(!end)return v;
+    const w=b(front?'frontWidth':'rearWidth')*.30+b('fullness')*.15-(front?b('nosePoint')*.16:0);
+    return {x:450+(v.x-450)*(1+t*end*w),y:v.y+(front?1:-1)*t*end*(b('elongation')*24+(front?b('nosePoint')*7:0))};});
   }
   const original=new Map(baseline.map(p=>[p.id,p]));
   let changed=0;
