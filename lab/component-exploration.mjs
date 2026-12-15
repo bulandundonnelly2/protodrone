@@ -16,10 +16,10 @@ export function componentOutlineIds(paths,target){
  if(target==='tail'&&all.length<4)return new Set();
  return new Set(selected.flatMap(v=>v.g.filter(p=>p.kind==='bezier').map(p=>p.id)));
 }
-export function createIntegratedPreview(baseline,{trait,requested,profile={},links=[],form}){
+export function createIntegratedPreview(baseline,{trait,requested,profile={},links=[],form,allocateId}){
  const target=componentTarget(trait,requested),ids=componentOutlineIds(baseline,target);
  const label={body:'Fuselage contour',wing:'Existing wing outline',tail:'Existing tail outline',fin:'Dorsal stabiliser experiment',research:'Research opportunity'}[target];
- const finId='spatial-fin-'+String(baseline[0]?.id||'body');
+ const finId=target==='fin'&&form==='swept'?(allocateId?allocateId():Math.max(0,...baseline.map(p=>Number.isSafeInteger(p.id)?p.id:0))+1):null;
  function at(strength){
   const t=cap(Number(strength)||0,0,100)/100,paths=duplicate(baseline),changed=[];
   for(const p of paths){
