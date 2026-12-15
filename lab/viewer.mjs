@@ -96,7 +96,7 @@ export async function preview(canvas,onLost){
     if(forward===next)return;
     forward=next;reset();
   }
-  function setStudio(group,selected,detail,tint,assembled,{shifts,warning=false,overlay}={}){
+  function setStudio(group,selected,detail,tint,assembled,{shifts,warning=false,overlay,region}={}){
     changeView(group.children.some(m=>m.name==='sculpted_body'&&m.userData.componentBody));
     isolated=detail;release();
     annotate=overlay;
@@ -119,8 +119,17 @@ export async function preview(canvas,onLost){
         mat.color.set(0xffae50);mat.map=null;
         mat.emissive?.set(0x8c3b12);mat.emissiveIntensity=.42;
       }
-      const mesh=new T.Mesh(source.geometry,mat);
-      mesh.userData.borrowed=true;
+      let geometry=source.geometry,borrowed=true;
+      if(hit&&tint&&!warning&&!source.userData.fitting&&region&&source.userData.sourceIds?.some(id=>region.ids.has(id))){
+        geometry=source.geometry.clone();borrowed=false;
+        const pos=geometry.attributes.position,previous=geometry.attributes.color,ys=[];
+        for(let i=0;i<pos.count;i++)ys.push(new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(source.matrixWorld).y);
+        const lo=Math.min(...ys),hi=Math.max(...ys),span=Math.max(1,hi-lo),rgb=[],lime=new T.Color(0xb6f450);
+        for(let i=0;i<pos.count;i++){const f=(ys[i]-lo)/span,w=region.end==='nose'?Math.max(0,Math.min(1,(.38-f)/.14)):Math.max(0,Math.min(1,(f-.62)/.14));const c=previous?new T.Color().fromBufferAttribute(previous,i):source.material.color.clone();c.lerp(lime,w);rgb.push(c.r,c.g,c.b);}
+        geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));mat.color.set(0xffffff);mat.vertexColors=true;mat.emissiveIntensity=0;
+      }else if(hit&&tint&&mat.vertexColors){mat.vertexColors=false;}
+      const mesh=new T.Mesh(geometry,mat);
+      mesh.userData.borrowed=borrowed;
       source.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
       const delta=shifts&&source.userData.sourceIds?.map(id=>shifts.get(id)).find(Boolean);
       if(delta)mesh.position.add(new T.Vector3(...delta));
