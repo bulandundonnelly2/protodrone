@@ -708,13 +708,13 @@ function naturalMorph(items,profile,influence){
 }
 function refreshCreativePreview(v){
  const t=visualLevel(),has=v.visuals.length>0;
- let shape=t?naturalMorph(v.styled,v.profile,t):clone(v.scaffold);
+ let architecture=t?naturalMorph(v.styled,v.profile,t):clone(v.scaffold);
  // Source-specific silhouette deformation of shared sketch/model surface groups.
  const source=v.visuals.map(q=>[q.source,q.quality,q.description,q.translation].join(' ')).join(' ').toLowerCase();
  const identity=/\bbat\b|chiropter/.test(source)?'bat':/\bowl\b/.test(source)?'owl':/\bmanta\b|stingray/.test(source)?'ray':/\bshark\b/.test(source)?'shark':'generic';
  const a=t/100;
  if(has&&a>0&&v.form==='swept'&&identity!=='generic'){
-   const wings=shape.filter(p=>p.surfaceRole==='shell'&&p.surfaceJoin==='chain');
+   const wings=architecture.filter(p=>p.surfaceRole==='shell'&&p.surfaceJoin==='chain');
    for(let i=0;i<wings.length;i+=3){
      const g=wings.slice(i,i+3);if(g.length!==3||g.some(p=>p.kind!=='bezier'||p.pts.length!==4))continue;
      const side=Math.sign(g[0].pts[0].x-450);
@@ -730,7 +730,7 @@ function refreshCreativePreview(v){
  const count=t>0?Math.ceil(v.visualPaths.length*t/100):0;
  const motifs=v.visualPaths.slice(0,count).map(p=>({...p,weight:1.2+t*.008}));
  const candidates=t>0?naturalMorph([...v.functionalPaths,...motifs],v.profile,t):[];
- let checked=constrainConcept(shape,candidates,v.form);
+ let checked=constrainConcept(architecture,candidates,v.form);
  // Retain the exact AI-selected architecture and report any failed checks.
  // No silent fallback to the neutral multirotor.
  const original=new Map(v.scaffold.map(p=>[p.id,p])),changes=[];
@@ -775,10 +775,10 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  try{let topic=[...new Set([...chosen,...visuals].map(q=>q.source))].join('; '),dir=direction();const functional=chosen.map((q,i)=>({...q,linkId:'F'+i})),visual=visuals.map((q,i)=>({...q,linkId:'V'+i})),linkMap=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)]));const explore=creativeApproach();if(explore&&$('formDirection').value==='auto'){dir.form='auto';dir.compatible=chosen.length?compatibleForms(chosen[0]):Object.keys(configurations);dir.recommended=currentConfiguration();}let j=explore?await ai({mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:visualLevel(),direction:dir}):{archetype:'multirotor',formStyle:{}};if(run!==seq)return;
  let convert=(p,w)=>({id:id(),kind:p.kind,pts:p.pts.map(([x,y])=>({x,y})),weight:w,smooth:false,inspirationKeys:[...new Set((Array.isArray(p.links)?p.links:[]).map(k=>linkMap.get(k)).filter(Boolean))],provenanceVersion:2,...(p.spatial?{spatial:p.spatial}: {})});
  let accents=(j.paths||[]).slice(0,Math.round(4+dir.detail*.12)).map(p=>({...convert(p,.65),visualRole:'detail',bioLayer:true})),visualPaths=(j.visualPaths||[]).map(p=>({...convert(p,.8),visualRole:'motif'})),form=explore?j.archetype:dir.form;
- if(!j.archetype||!configurations[form]){reason.classList.remove('hidden');reason.textContent='No usable concept returned. Try another reference.';return}
+ if(!j.archetype||!configurations[form]){reason.classList.remove('hidden');reason.textContent='No compatible concept was returned. Generate again or choose an aircraft configuration.';$('status').textContent=reason.textContent;return}
  if(explore){if(chosen.length&&!canApply(chosen[0],form))throw Error('The creative concept selected an incompatible architecture. Generate again or choose a compatible aircraft.');const scaffold=droneScaffold(form);visualPreview={creative:true,scaffold,base:scaffold,styled:styleConcept(scaffold,j.formStyle||{},dir),functionalPaths:styleConcept(accents,j.formStyle||{},dir),visualPaths:styleConcept(visualPaths,j.formStyle||{},dir),profile:j.visualProfile||{},visuals,qualities:chosen,topic,form,purpose:currentPurpose(),direction:{...clone(dir),form},application:(j.application||'Explore the reference-led concept.')+'\nConcept geometry; performance not verified.'};}else{const parametric=form==='multirotor'?createParametricPreview({...chosen[0],key:lensId(chosen[0])},id):null;const scaffold=parametric?parametric.baseline:droneScaffold(form);visualPreview={scaffold,base:scaffold,parametric,variant:j.formStyle||{},visuals:[],qualities:chosen,topic,form,purpose:currentPurpose(),direction:clone(dir),application:(generationMode(chosen[0],form)==='study'?'Baseline investigation only: selected mechanism is not implemented in geometry.\n':'')+chosen[0].relevance.application+'\n'+chosen[0].relevance.validation};}
  traceVisible=false;$('trace').setAttribute('visibility','hidden');$('traceBtn').textContent='Overlay on canvas';setGenerating(null);refreshVisualPreview();const preview=$('aiGhost');for(const [i,p] of [...preview.children].entries()){p.setAttribute('pathLength','1');p.style.animationDelay=Math.min(i*18,420)+'ms'}preview.classList.add('reveal-preview');
- }catch(e){if(run===seq){reason.classList.remove('hidden');reason.textContent=e.message;$('status').textContent='Concept generation failed · try again'}}finally{if(generationRun===run){setGenerating(null);render()}syncQualityButtons()}};
+ }catch(e){if(run===seq){console.error('Sketch generation or rendering failed',e);clearAI();reason.classList.remove('hidden');reason.textContent='Could not display sketch: '+(e?.message||'Unknown error')+'. Try Generate sketch again.';$('status').textContent=reason.textContent;render()}}finally{if(generationRun===run){setGenerating(null);render()}syncQualityButtons()}};
 $('applySketch').onclick=()=>{if($('applySketch').disabled||!proposed.length||!visualPreview?.physics?.ok||!inspectGenerated(proposed,visualPreview.form).ok)return;if(paths.length){if(!confirm('Replace the current sketch with this new aircraft concept? You can undo this change.'))return;paths=[];selected=null;suggestion=null;}if(visualPreview){
  // Store the accepted visual displacement so a later lab review can
  // subtract it without erasing edits made since this sketch was accepted.
