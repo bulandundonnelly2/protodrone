@@ -58,7 +58,7 @@ export function geometryDifference(baseline,paths,family){
  return {changed,added,unexpected,maxShift,meaningful:!!family&&!unexpected.length&&(added.length>0||maxShift>=2)};
 }
 const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour'};
-export function parameterLabel(q){return familyLabels[adaptationFamily(q)]||'Component variation'}
+export function parameterLabel(q){return adaptationFamily(q)==='shark'?'Fuselage taper and length':familyLabels[adaptationFamily(q)]||'Component variation'}
 function valueFor(family,t){
  if(!t)return 0;
  const p=parameters[family];if(!p)return t;
@@ -100,15 +100,10 @@ export function createParametricPreview(trait,id){
   // For a shark, reshape the existing hull's end stations only; the central
   // arm attachments, equipment and propulsion geometry stay unchanged.
   if(family==='shark'&&t)for(const p of a)if(p.lab.kind==='hull'){
-   // Borrow the existing Lab fairing outline as a visual study; preserve
-   // the central stations and all separate components. No flight claims.
-   const fairing=aircraft(defaults,{kingfisher:parameters.kingfisher.value}).find(q=>q.lab.kind==='hull');
-   p.pts=p.pts.map((v,i)=>{const j=i===p.pts.length-1?0:Math.min(i,p.pts.length-2-i);
-    if(j>=7){const q=fairing.pts[i];return {x:v.x+(q.x-v.x)*t,y:v.y+(q.y-v.y)*t};}
-    const amount=j===0?.52:j===1?.34:j===2?.12:0;
-    // Visual contour study only; preserve central attachment stations.
-    return {...v,x:450+(v.x-450)*(1-amount*t),y:v.y-(j===0?10:j===1?5:0)*t};
-   });
+   // Symmetric station pairs; keep the central equipment and arm-root stations fixed.
+   const profile=[[5,162],[24,135],[43,91],[52,48],[53,9],[52,-33],[48,-52],[40,-94],[24,-145],[6,-188]];
+   p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i),side=i<10||i===20?1:-1;
+    const [x,y]=profile[j];return {x:v.x+(450+side*x-v.x)*t,y:v.y+(350-y-v.y)*t};});
   }
   const original=new Map(baseline.map(p=>[p.id,p]));
   let changed=0;
@@ -127,7 +122,7 @@ export function createParametricPreview(trait,id){
   const valid=checked.ok&&(!family||t===0||difference.meaningful);
   const errors=[...checked.errors,...(family&&t>0&&!difference.meaningful?['The adaptation did not produce a meaningful local geometry change, or changed an unrelated component.']:[])];
   if(!difference.meaningful)a=a.map(p=>{const q={...p};delete q.inspirationKeys;delete q.bioOffset;return q});
-  return {...checked,ok:valid,errors,difference,paths:a,mode:difference.meaningful?'geometry':'study',factor:difference.meaningful?1:0,targetIds:a.filter(p=>p.inspirationKeys?.length||p.adaptationTargetKeys?.length).map(p=>p.id),label:familyLabels[family]||'Component investigation',value,parameter:parameters[family]||null};
+  return {...checked,ok:valid,errors,difference,paths:a,mode:difference.meaningful?'geometry':'study',factor:difference.meaningful?1:0,targetIds:a.filter(p=>p.inspirationKeys?.length||p.adaptationTargetKeys?.length).map(p=>p.id),label:familyLabels[family]||'Component investigation',value:family==='shark'?Math.round(t*100):value,parameter:family==='shark'?{label:'Fuselage taper and length',unit:'%'}:parameters[family]||null};
  }
  return {baseline,at,family};
 }
