@@ -7,7 +7,7 @@ export function componentTarget(trait,requested){
  const evidence=[trait.feature,trait.relevance?.mechanism,trait.description].join(' ').toLowerCase();
  // An inertial or actively articulated mechanism is not a passive aerodynamic fin.
  if(/inerti|counterweight|reaction mass|muscular|articulat|active tail|angular momentum/.test(evidence))return 'research';
- return /dorsal fin|dorsal.*foil|vertical.*fin|vertical.*stabili[sz]|pectoral fin|passive.*aerodynamic.*surface/.test(evidence)?'fin':'research';
+ return /dorsal[^.;\n]{0,80}(?:fin|foil|stabili[sz])|vertical[^.;\n]{0,60}(?:fin|stabili[sz])|pectoral fin|passive[^.;\n]{0,80}aerodynamic[^.;\n]{0,40}surface/.test(evidence)?'fin':'research';
  }
  if(mode)return ({fuselage:'body',wing:'wing'})[mode]||'research';
  return ['body','wing','tail'].includes(requested)?requested:'research';
