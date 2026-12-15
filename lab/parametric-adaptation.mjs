@@ -13,7 +13,7 @@ export function adaptationFamily(q){
  if(/owl/.test(name)&&r.mode==='acoustic'&&/edge|serrat|feather/.test(feature))return 'owl';
  if(/kingfisher/.test(name)&&r.mode==='fuselage')return 'kingfisher';
  if(/honeycomb|bee comb/.test(name)&&r.mode==='internal'&&/perforated|open cellular|cellular cover/.test(feature))return 'honeycomb';
- if(/shark/.test(name)&&r.mode==='fuselage'&&/taper|fusiform|streamlin|spindle/.test(feature))return 'shark';
+ if(r.mode==='fuselage'&&((/shark/.test(name)&&/taper|fusiform|streamlin|spindle/.test(feature))||(/fusiform|spindle/.test(feature)&&r.mechanism&&r.validation)))return 'shark';
  return '';
 }
 // Generation availability is separate from biological compatibility.
@@ -30,14 +30,32 @@ export function recoveryOpportunity(list,subject){
 // A single actionable generation route. Recommendations for unreleased
 // aircraft are research information, never a dead-end modelling selection.
 export function generationPlan(trait,form,list,subject){
- const mode=generationMode(trait,form);
- if(mode!=='unavailable')return {action:'generate',mode,form,label:mode==='study'?'Generate baseline study':'Generate editable sketch'};
- const local=generationMode(trait,'multirotor');
- if(local!=='unavailable')return {action:'switch',mode:local,form:'multirotor',label:local==='study'?'Generate Multi-rotor baseline study':'Generate Multi-rotor model'};
+ if(!trait)return {action:'none',label:'Choose an opportunity'};
+ const mode=generationMode(trait,form),local=generationMode(trait,'multirotor');
+ if(mode==='geometry')return {action:'generate',mode,form,label:'Generate editable sketch'};
+ if(local==='geometry')return {action:'switch',mode:local,form:'multirotor',label:'Generate Multi-rotor model'};
  const index=recoveryOpportunity(list,subject);
  if(index>=0)return {action:'alternative',mode:'geometry',form:'multirotor',index,label:'Model '+(list[index].feature||list[index].quality)+' · Multi-rotor'};
- if(!trait)return {action:'none',label:'Choose an opportunity'};
+ if(mode==='study')return {action:'generate',mode,form,label:'Generate baseline study · adaptation not modelled'};
+ if(local==='study')return {action:'switch',mode:local,form:'multirotor',label:'Generate baseline study · adaptation not modelled'};
  return {action:'none',label:'Research only · no compatible model'};
+}
+export const interpretationStrengths={Conservative:35,Balanced:65,Exploratory:100};
+// Only actual changed curves or openings count. A highlight, tag or link
+// alone is not a successful adaptation. These are visual quality checks,
+// not physical measurements or performance validation.
+export function geometryDifference(baseline,paths,family){
+ const old=new Map(baseline.map(p=>[p.id,p])),fresh=new Map(paths.map(p=>[p.id,p]));
+ const allowed={dragonfly:['arm','opening'],owl:['blade'],kingfisher:['hull','optic'],honeycomb:['deck','opening'],shark:['hull']}[family]||[];
+ const changed=[],added=[],unexpected=[];let maxShift=0;
+ for(const p of paths){
+  const before=old.get(p.id),kind=p.lab?.kind;
+  if(!before){added.push(p.id);if(!allowed.includes(kind))unexpected.push(p.id);continue}
+  const delta=before.pts.length===p.pts.length?Math.max(0,...p.pts.map((q,i)=>Math.hypot(q.x-before.pts[i].x,q.y-before.pts[i].y))):Infinity;
+  if(delta>1e-5){changed.push(p.id);maxShift=Math.max(maxShift,delta);if(!allowed.includes(kind))unexpected.push(p.id);}
+ }
+ for(const p of baseline)if(!fresh.has(p.id)&&!allowed.includes(p.lab?.kind))unexpected.push(p.id);
+ return {changed,added,unexpected,maxShift,meaningful:!!family&&!unexpected.length&&(added.length>0||maxShift>=2)};
 }
 const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour'};
 export function parameterLabel(q){return familyLabels[adaptationFamily(q)]||'Component variation'}
@@ -87,8 +105,9 @@ export function createParametricPreview(trait,id){
    const fairing=aircraft(defaults,{kingfisher:parameters.kingfisher.value}).find(q=>q.lab.kind==='hull');
    p.pts=p.pts.map((v,i)=>{const j=i===p.pts.length-1?0:Math.min(i,p.pts.length-2-i);
     if(j>=7){const q=fairing.pts[i];return {x:v.x+(q.x-v.x)*t,y:v.y+(q.y-v.y)*t};}
-    const amount=j===0?.45:j===1?.30:j===2?.10:0;
-    return {...v,x:450+(v.x-450)*(1-amount*t)};
+    const amount=j===0?.52:j===1?.34:j===2?.12:0;
+    // Visual contour study only; preserve central attachment stations.
+    return {...v,x:450+(v.x-450)*(1-amount*t),y:v.y-(j===0?10:j===1?5:0)*t};
    });
   }
   const original=new Map(baseline.map(p=>[p.id,p]));
@@ -104,8 +123,11 @@ export function createParametricPreview(trait,id){
    const mode=trait.relevance?.mode,target=mode==='acoustic'?'blade':mode==='internal'?'deck':['attachment','stabiliser'].includes(mode)?null:'hull';
    a=a.map(p=>p.lab.kind===target?{...p,adaptationTargetKeys:[key].filter(Boolean)}:p);
   }
-  const checked=inspectGenerated(a,'multirotor');
-  return {...checked,paths:a,mode:changed?'geometry':'study',factor:changed?1:0,targetIds:a.filter(p=>p.inspirationKeys?.length||p.adaptationTargetKeys?.length).map(p=>p.id),label:familyLabels[family]||'Component investigation',value,parameter:parameters[family]||null};
+  const checked=inspectGenerated(a,'multirotor'),difference=geometryDifference(baseline,a,family);
+  const valid=checked.ok&&(!family||t===0||difference.meaningful);
+  const errors=[...checked.errors,...(family&&t>0&&!difference.meaningful?['The adaptation did not produce a meaningful local geometry change, or changed an unrelated component.']:[])];
+  if(!difference.meaningful)a=a.map(p=>{const q={...p};delete q.inspirationKeys;delete q.bioOffset;return q});
+  return {...checked,ok:valid,errors,difference,paths:a,mode:difference.meaningful?'geometry':'study',factor:difference.meaningful?1:0,targetIds:a.filter(p=>p.inspirationKeys?.length||p.adaptationTargetKeys?.length).map(p=>p.id),label:familyLabels[family]||'Component investigation',value,parameter:parameters[family]||null};
  }
  return {baseline,at,family};
 }

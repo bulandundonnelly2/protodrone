@@ -43,6 +43,11 @@ export function assessTraits(list,subject){
   if(!c.subject.test(subject)||out.some(q=>q.relevance.sourceUrl===c.sourceUrl))continue;
   out.unshift(assessTrait({quality:c.quality,feature:c.featureName,why:c.mechanism,translation:c.application,caveat:'Mechanism from literature; it may not be visible in the study image.',traceLabel:'',traceRule:''},subject));
  }
+ // Keep the well-defined contour research option discoverable even when
+ // image analysis proposes only internal or microscopic mechanisms.
+ if(/\bshark\b/i.test(subject)&&!out.some(q=>q.relevance.mode==='fuselage'&&q.relevance.classification!=='unsuitable')&&!list.some(q=>q.relevance?.classification==='unsuitable'&&/fusiform|taper|streamlin/i.test(q.feature||''))){
+  out.unshift(assessTrait({quality:'Aerodynamics',feature:'Streamlined fusiform body contour',why:'Shark body shape is a biological reference for gradual contour transitions in water, not proof of aircraft performance.',translation:'Investigate the external body contour only.',caveat:'A water-to-air analogy; image and proposed geometry do not establish a benefit.',relevance:{classification:'exploratory',mode:'fuselage',mechanism:'Fusiform body with gradual taper',application:'Compare a body contour concept with the neutral enclosure',compatible:['swept','hybrid','multirotor'],benefit:'Investigate forward-flight drag; no benefit established.',tradeoffs:'Packaging, mass and fluid regimes differ.',validation:'Compare the baseline and adapted enclosure through appropriate engineering review.',alternative:'Keep the neutral enclosure if no benefit can be established.'}},subject));
+ }
  return out.slice(0,6);
 }
 export function canApply(q,form){return compatibleForms(q).includes(form)}

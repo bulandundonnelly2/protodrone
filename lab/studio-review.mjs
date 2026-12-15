@@ -120,9 +120,9 @@ export function studioReview(study,{studio,redraw,fill}){
     $('OwnName').classList.toggle('long',nameOf(ref).length>18);
     $('OwnLatin').textContent=ref?.scientific&&ref.scientific!==nameOf(ref)?ref.scientific:'';
     $('OwnPoint').lastElementChild.textContent=featureTitle(t);
-    $('OwnTitle').textContent=t.quality;
+    $('OwnTitle').textContent=t.feature||t.quality;
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
-    $('OwnProposal').textContent=t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
+    $('OwnProposal').textContent=(t.key&&!pathIds(t).size?'Research opportunity · not implemented in geometry. ':'')+(t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.');
     for(const [i,b] of [...gallery.children].entries())press(b,study.traits[i]===trait);
     mark();browse();redraw({reset:true});
   }
@@ -156,13 +156,13 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
     const summary=matched.length?countPaths(matched.length)+' linked'+(view.group?' · '+solids.length+' in model':''):
-      ids.size?'Feature absent':'No paths linked';
+      ids.size?'Feature absent':'Research only · no adapted geometry';
     $('Caption').textContent=status+' · '+summary;
     $('Influence').value=target;$('Percent').textContent=target+'%';
     $('Influence').disabled=base;fill($('Influence'));
     $('OwnMessage').textContent=base?'Baseline preview. Select Baseline again to restore your comparison.':
       target<100?'Preview only. Return to studio keeps your accepted design.':
-      !ids.size&&trait.key?'Open Reference & links to connect this trait to a curve.':
+      !ids.size&&trait.key?'This is an unchanged baseline for a research hypothesis, not an applied biological adaptation. Return to Studio to choose a modelled opportunity.':
       matched.length&&!solids.length&&view.group?'Sketch geometry only. Use Detail to see the linked curves.':'';
   }
 
