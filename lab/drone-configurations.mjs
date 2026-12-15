@@ -36,7 +36,7 @@ export function extraConfigurationPaths(type,id){
   // Tail anti-torque rotor is represented as a distinct conceptual symbol.
   rotor(450,603,28);
  }else if(type==='hybrid'){
-  for(const side of [-1,1]){wing(side,270,304,240,367);const x=450+side*179;beam(x,165,x,510);rotor(x,165,48);rotor(x,510,48);wing(side,445,111,456,491)}
+  for(const side of [-1,1]){wing(side,250,304,245,390);const x=450+side*155;const q=[curve([x-19,208],[x-28,260],[x-28,360],[x-19,440]),curve([x-19,440],[x-12,462],[x+12,462],[x+19,440]),curve([x+19,440],[x+28,360],[x+28,260],[x+19,208]),curve([x+19,208],[x+12,186],[x-12,186],[x-19,208])];group(q,'frame');part(q,'beam');rotor(x,208,48);rotor(x,440,48);wing(side,410,155,430,470)}
   // Forward propulsion symbol, distinct from four lift symbols.
   const p=ellipse(450,510,24,10,{visualRole:'pod',architectureSymbol:true});part([p],'pusher');
  }else if(type==='flapping'){
