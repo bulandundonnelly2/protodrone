@@ -11,6 +11,7 @@ export function adaptationFamily(q){
  const name=String(q?.source||'').toLowerCase(),r=q?.relevance||{},feature=[q?.feature,r.mechanism,r.application].join(' ').toLowerCase();
  if(/dragonfly/.test(name)&&r.mode==='internal'&&/vein|lattice|rib|cell/.test(feature))return 'dragonfly';
  if(/owl/.test(name)&&r.mode==='acoustic'&&/edge|serrat|feather/.test(feature))return 'owl';
+ if(r.mode==='fuselage'&&/teardrop|torso|body profile|body contour/.test(String(q?.feature||'').toLowerCase())&&/kingfisher/.test(name))return 'teardrop';
  if(/kingfisher/.test(name)&&r.mode==='fuselage')return 'kingfisher';
  if(/honeycomb|bee comb/.test(name)&&r.mode==='internal'&&/perforated|open cellular|cellular cover/.test(feature))return 'honeycomb';
  if(r.mode==='fuselage'&&((/shark/.test(name)&&/taper|fusiform|streamlin|spindle/.test(feature))||(/fusiform|spindle/.test(feature)&&r.mechanism&&r.validation)))return 'shark';
@@ -46,7 +47,7 @@ export const interpretationStrengths={Conservative:35,Balanced:65,Exploratory:10
 // not physical measurements or performance validation.
 export function geometryDifference(baseline,paths,family){
  const old=new Map(baseline.map(p=>[p.id,p])),fresh=new Map(paths.map(p=>[p.id,p]));
- const allowed={dragonfly:['arm','opening'],owl:['blade'],kingfisher:['hull','optic'],honeycomb:['deck','opening'],shark:['hull']}[family]||[];
+ const allowed={dragonfly:['arm','opening'],owl:['blade'],kingfisher:['hull','optic'],honeycomb:['deck','opening'],shark:['hull'],teardrop:['hull']}[family]||[];
  const changed=[],added=[],unexpected=[];let maxShift=0;
  for(const p of paths){
   const before=old.get(p.id),kind=p.lab?.kind;
@@ -57,7 +58,7 @@ export function geometryDifference(baseline,paths,family){
  for(const p of baseline)if(!fresh.has(p.id)&&!allowed.includes(p.lab?.kind))unexpected.push(p.id);
  return {changed,added,unexpected,maxShift,meaningful:!!family&&!unexpected.length&&(added.length>0||maxShift>=2)};
 }
-const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour'};
+const familyLabels={dragonfly:'Lattice arms',owl:'Leading-edge study',kingfisher:'Tapered fairing',honeycomb:'Cellular cover',shark:'Fuselage contour',teardrop:'Teardrop body curvature'};
 export function parameterLabel(q){return adaptationFamily(q)==='shark'?'Fuselage taper and length':familyLabels[adaptationFamily(q)]||'Component variation'}
 function valueFor(family,t){
  if(!t)return 0;
@@ -95,7 +96,7 @@ export function createParametricPreview(trait,id,profile={}){
  if(family==='owl')for(const p of baseline)if(p.lab.trait==='owl')p.lab.trait=null;
  function at(strength){
   const t=clamp(Number(strength)/100||0,0,1),value=valueFor(family,t);
-  let a=generate(family==='owl'?{owl:value||1e-10}:family&&family!=='shark'&&value?{[family]:value}:{});
+  let a=generate(family==='owl'?{owl:value||1e-10}:family&&!['shark','teardrop'].includes(family)&&value?{[family]:value}:{});
   if(family==='owl'&&!value)for(const p of a)if(p.lab.trait==='owl')p.lab.trait=null;
   // For a shark, reshape the existing hull's end stations only; the central
   // arm attachments, equipment and propulsion geometry stay unchanged.
@@ -104,6 +105,10 @@ export function createParametricPreview(trait,id,profile={}){
    const stations=[[5,162],[24,135],[43,91],[52,48],[53,9],[52,-33],[48,-52],[40,-94],[24,-145],[6,-188]];
    p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i),side=i<10||i===20?1:-1;
     const [x,y]=stations[j],edge=j<3?(3-j)/3:j>6?(j-6)/3:0,front=j>6;const width=clamp(Number(front?profile.frontWidth:profile.rearWidth)||0,-1,1),elongation=clamp(Number(profile.elongation)||0,-1,1),fullness=clamp(Number(profile.fullness)||0,-1,1),nose=clamp(Number(profile.nosePoint)||0,-1,1);const w=Math.max(4,x*(1+edge*(.35*width+.18*fullness-(front?.22*nose:0))));const l=y+Math.sign(y)*edge*elongation*25;return {x:v.x+(450+side*w-v.x)*t,y:v.y+(350-l-v.y)*t};});
+  }
+  if(family==='teardrop'&&t)for(const p of a)if(p.lab.kind==='hull'){
+   // Rear contour only; the nose and central attachment stations stay fixed.
+   p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i);const scale=[.55,.78,.92][j];if(scale===undefined)return v;return {x:450+(v.x-450)*(1-(1-scale)*t),y:v.y-t*[18,10,3][j]};});
   }
   const original=new Map(baseline.map(p=>[p.id,p]));
   let changed=0;
