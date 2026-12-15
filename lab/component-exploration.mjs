@@ -3,7 +3,7 @@ import {inspectConcept} from './physical-plausibility.mjs';
 const cap=(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),bounded=x=>Number.isFinite(x)?cap(x,-1,1):0,duplicate=x=>JSON.parse(JSON.stringify(x));
 export function componentTarget(trait,requested){
  const mode=trait?.relevance?.mode;
- if(mode)return ({fuselage:'body',wing:'wing',stabiliser:'tail'})[mode]||'research';
+ if(mode)return ({fuselage:'body',wing:'wing',stabiliser:'fin'})[mode]||'research';
  return ['body','wing','tail'].includes(requested)?requested:'research';
 }
 export function componentOutlineIds(paths,target){
@@ -18,7 +18,8 @@ export function componentOutlineIds(paths,target){
 }
 export function createIntegratedPreview(baseline,{trait,requested,profile={},links=[],form}){
  const target=componentTarget(trait,requested),ids=componentOutlineIds(baseline,target);
- const label={body:'Fuselage contour',wing:'Existing wing outline',tail:'Existing tail outline',research:'Research opportunity'}[target];
+ const label={body:'Fuselage contour',wing:'Existing wing outline',tail:'Existing tail outline',fin:'Dorsal stabiliser experiment',research:'Research opportunity'}[target];
+ const finId='spatial-fin-'+String(baseline[0]?.id||'body');
  function at(strength){
   const t=cap(Number(strength)||0,0,100)/100,paths=duplicate(baseline),changed=[];
   for(const p of paths){
@@ -36,8 +37,14 @@ export function createIntegratedPreview(baseline,{trait,requested,profile={},lin
     changed.push(p.id);p.inspirationKeys=[...new Set(links.filter(Boolean))];p.provenanceVersion=2;p.bioOffset=p.pts.map((q,i)=>[q.x-original[i].x,q.y-original[i].y]);
    }else p.pts=original;
   }
-  const checked=inspectConcept(paths,form),meaningful=changed.length>0;
-  return {...checked,paths,mode:meaningful?'creative':'study',difference:{changed,added:[],meaningful},label,target,studyReason:meaningful?'':target==='research'?'The selected mechanism is not represented by an existing component model.':!ids.size?'No appropriate existing component outline is available.':'No meaningful local visual change was returned.'};
+  const added=[];
+  if(target==='fin'&&form==='swept'&&t){
+   const start=370,span=65+bounded(profile.elongation)*15,height=18+t*(38+bounded(profile.fullness)*10);
+   const fin={id:finId,kind:'line',pts:[{x:450,y:start},{x:450,y:start+span*.5},{x:450,y:start+span}],weight:2.4,smooth:false,spatial:{orientation:'vertical',height,thickness:3+t*2,profile:'arched',feature:'Dorsal stabiliser'},bioLayer:true,inspirationKeys:[...new Set(links.filter(Boolean))],provenanceVersion:2};
+   if(inspectConcept([...paths,fin],form).ok){paths.push(fin);added.push(fin.id);}
+  }
+  const checked=inspectConcept(paths,form),meaningful=changed.length>0||added.length>0;
+  return {...checked,paths,mode:meaningful?'creative':'study',difference:{changed,added,meaningful},label,target,parameter:target==='fin'?{label:'Fin height',unit:' mm (concept scale)'}:null,value:target==='fin'&&added.length?Math.round(paths.at(-1).spatial.height):null,studyReason:meaningful?'':target==='research'?'The selected mechanism is not represented by an existing component model.':!ids.size?'No appropriate existing component outline is available.':'No meaningful local visual change was returned.'};
  }
  return {baseline,at,target,label};
 }
