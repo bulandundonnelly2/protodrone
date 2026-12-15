@@ -79,7 +79,7 @@ export function inspectGenerated(paths,form){
  if(paths.length!==lab.length)errors.push('Additional non-template curves need a separate engineering review.');
  return {ok:!errors.length,errors:[...new Set(errors)],warnings:['Concept geometry only; loads, mass, aerodynamic performance and flight stability are unverified.']};
 }
-export function createParametricPreview(trait,id){
+export function createParametricPreview(trait,id,profile={}){
  const family=adaptationFamily(trait),key=trait.key,ids=new Map();
  // Stable path identities across slider positions and matched baseline.
  function generate(values){
@@ -101,9 +101,9 @@ export function createParametricPreview(trait,id){
   // arm attachments, equipment and propulsion geometry stay unchanged.
   if(family==='shark'&&t)for(const p of a)if(p.lab.kind==='hull'){
    // Symmetric station pairs; keep the central equipment and arm-root stations fixed.
-   const profile=[[5,162],[24,135],[43,91],[52,48],[53,9],[52,-33],[48,-52],[40,-94],[24,-145],[6,-188]];
+   const stations=[[5,162],[24,135],[43,91],[52,48],[53,9],[52,-33],[48,-52],[40,-94],[24,-145],[6,-188]];
    p.pts=p.pts.map((v,i)=>{const j=i===20?0:Math.min(i,19-i),side=i<10||i===20?1:-1;
-    const [x,y]=profile[j];return {x:v.x+(450+side*x-v.x)*t,y:v.y+(350-y-v.y)*t};});
+    const [x,y]=stations[j],edge=j<3?(3-j)/3:j>6?(j-6)/3:0,front=j>6;const width=clamp(Number(front?profile.frontWidth:profile.rearWidth)||0,-1,1),elongation=clamp(Number(profile.elongation)||0,-1,1),fullness=clamp(Number(profile.fullness)||0,-1,1),nose=clamp(Number(profile.nosePoint)||0,-1,1);const w=Math.max(4,x*(1+edge*(.35*width+.18*fullness-(front?.22*nose:0))));const l=y+Math.sign(y)*edge*elongation*25;return {x:v.x+(450+side*w-v.x)*t,y:v.y+(350-l-v.y)*t};});
   }
   const original=new Map(baseline.map(p=>[p.id,p]));
   let changed=0;
