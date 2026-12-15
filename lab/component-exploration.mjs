@@ -3,7 +3,13 @@ import {inspectConcept} from './physical-plausibility.mjs';
 const cap=(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),bounded=x=>Number.isFinite(x)?cap(x,-1,1):0,duplicate=x=>JSON.parse(JSON.stringify(x));
 export function componentTarget(trait,requested){
  const mode=trait?.relevance?.mode;
- if(mode)return ({fuselage:'body',wing:'wing',stabiliser:'fin'})[mode]||'research';
+ if(mode==='stabiliser'){
+ const evidence=[trait.feature,trait.relevance?.mechanism,trait.description].join(' ').toLowerCase();
+ // An inertial or actively articulated mechanism is not a passive aerodynamic fin.
+ if(/inerti|counterweight|reaction mass|muscular|articulat|active tail|angular momentum/.test(evidence))return 'research';
+ return /dorsal fin|dorsal.*foil|vertical.*fin|vertical.*stabili[sz]|pectoral fin|passive.*aerodynamic.*surface/.test(evidence)?'fin':'research';
+ }
+ if(mode)return ({fuselage:'body',wing:'wing'})[mode]||'research';
  return ['body','wing','tail'].includes(requested)?requested:'research';
 }
 export function componentOutlineIds(paths,target){
