@@ -79,13 +79,23 @@ export function studioReview(study,{studio,redraw,fill}){
   }
   const accepted=version(100);
   const gallery=library.querySelector('.pd-traits');
+  // The review describes the accepted design, not the AI's candidate list.
+  const candidates=study.traits.slice();
+  const neutral={quality:'Studio design',feature:'Studio design',translation:'Inspect the accepted design in the plan or 3D view.'};
+  function refreshAppliedTraits(){
+    const liveIds=new Set(accepted.paths.map(p=>p.id));
+    const hasModel=!!accepted.group?.children.length;
+    study.traits=candidates.filter(t=>t.key&&[...pathIds(t)].some(id=>liveIds.has(id)&&(!hasModel||accepted.solidIds.has(id))));
+    library.hidden=!study.traits.length;
+  }
+  refreshAppliedTraits();
   function cards(){
     gallery.replaceChildren();
     for(const t of study.traits){
-      const item=study.refs.get(t.referenceId),n=pathIds(t).size;
+      const item=study.refs.get(t.referenceId),n=[...pathIds(t)].filter(id=>accepted.paths.some(p=>p.id===id)&&(!accepted.group?.children.length||accepted.solidIds.has(id))).length;
       const b=document.createElement('button');b.className='pd-trait';
       b.innerHTML=(item?.image?'<img src="'+esc(item.image)+'" alt="">':'')+
-        '<span><strong>'+esc(t.quality)+'</strong><small>'+esc(item?nameOf(item):'Sketch')+' · '+(n?countPaths(n):'Unlinked')+'</small></span>';
+        '<span><strong>'+esc(t.quality)+'</strong><small>'+esc(item?nameOf(item):'Sketch')+' · '+countPaths(n)+'</small></span>';
       b.title=[t.quality,t.feature].filter(Boolean).join(' · ');
       b.onclick=()=>{choose(t);if(matchMedia('(max-width:740px)').matches)source.scrollIntoView({block:'start'})};
       press(b,t===trait);gallery.append(b);
@@ -116,13 +126,15 @@ export function studioReview(study,{studio,redraw,fill}){
     if(ref?.image){if(photo.getAttribute('src')!==ref.image)photo.src=ref.image}
     else photo.removeAttribute('src');
     photo.hidden=!ref?.image;photo.alt=nameOf(ref);$('OwnFull').hidden=!ref?.image;
-    $('OwnName').textContent=nameOf(ref);
-    $('OwnName').classList.toggle('long',nameOf(ref).length>18);
+    $('OwnName').textContent=t.key?nameOf(ref):'Studio design';
+    $('OwnName').classList.toggle('long',t.key&&nameOf(ref).length>18);
     $('OwnLatin').textContent=ref?.scientific&&ref.scientific!==nameOf(ref)?ref.scientific:'';
     $('OwnPoint').lastElementChild.textContent=featureTitle(t);
     $('OwnTitle').textContent=t.feature||t.quality;
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
-    $('OwnProposal').textContent=(t.key&&!pathIds(t).size?'Research opportunity · not implemented in geometry. ':'')+(t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.');
+    $('OwnProposal').textContent=t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
+    $('Connect').hidden=!t.key;
+    $('OwnControl').hidden=!t.key||!comparisonModel.enabled;
     for(const [i,b] of [...gallery.children].entries())press(b,study.traits[i]===trait);
     mark();browse();redraw({reset:true});
   }
@@ -160,13 +172,12 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
     const summary=matched.length?countPaths(matched.length)+' linked'+(view.group?' · '+solids.length+' in model':''):
-      ids.size?'Feature absent':'Research only · no adapted geometry';
+      ids.size?'Feature absent in preview':'Accepted design';
     $('Caption').textContent=status+' · '+summary;
     $('Influence').value=target;$('Percent').textContent=target+'%';
     $('Influence').disabled=base;fill($('Influence'));
     $('OwnMessage').textContent=base?'Baseline preview. Select Baseline again to restore your comparison.':
       target<100?'Preview only. Return to studio keeps your accepted design.':
-      !ids.size&&trait.key?'This characteristic has not been applied. Other adaptations remain visible. Return to Studio to choose a modelled opportunity.':
       matched.length&&!solids.length&&view.group?'Sketch geometry only. Use Detail to see the linked curves.':'';
   }
 
@@ -251,7 +262,9 @@ export function studioReview(study,{studio,redraw,fill}){
     refresh();
     $('SaveLinks').onclick=()=>{
       study.link(trait.key,chosen);trait.manualPathIds=[...chosen];
-      cards();redraw({planOnly:true});dialog.close();
+      refreshAppliedTraits();cards();
+      if(!study.traits.includes(trait))choose(study.traits[0]||neutral);
+      redraw({planOnly:true});dialog.close();
     };
   }
   function flush(){
@@ -287,7 +300,7 @@ export function studioReview(study,{studio,redraw,fill}){
     const linked=t=>pathIds(t).size;
     const solid=t=>[...pathIds(t)].some(id=>accepted.solidIds.has(id));
     const focus=study.traits.find(t=>t.key===study.lensKey&&linked(t))||
-      study.traits.find(solid)||study.traits.find(linked)||study.traits[0];
+      study.traits.find(solid)||study.traits.find(linked)||study.traits[0]||neutral;
     cards();choose(focus);
     // The Studio may still be visible during the hash change. Wait for the
     // first lab layout before bringing the active reference into the strip.
