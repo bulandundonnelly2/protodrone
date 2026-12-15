@@ -11,6 +11,7 @@ export function adaptationFamily(q){
  const name=String(q?.source||'').toLowerCase(),r=q?.relevance||{},feature=[q?.feature,r.mechanism,r.application].join(' ').toLowerCase();
  if(/dragonfly/.test(name)&&r.mode==='internal'&&/vein|lattice|rib|cell/.test(feature))return 'dragonfly';
  if(/owl/.test(name)&&r.mode==='acoustic'&&/edge|serrat|feather/.test(feature))return 'owl';
+ if(r.mode==='acoustic'&&/serrat|comb.like leading edge|leading.edge teeth/.test(feature))return 'owl';
  if(r.mode==='fuselage'&&/teardrop|torso|body profile|body contour/.test(String(q?.feature||'').toLowerCase())&&/kingfisher/.test(name))return 'teardrop';
  if(/kingfisher/.test(name)&&r.mode==='fuselage')return 'kingfisher';
  if(/honeycomb|bee comb/.test(name)&&r.mode==='internal'&&/perforated|open cellular|cellular cover/.test(feature))return 'honeycomb';
