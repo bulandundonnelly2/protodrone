@@ -141,7 +141,11 @@ export function studioReview(study,{studio,redraw,fill}){
     if(two){
       viewer?.release();
       $('Blueprint').innerHTML=planView(view,highlighted?ids:new Set(),{detail});
-    }else viewer.setStudio(view.group,ids,detail,tint,components);
+    }else {
+      const feature=String(trait.feature||'').toLowerCase(),end=/teardrop|torso/.test(feature)?'rear':/bill|beak|nose/.test(feature)?'nose':null;
+      const regionIds=new Set(matched.filter(p=>p.lab?.kind==='hull'||p.surfaceRole==='body').map(p=>p.id));
+      viewer.setStudio(view.group,ids,detail,tint,components,{region:end&&regionIds.size?{end,ids:regionIds}:null});
+    }
     $('Model').hidden=two;$('Blueprint').hidden=!two;
     document.querySelector('.pd-zoom').hidden=two;
     for(const [k,v] of cache)if(k!==100&&k!==0&&k!==target){v.dispose?.();cache.delete(k)}
@@ -162,7 +166,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Influence').disabled=base;fill($('Influence'));
     $('OwnMessage').textContent=base?'Baseline preview. Select Baseline again to restore your comparison.':
       target<100?'Preview only. Return to studio keeps your accepted design.':
-      !ids.size&&trait.key?'This is an unchanged baseline for a research hypothesis, not an applied biological adaptation. Return to Studio to choose a modelled opportunity.':
+      !ids.size&&trait.key?'This characteristic has not been applied. Other adaptations remain visible. Return to Studio to choose a modelled opportunity.':
       matched.length&&!solids.length&&view.group?'Sketch geometry only. Use Detail to see the linked curves.':'';
   }
 
