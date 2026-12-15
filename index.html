@@ -693,7 +693,7 @@ function droneScaffold(type){
 
 function canAcceptPreview(v,list,comparison){
  if(!v?.physics||!list.length||comparison==='baseline')return false;
- try{projectGeometry(list)}catch{return false}
+ try{projectGeometry(list)}catch(e){v.acceptanceError=e.message;return false}v.acceptanceError='';
  return v.physics.ok&&inspectGenerated(list,v.form).ok;
 }
 function refreshCreativePreview(v){
@@ -709,7 +709,7 @@ function refreshCreativePreview(v){
  if(applied&&comparison==='difference')for(const p of v.scaffold.filter(p=>ids.has(p.id)))$('aiGhost').append(shape({...p,weight:1.8},'#7c9cb5',true));
  $('applySketch').toggleAttribute('data-review',!!proposed.length);
  $('applySketch').disabled=!canAcceptPreview(v,proposed,applied?comparison:'adapted');
- $('applySketch').textContent=!applied?'Accept research draft':checked.ok?'Accept sketch':'Review required';
+ $('applySketch').textContent=!applied?'Accept research draft':checked.ok?'Accept sketch':'Review required';if(v.acceptanceError){panel.toggleAttribute('data-blocked',true);panel.append(node('span','Cannot accept sketch: '+v.acceptanceError));}
  $('dismissSketch').disabled=!proposed.length;
  $('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;
  $('status').textContent=applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
@@ -743,7 +743,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  if(explore){
  const compatible=!chosen.length||canApply(chosen[0],form);
  const q=chosen[0],family=adaptationFamily(q),known=compatible&&form==='multirotor'&&hasReleasedModel(q,form);
- let component=known?createParametricPreview({...q,key:lensId(q)},id,j.visualProfile):createIntegratedPreview(droneScaffold(form),{trait:compatible?q:{relevance:{mode:'review'}},requested:j.componentTarget,profile:j.visualProfile,links:q?[lensId(q)]:visuals.filter((_,i)=>(j.componentLinks||[]).includes('V'+i)).map(lensId),form});
+ let component=known?createParametricPreview({...q,key:lensId(q)},id,j.visualProfile):createIntegratedPreview(droneScaffold(form),{trait:compatible?q:{relevance:{mode:'review'}},requested:j.componentTarget,profile:j.visualProfile,allocateId:id,links:q?[lensId(q)]:visuals.filter((_,i)=>(j.componentLinks||[]).includes('V'+i)).map(lensId),form});
  if(chosen.length>1&&form==='multirotor'){
  const supported=chosen.filter(trait=>canApply(trait,form)&&hasReleasedModel(trait,form)),studies=supported.map(trait=>({trait,preview:createParametricPreview({...trait,key:lensId(trait)},id,j.visualProfile)}));
  const base=studies[0]?.preview.baseline||component.baseline;
@@ -759,7 +759,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  const paths=[...merged.values()],checked=inspectGenerated(paths,form),changed=[...used].filter(k=>originals.has(k)).map(k=>merged.get(k).id),added=[...used].filter(k=>!originals.has(k)).map(k=>merged.get(k).id);
  return {...checked,paths,mode:applied.length?'creative':'study',difference:{changed,added,meaningful:!!applied.length},label:applied.join(' + ')||'Research study',studyReason:unmodelled.length?'Not modelled: '+unmodelled.join('; '):''};}};
  }
- if(chosen.length>1&&form!=='multirotor'){const base=component.baseline;component={baseline:base,target:'combined',at(strength){let paths=base,changed=[],added=[],applied=[],unmodelled=[];for(const trait of chosen){if(!canApply(trait,form)){unmodelled.push(trait.feature);continue;}const result=createIntegratedPreview(paths,{trait,profile:j.visualProfile,links:[lensId(trait)],form}).at(strength);if(result.ok&&result.difference.meaningful){paths=result.paths;changed.push(...result.difference.changed);added.push(...result.difference.added);applied.push(trait.feature);}else unmodelled.push(trait.feature);}const checked=inspectGenerated(paths,form);return {...checked,paths,mode:applied.length?'creative':'study',difference:{changed:[...new Set(changed)],added:[...new Set(added)],meaningful:!!applied.length},label:applied.join(' + ')||'Research study',studyReason:unmodelled.length?'Not modelled: '+unmodelled.join('; '):''};}};}
+ if(chosen.length>1&&form!=='multirotor'){const base=component.baseline,featureIds=new Map();component={baseline:base,target:'combined',at(strength){let paths=base,changed=[],added=[],applied=[],unmodelled=[];for(const trait of chosen){if(!canApply(trait,form)){unmodelled.push(trait.feature);continue;}const result=createIntegratedPreview(paths,{trait,profile:j.visualProfile,links:[lensId(trait)],form,allocateId:()=>{const key=lensId(trait);if(!featureIds.has(key))featureIds.set(key,id());return featureIds.get(key);}}).at(strength);if(result.ok&&result.difference.meaningful){paths=result.paths;changed.push(...result.difference.changed);added.push(...result.difference.added);applied.push(trait.feature);}else unmodelled.push(trait.feature);}const checked=inspectGenerated(paths,form);return {...checked,paths,mode:applied.length?'creative':'study',difference:{changed:[...new Set(changed)],added:[...new Set(added)],meaningful:!!applied.length},label:applied.join(' + ')||'Research study',studyReason:unmodelled.length?'Not modelled: '+unmodelled.join('; '):''};}};}
  const scaffold=component.baseline;
  visualPreview={creative:true,component,scaffold,base:scaffold,visuals,qualities:chosen,topic,form,purpose:currentPurpose(),direction:{...clone(dir),form},application:(known?'Reference Lab component study.':j.application||'Explore the selected component.')+'\nVisual concept only; no flight-performance validation.'};
  $('adaptationComparison').value='adapted';
