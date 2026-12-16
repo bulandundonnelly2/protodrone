@@ -82,10 +82,30 @@ export function studioReview(study,{studio,redraw,fill}){
   // The review describes the accepted design, not the AI's candidate list.
   const candidates=study.traits.slice();
   const neutral={quality:'Studio design',feature:'Studio design',translation:'Inspect the accepted design in the plan or 3D view.'};
+  // A linked hull is not proof of a rendered finish. Match the exact trait
+  // to its finish recipe and check that the actual mesh has material evidence.
+  function finishSpecs(t,view=accepted){
+    return view.paths.flatMap(p=>(p.finishAdaptations||[p.finishAdaptation]).filter(s=>s?.keys?.includes(t.key)&&Number(s.strength)>0).map(s=>({id:p.id,s})));
+  }
+  function finishIntent(t){
+    return finishSpecs(t).length>0||/countershad|two.tone|colour contrast|color contrast|spotted|spot distribution|camouflage|riblet|denticle|micro.groov|micro.textur|matte|surface texture/i.test([t.quality,t.feature,t.translation].join(' '));
+  }
+  function renderedFinish(t){
+    const specs=finishSpecs(t);
+    return specs.some(({id,s})=>accepted.group?.children.some(m=>{
+      if(!m.isMesh||m.userData.fitting||!m.userData.sourceIds?.includes(id))return false;
+      const mat=m.material,colors=m.geometry?.attributes?.color;
+      if(s.kind==='matte')return Number(mat?.roughness)>.65;
+      if(!mat?.vertexColors||!colors||colors.count<2)return false;
+      let lo=Infinity,hi=-Infinity;
+      for(let i=0;i<colors.count;i++){const v=.2126*colors.getX(i)+.7152*colors.getY(i)+.0722*colors.getZ(i);lo=Math.min(lo,v);hi=Math.max(hi,v);}
+      return hi-lo>.035;
+    }));
+  }
   function refreshAppliedTraits(){
     const liveIds=new Set(accepted.paths.map(p=>p.id));
     const hasModel=!!accepted.group?.children.length;
-    study.traits=candidates.filter(t=>t.key&&[...pathIds(t)].some(id=>liveIds.has(id)&&(!hasModel||accepted.solidIds.has(id))));
+    study.traits=candidates.filter(t=>t.key&&(finishIntent(t)?renderedFinish(t):[...pathIds(t)].some(id=>liveIds.has(id)&&(!hasModel||accepted.solidIds.has(id)))));
     library.hidden=!study.traits.length;
   }
   refreshAppliedTraits();
@@ -130,7 +150,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('OwnName').classList.toggle('long',t.key&&nameOf(ref).length>18);
     $('OwnLatin').textContent=ref?.scientific&&ref.scientific!==nameOf(ref)?ref.scientific:'';
     $('OwnPoint').lastElementChild.textContent=featureTitle(t);
-    $('OwnTitle').textContent=t.feature||t.quality;
+    $('OwnTitle').textContent=finishIntent(t)?t.quality:t.feature||t.quality;
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
     $('OwnProposal').textContent=t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
     $('Connect').hidden=!t.key;
@@ -147,7 +167,7 @@ export function studioReview(study,{studio,redraw,fill}){
     detail=detail&&matched.length>0;
     const canOrbit=!lost&&!!viewer&&!!view.group?.children.length;
     const two=showPlan||!canOrbit||(detail&&!solids.length);
-    const highlighted=tint||detail;
+    const finish=finishIntent(trait),highlighted=!finish&&(tint||detail);
     partsButton.hidden=two||!hasParts(view.group);
     press(partsButton,components);
     if(two){
@@ -156,7 +176,7 @@ export function studioReview(study,{studio,redraw,fill}){
     }else {
       const feature=String(trait.feature||'').toLowerCase(),end=/teardrop|torso/.test(feature)?'rear':/bill|beak|nose/.test(feature)?'nose':null;
       const regionIds=new Set(matched.filter(p=>p.lab?.kind==='hull'||p.surfaceRole==='body').map(p=>p.id));
-      viewer.setStudio(view.group,ids,detail,tint,components,{region:end&&regionIds.size?{end,ids:regionIds}:null});
+      viewer.setStudio(view.group,ids,detail,highlighted,components,{region:!finish&&end&&regionIds.size?{end,ids:regionIds}:null});
     }
     $('Model').hidden=two;$('Blueprint').hidden=!two;
     document.querySelector('.pd-zoom').hidden=two;
@@ -167,7 +187,8 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Detail').title=matched.length?'Isolate the linked geometry':'Use Reference & links to link a path';
     $('Baseline').disabled=!comparisonModel.enabled;
     $('Baseline').title=comparisonModel.explanation;
-    $('Tint').disabled=!matched.length||detail;
+    $('Tint').disabled=finish||!matched.length||detail;
+    $('Tint').title=finish?'Actual material shown without green highlighting':'Highlight linked geometry';
     press($('Tint'),highlighted&&matched.length>0);
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
@@ -178,6 +199,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Influence').disabled=base;fill($('Influence'));
     $('OwnMessage').textContent=base?'Baseline preview. Select Baseline again to restore your comparison.':
       target<100?'Preview only. Return to studio keeps your accepted design.':
+      finish?(two?'Switch to 3D to inspect the actual surface finish.':'Actual surface finish shown. Rotate the model to inspect all sides; green highlighting is disabled for this trait.'):
       matched.length&&!solids.length&&view.group?'Sketch geometry only. Use Detail to see the linked curves.':'';
   }
 
