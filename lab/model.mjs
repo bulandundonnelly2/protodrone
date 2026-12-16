@@ -45,7 +45,7 @@ export function buildAirframe(T, group, paths) {
     sources=[p.id];
     const q=openPoints(p),[x,y]=centre(q);
     const active=!!p.lab.trait;
-    const morphology=p.morphology?.kind, influence=Math.max(0,Math.min(1,p.morphology?.strength||0)),faceted=morphology==='faceted'?influence:0;
+    const morphology=p.morphology?.kind, depth=p.morphology?.depth||0, influence=Math.max(0,Math.min(1,p.morphology?.strength||0)),faceted=morphology==='faceted'?influence:0;
     const scale=Math.min(3,Math.max(.1,Number(p.partScale)||1));
     const rotation=-(Number(p.partAngle)||0)*Math.PI/180;
     if(label==='shaft' && q.length===2){
@@ -60,7 +60,15 @@ export function buildAirframe(T, group, paths) {
       });
       if(q.length<3)continue;
       if(label==='arm'){
-        slab(q,-6,12,active ? lime : alu,.6,cuts);
+        if(influence>0&&!cuts.length&&q.length===8){
+          // A sculpted arm loft, not a flat rectangle. Preserve root and motor seats.
+          const vertices=[],indices=[],pairs=[[0,7],[1,6],[2,5],[3,4]],ridge={arched:16,slender:5,rounded:17,faceted:13,broad:7,swept:7,segmented:14}[morphology]||9;
+          for(let j=0;j<4;j++){const [a,b]=pairs[j].map(i=>q[i]);const middle=j===1||j===2,peak=6+(middle?(ridge*(1+depth*.25)-6)*influence:0);
+            for(const [f,z] of [[0,-6],[1,-6],[1,6],[.5,peak],[0,6]])vertices.push(a[0]*(1-f)+b[0]*f,a[1]*(1-f)+b[1]*f,z);}
+          for(let j=0;j<3;j++)for(let k=0;k<5;k++){const a=j*5+k,b=j*5+(k+1)%5,c=b+5,d=a+5;indices.push(a,b,c,a,c,d);}
+          for(let k=1;k<4;k++)indices.push(0,k+1,k,15,15+k,16+k);
+          const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();put(g,active?lime:alu);
+        }else slab(q,-6,12,active ? lime : alu,.6,cuts);
         slab(q,-9,3,ink,.18,cuts);
       }else{
         slab(shift(q,1.06),26,4,ink);
@@ -120,7 +128,7 @@ export function buildAirframe(T, group, paths) {
           for(let j=0;j<=N;j++){
             const f=j/N, dz=(z1-z0)*(.87+.13*Math.cos((f-.5)*Math.PI));
             const edge=(f-.5)*k, cap=1-Math.pow(Math.abs(2*f-1),7)*.14;
-            const neutral=dz*cap,edgeValue=Math.abs(2*f-1),shape=morphology==='faceted'?(z1-z0)*(1-.76*edgeValue):morphology==='rounded'?(z1-z0)*(.38+.98*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='slender'?(z1-z0)*(.38+.38*Math.sqrt(Math.max(0,1-edgeValue**2))):neutral;
+            const neutral=dz*cap,edgeValue=Math.abs(2*f-1),shape=morphology==='faceted'?(z1-z0)*(1-.76*edgeValue):morphology==='rounded'?(z1-z0)*(.38+.98*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='slender'?(z1-z0)*(.38+.38*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='arched'?(z1-z0)*(.55+(.48+.36*Math.exp(-((i-6)**2)/5))*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='broad'?(z1-z0)*(.48+.34*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='segmented'?neutral*(.82+.18*Math.cos(i*Math.PI/2)**2):neutral;
             const deckSafe=Math.max(0,1-edgeValue*2)*(i>=3&&i<=6&&z1>z0?1:0),blend=influence*(1-deckSafe);
             const high=(neutral*(1-blend)+shape*blend)*(i===0?.66:i>6 ? 1-(i-6)*.235:1);
             vertices.push((ax+bx)/2+(ax-bx)*edge,(ay+by)/2+(ay-by)*edge,z0+high);

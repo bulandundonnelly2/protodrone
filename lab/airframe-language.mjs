@@ -1,0 +1,180 @@
+// Integrated visual form language, deliberately independent of functional claims.
+// Modify existing editable outlines only; never move rotor centres or mounting ends.
+import {inspectConcept,sampleConceptPath} from './physical-plausibility.mjs';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const bounded=x=>Number.isFinite(x)?clamp(x,-1,1):0;
+const keys=['elongation','width','sweep','depth','bend'];
+const families=['arched','slender','rounded','faceted','broad','swept','segmented'];
+const names={arched:'Arched, tapered',slender:'Slender, flowing',rounded:'Rounded, compact',faceted:'Angular, faceted',broad:'Broad, flattened',swept:'Sweeping, tapered',segmented:'Waisted, segmented'};
+const evidence=v=>[v?.quality,v?.feature,v?.description].filter(Boolean).join(' ').toLowerCase();
+export function inferredLanguage(v){
+ const e=evidence(v);
+ // The visible feature itself must be macro-scale; don't turn spots, a probe,
+ // skin or microscopic relief into an entire aircraft architecture.
+ if(/macro[- ]?scale.*(faceted|angular|fold)|faceted planar|polygonal planar|folded geometric|creased planar|angular geometry/.test(e))return 'faceted';
+ if(/texture|surface finish|rosette|microscopic|riblet|papilla|nodule|pigment|iridescen|spine|needle|probe|suction cup|antenna/.test(e)&&!/torso|body silhouette|body proportions|wing shape|overall form/.test(e))return '';
+ if(/arched (thoracic|torso|back|body|profile)|muscular torso|torso proportions|tapering.*abdominal|arched.*taper|arched dorsal/.test(e))return 'arched';
+ if(/fusiform|spindle[- ]?shaped|streamlin|tear[- ]?drop|slender (body|torso|profile|form)|elongated (body|torso|profile|form)|tapered (body|torso|profile|form)|tapering (body|torso|profile)/.test(e))return 'slender';
+ if(/hemispher|globular|bulbous|domed|spherical|rounded (volume|body|shape|mass|profile)|dome[- ]shaped/.test(e))return 'rounded';
+ if(/broad (wing|fin|body|leaf)|paddle[- ]shaped|disc[- ]shaped|elliptical wing|flattened (body|form|profile)|wide (wing|fin|body)/.test(e))return 'broad';
+ if(/swept[- ]back|swept wing|crescent[- ]shaped|triangular wing|delta wing|tapered wing|long sweeping/.test(e))return 'swept';
+ if(/segmented (body|limb|stem|structure)|repeated waists|tapered.*nodes|jointed.*segments|alternating.*cross.section/.test(e)&&!/active|actuat|inertial/.test(e))return 'segmented';
+ return '';
+}
+function macroEligible(v){
+ const e=evidence(v);
+ if(/texture|finish|rosette|microscopic|riblet|papilla|nodule|pigment|iridescen|spine|needle|probe|suction cup|antenna|active|inertial|actuat/.test(e)&&!/torso|body silhouette|body proportions|wing shape|overall form/.test(e))return false;
+ return /body|torso|wing|fin|limb|profile|outline|silhouette|volume|proportion|taper|curvature|geometry|planform|overall form|cross.section|shell|petal|contour/.test(e);
+}
+export function chooseFormLanguage(proposed,traits,linkMap,lensId){
+ const list=traits.map(v=>({v,kind:inferredLanguage(v),eligible:macroEligible(v),key:lensId(v)}));
+ const requested=list.find(x=>x.key===linkMap.get(proposed?.linkId)&&(x.kind||x.eligible));
+ const validPlan=requested&&families.includes(proposed?.family);
+ const item=(validPlan?requested:null)||list.find(x=>x.kind)||list.find(x=>x.eligible&&/silhouette|overall form|body proportions|body shape|torso shape|wing shape|wing planform/.test(evidence(x.v)));
+ if(!item)return null;
+ // Explicit observed shape overrides a contradictory model family, but the
+ // model can choose a family for unfamiliar eligible macro geometry.
+ const family=item.kind||(validPlan?proposed.family:'arched');
+ const ai=validPlan?Object.fromEntries(keys.map(k=>[k,bounded(proposed[k])])):{};
+ return {family,key:item.key,label:item.v.quality||item.v.feature||names[family],...Object.fromEntries(keys.map(k=>[k,ai[k]||0]))};
+}
+const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+const mid=(a,b)=>mix(a,b,.5);
+const xy=(x,y)=>({x,y});
+const groups=(paths,role)=>{const g=new Map();for(const p of paths)if(p.surfaceRole===role&&p.surfaceGroup){const a=g.get(p.surfaceGroup)||[];a.push(p);g.set(p.surfaceGroup,a);}return [...g.values()].map(a=>a.sort((a,b)=>a.surfaceOrder-b.surfaceOrder));};
+export function prepareLanguagePaths(paths){
+ // Add paired editable mid-span stations to lab arms on BOTH sides of the
+ // baseline comparison. Interpolate earlier offsets as well.
+ return paths.map(p=>{
+  if(p.lab?.kind!=='arm'||p.pts.length!==7)return p;
+  const v=p.pts,pts=[v[0],mid(v[0],v[1]),v[1],v[2],v[3],v[4],mid(v[4],v[5]),v[5],v[6]];
+  const d=p.bioOffset;
+  return {...p,pts,...(d?.length===7?{bioOffset:[d[0],d[0].map((x,i)=>(x+d[1][i])*.5),d[1],d[2],d[3],d[4],d[4].map((x,i)=>(x+d[5][i])*.5),d[5],d[6]]}:{})};
+ });
+}
+// Wide body shoulders, length, front/rear profiles; these are arbitrary
+// concept drawing proportions, not engineering dimensions.
+const bodySpec={
+ arched:[1.68,.58,.20,.10],slender:[.85,.55,.42,.20],rounded:[1.72,1.52,-.20,-.09],
+ faceted:[1.35,.62,.13,.09],broad:[1.92,1.28,-.09,-.03],swept:[1.25,.53,.30,.14],segmented:[1.58,.75,.05,.09]
+};
+// Explicit distinct wing silhouettes, anchored at both root endpoints.
+// Values: span, tip chord station, two leading & two trailing Bézier handles.
+const wingSpec={
+ arched:[1.08,.74,[.23,-.34],[.75,-.22],[.98,1.14],[.32,1.40]],
+ slender:[1.20,.60,[.36,.11],[.78,.32],[.92,.77],[.32,.84]],
+ rounded:[.86,.44,[.16,-.48],[1.12,-.37],[1.14,1.36],[.21,1.48]],
+ faceted:[.98,1.10,[.25,.06],[.74,.70],[.85,1.18],[.38,1.14]],
+ broad:[1.14,.34,[.29,-.39],[1.04,-.30],[1.05,1.25],[.40,1.48]],
+ swept:[1.24,1.24,[.34,.08],[.77,.76],[.88,1.44],[.30,1.12]],
+ segmented:[1.04,.70,[.27,-.13],[.86,.23],[.94,1.24],[.47,1.04]]
+};
+const armSpec={arched:[19,15],slender:[-11,-8],rounded:[7,23],faceted:[-18,8],broad:[-3,27],swept:[-23,-5],segmented:[13,10]};
+function bodyTargets(paths,style,form){
+ const [frontW,rearW,frontL,rearL]=bodySpec[style.family],out=new Map();
+ const generic=paths.filter(p=>p.surfaceRole==='body'&&p.kind==='bezier'),lab=paths.filter(p=>p.lab?.kind==='hull');
+ for(const path of generic){
+  const all=generic.flatMap(p=>p.pts),cx=(Math.min(...all.map(q=>q.x))+Math.max(...all.map(q=>q.x)))*.5,front=Math.min(...all.map(q=>q.y)),rear=Math.max(...all.map(q=>q.y));
+  const len=rear-front||1;
+  const pts=path.pts.map(q=>{
+   const u=clamp((q.y-front)/len,0,1),w=clamp(frontW*(1-u)+rearW*u+style.width*.22,.48,2.2);
+   // Inboard wing/arm and equipment attachment area must not shrink.
+   const attach=(u>=.24&&u<=.73),safe=attach||form==='multirotor'?Math.max(1,w):w;
+   // Strong width variation at the shoulders and rear fairing. Preserve central
+   // root stations while permitting outward volume.
+   const f=u<.5?frontL+style.elongation*.15:rearL+style.elongation*.10;
+   const weight=u<.24?(.24-u)/.24:u>.78?(u-.78)/.22:0;
+   let y=q.y+(u<.5?-1:1)*len*f*weight;
+   // Never pull the aft end ahead of the original pusher-mount zone.
+   if(u>.78&&rearL<0)y=Math.max(q.y-17,y);
+   return xy(clamp(cx+(q.x-cx)*safe,15,885),clamp(y,15,685));
+  });
+  out.set(path.id,pts);
+ }
+ for(const p of lab){
+  if(p.pts.length!==21)continue;
+  const pts=p.pts.map((q,i)=>{
+   const j=i===20?0:Math.min(i,19-i),u=j/9;
+   // Fix the equipment/deck and arm-root stations; reshape both end lobes.
+   const edge=j<3?(3-j)/3:j>6?(j-6)/3:0;
+   const w=(rearW*(1-u)+frontW*u+style.width*.19);
+   return xy(450+(q.x-450)*(1+edge*(w-1)),clamp(q.y+(j<3?-1:1)*edge*(j<3?rearL:frontL)*120+Math.sign(j-4.5)*edge*style.elongation*18,15,685));
+  });
+  out.set(p.id,pts);
+ }
+ return out;
+}
+function wingTargets(paths,style,form){
+ const out=new Map();
+ if(!['swept','flapping','hybrid'].includes(form))return out;
+ const wings=groups(paths,'shell').filter(g=>g.length===3&&g.every(p=>p.kind==='bezier'&&p.pts.length===4)),width=g=>Math.abs(g[0].pts[3].x-g[0].pts[0].x),max=Math.max(0,...wings.map(width));
+ const [span,tipY,la,lb,ta,tb]=wingSpec[style.family];
+ for(const g of wings.filter(g=>width(g)>=max*.72)){
+  const [lead,trail,root]=g,a=lead.pts[0],b=trail.pts[3],tip=lead.pts[3],side=Math.sign(tip.x-a.x)||1;
+  const S=clamp(Math.abs(tip.x-a.x)*(span+style.elongation*.13),70,Math.min(405,side>0?885-a.x:a.x-15)),C=b.y-a.y;
+  const point=([x,y])=>xy(clamp(a.x+side*S*x,15,885),clamp(a.y+C*(y+style.sweep*.23*x),15,685));
+  const tipPoint=point([1,tipY]);
+  out.set(lead.id,[a,point(la),point(lb),tipPoint]);
+  out.set(trail.id,[tipPoint,point(ta),point(tb),b]);
+  out.set(root.id,root.pts);
+ }
+ return out;
+}
+function armTargets(paths,style){
+ const out=new Map(),[bend,wide]=armSpec[style.family],amplitude=bend+style.bend*12,width=wide+style.width*8;
+ const normal=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;return {x:-dy/L,y:dx/L};};
+ const shifted=(q,n,amount)=>xy(q.x+n.x*amount,q.y+n.y*amount);
+ for(const g of groups(paths,'frame')){
+  if(g.length!==2||g.some(p=>p.surfaceJoin!=='strip'||p.pts.length<3))continue;
+  const [a,b]=g,c0=mid(a.pts[0],b.pts[0]),c1=mid(a.pts.at(-1),b.pts.at(-1)),n=normal(c0,c1);
+  const sign=Math.sign((a.pts[0].x-b.pts[0].x)*n.x+(a.pts[0].y-b.pts[0].y)*n.y)||1;
+  // Bend left and right arms as mirrored partners.
+  const mirror=Math.sign(c1.x-450)||1;
+  for(const [p,s] of [[a,sign],[b,-sign]])out.set(p.id,p.pts.map((q,i)=>i===0||i===p.pts.length-1?q:shifted(q,n,amplitude*mirror+s*width*.5)));
+ }
+ const cuts=new Set(paths.filter(p=>p.lab?.kind==='opening').map(p=>p.lab.part));
+ for(const p of paths.filter(p=>p.lab?.kind==='arm'&&p.pts.length===9&&!cuts.has(p.lab.part))){
+  const v=p.pts,a=mid(v[0],v[7]),b=mid(v[3],v[4]),n=normal(a,b),side=Math.sign((v[0].x-v[7].x)*n.x+(v[0].y-v[7].y)*n.y)||1,mirror=Math.sign(b.x-450)||1;
+  out.set(p.id,v.map((q,i)=>i===1?shifted(q,n,amplitude*mirror+side*width*.5):i===6?shifted(q,n,amplitude*mirror-side*width*.5):q));
+ }
+ return out;
+}
+function shellTargets(paths,style,form){
+ const out=new Map();if(form!=='enclosed')return out;
+ // Maintain duct opening footprints and solid enclosure edge positions. Vary the
+ // outer handles only; checked containment is evaluated below.
+ const s=bodySpec[style.family],stretch=(s[0]-1)*.22+style.width*.07;
+ for(const p of paths.filter(p=>p.surfaceRole==='shell'&&p.kind==='bezier'&&p.pts.length===4)){
+  out.set(p.id,p.pts.map((q,i)=>i===0||i===3?q:xy(clamp(q.x+(q.x-450)*stretch,15,885),clamp(q.y+(q.y-350)*(.12*style.elongation),15,685))));
+ }
+ return out;
+}
+const contained=(p,poly)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[u,v]=poly[j];if((b>p[1])!==(v>p[1])&&p[0]<(u-a)*(p[1]-b)/(v-b)+a)hit=!hit;}return hit;};
+function ductCoverage(paths){
+ const shells=groups(paths,'shell').map(g=>g.flatMap(sampleConceptPath));
+ return paths.filter(p=>p.kind==='ellipse'&&p.visualRole==='ring').map(p=>sampleConceptPath(p).filter(q=>shells.some(poly=>contained(q,poly))).length);
+}
+export function airframeLanguagePreview(base,{style,form,strength=100,inspect=inspectConcept}){
+ const t=clamp(Number(strength)||0,0,100)/100;
+ if(!t||!style||!families.includes(style.family))return {...inspect(base,form),paths:base,label:'',studyReason:'',difference:{changed:[],added:[],meaningful:false}};
+ let paths=base,changed=[],labels=[],omitted=[];
+ const apply=(target,make)=>{
+  const targets=make(paths,style,form);if(!targets.size)return;
+  for(const factor of [1,.8,.6,.4,.2]){
+   const amount=t*factor,ids=[];
+   const draft=paths.map(p=>{
+    const q=targets.get(p.id);if(!q||q.length!==p.pts.length)return p;
+    const pts=p.pts.map((v,i)=>mix(v,q[i],amount));
+    const delta=pts.map((v,i)=>[v.x-p.pts[i].x,v.y-p.pts[i].y]);
+    ids.push(p.id);
+    return {...p,pts,morphology:{kind:style.family,strength:amount,depth:bounded(style.depth),keys:[style.key]},inspirationKeys:[...new Set([...(p.inspirationKeys||[]),style.key])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
+   });
+   if(form==='enclosed'&&target==='enclosure'){const before=ductCoverage(paths),after=ductCoverage(draft);if(before.some((n,i)=>after[i]<n-1))continue;}
+   if(inspect(draft,form).ok){paths=draft;changed.push(...ids);labels.push(target+(factor<1?' (reduced)':''));return;}
+  }
+  omitted.push(target);
+ };
+ apply('fuselage',bodyTargets);apply('wings',wingTargets);apply('frame arms',armTargets);apply('enclosure',shellTargets);
+ const valid=inspect(paths,form);
+ return {...valid,paths,label:labels.length?names[style.family]+' visual form language · '+labels.join(', '):'',studyReason:omitted.length?'Form language not applied to '+omitted.join(', ')+' to maintain concept connections.':'',difference:{changed:[...new Set(changed)],added:[],meaningful:!!changed.length}};
+}

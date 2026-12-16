@@ -237,6 +237,7 @@ import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from './lab/drone-configurations.mjs';
 import {inspectGenerated,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
 import {sampleMorphologyCurve} from './lab/physical-plausibility.mjs';
+import {chooseFormLanguage,airframeLanguagePreview,prepareLanguagePaths} from './lab/airframe-language.mjs';
 import {createIntegratedPreview,componentTarget,referenceContourPreview,referenceMorphology} from './lab/component-exploration.mjs';
 import {surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
 import {assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
@@ -782,13 +783,20 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  if(networkVisuals.length){const inner=component;component={...inner,at(strength){const result=inner.at(strength);if(!Number(strength))return result;const linked=networkVisuals.map(lensId);const paths=result.paths.map(p=>p.lab?.kind==='opening'&&p.inspirationKeys?.length?{...p,inspirationKeys:[...new Set([...p.inspirationKeys,...linked])]}:p);return {...result,paths};}};}
  // Macro evidence can shape multiple compatible surfaces, even when the
  // original plan picked a single target or the functional feature is already linked.
+ const selectedLanguage=chooseFormLanguage(j.formLanguage,[...visuals,...chosen],linkMap,lensId);
+ if(selectedLanguage){const inner=component;component={...inner,baseline:prepareLanguagePaths(inner.baseline),target:'reference form language',at(strength){
+ const result=inner.at(strength);const base=prepareLanguagePaths(result.paths);
+ if(!Number(strength))return {...result,paths:base};
+ const shaped=airframeLanguagePreview(base,{style:selectedLanguage,form,strength,inspect:inspectGenerated});
+ return {...result,...shaped,mode:shaped.difference.meaningful?'creative':result.mode,label:[result.difference.meaningful?result.label:'',shaped.difference.meaningful?shaped.label:''].filter(Boolean).join(' + ')||'Reference study',studyReason:[result.studyReason,shaped.studyReason].filter(Boolean).join(' '),difference:{...result.difference,changed:[...new Set([...result.difference.changed,...shaped.difference.changed])],added:result.difference.added,meaningful:result.difference.meaningful||shaped.difference.meaningful}};
+ }};}
  const visualShapeTraits=[...new Map([...visuals,...chosen].map(v=>[lensId(v),v])).values()].filter(v=>!visualNetwork(v)&&!unsupportedRadialArchitecture(v)).flatMap(v=>{
   const morphology=referenceMorphology(v),plan=planFor(v),target=plan?.operation==='contour'&&['body','wing','tail','shell'].includes(plan.target)?plan.target:'';
   const winged=['swept','flapping','single','hybrid'].includes(form);
   let targets=morphology==='faceted'?['body',...(winged?['wing']:[])]:['rounded','slender'].includes(morphology)?[target==='wing'&&winged?'wing':'body']:['broad','swept'].includes(morphology)?(winged?['wing']:[]):target?[target]:[];
   return targets.map(target=>({v,target,morphology}));
  }).sort((a,b)=>Number(!!b.morphology)-Number(!!a.morphology));
- if(visualShapeTraits.length){const inner=component;component={...inner,target:inner.target==='research'?'visual geometry':inner.target,at(strength){const result=inner.at(strength);if(!Number(strength))return result;let paths=result.paths,changed=[...result.difference.changed],added=[...result.difference.added],labels=[],unmodelled=[],occupied=new Set();for(const {v,target,morphology} of visualShapeTraits){const key=lensId(v);if(!morphology&&paths.some(p=>p.inspirationKeys?.includes(key)))continue;
+ if(visualShapeTraits.length){const inner=component;component={...inner,target:inner.target==='research'?'visual geometry':inner.target,at(strength){const result=inner.at(strength);if(!Number(strength))return result;let paths=result.paths,changed=[...result.difference.changed],added=[...result.difference.added],labels=[],unmodelled=[],occupied=new Set();for(const {v,target,morphology} of visualShapeTraits){const key=lensId(v);if(paths.some(p=>p.morphology?.keys?.includes(key))||!morphology&&paths.some(p=>p.inspirationKeys?.includes(key)))continue;
  if(occupied.has(target)){unmodelled.push(v.quality+' (overlapping outline)');continue;}
  if((target==='wing'||target==='tail')&&!['swept','flapping','single','hybrid'].includes(form)||target==='shell'&&form!=='enclosed'){unmodelled.push(v.quality+' (no compatible outline)');continue;}
  const next=referenceContourPreview(paths,{target,profile:profileFor(v),links:[key],form,strength,inspect:inspectGenerated,morphology});
@@ -1157,16 +1165,17 @@ function sculptSurface(modelGroup,q,holes,height,finish,role,morphology){
  const budgetLevel=Math.max(1,Math.floor(Math.log(Math.max(4,24000/(2*Math.max(1,tri.length))))/Math.log(4)));const level=Math.max(1,Math.min(4,budgetLevel,Math.ceil(Math.log2(Math.max(1,maxEdge/15))))),div=2**level;
  const edges=[];for(let r of loops)for(let i=0;i<r.length;i++){let a=r[i],b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1];edges.push([a[0],a[1],dx,dy,dx*dx+dy*dy])}
  const kind=morphology?.kind||'',strength=Math.max(0,Math.min(1,morphology?.strength||0)),faceted=kind==='faceted'?strength:0;
- const depthScale={faceted:role==='body'?1.28:1.9,rounded:1.42,slender:.63,broad:1.28,swept:.68}[kind]||1;
+ const depthScale=({faceted:role==='body'?1.28:1.9,rounded:1.48,slender:.55,broad:.78,swept:.68,arched:1.35,segmented:1.08}[kind]||1)*(1+(morphology?.depth||0)*.24);
  height*=1+(depthScale-1)*strength;
  const verts=[],faces=[],locked=[],cache=new Map(),shapeWidth=Math.max(6,Math.min(box.w,box.h)*.42),rim=role==='body'?2.4:role==='form'?1.5:1.25;
  function distance(x,y){let best=Infinity;for(let [ax,ay,dx,dy,l] of edges){let t=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0,d=(x-ax-t*dx)**2+(y-ay-t*dy)**2;if(d<best)best=d}return Math.sqrt(best)}
  function profileRise(t){
   const base=Math.sin(t*Math.PI/2)**.78;
-  const shaped=kind==='faceted'?Math.min(1,t*.98):kind==='rounded'?Math.sqrt(1-(1-t)**2):kind==='slender'||kind==='swept'?Math.sin(t*Math.PI/2)**1.65:kind==='broad'?Math.sin(t*Math.PI/2)**.48:base;
+  const shaped=kind==='faceted'?Math.min(1,t*.98):kind==='rounded'?Math.sqrt(1-(1-t)**2):kind==='slender'||kind==='swept'?Math.sin(t*Math.PI/2)**1.65:kind==='broad'?Math.sin(t*Math.PI/2)**.48:kind==='arched'?Math.sin(t*Math.PI/2)**.52:kind==='segmented'?Math.sin(t*Math.PI/2)**.85:base;
   return base+(shaped-base)*strength;
  }
- function vert(p,side){let [x,y]=p,key=side+':'+x.toFixed(5)+':'+y.toFixed(5);if(cache.has(key))return cache.get(key);let d=distance(x,y),t=Math.min(1,d/shapeWidth),rise=profileRise(t),longitudinal=Math.max(0,1-Math.pow(Math.min(1,Math.abs(y-box.y)/Math.max(1,box.h*.5)),2)),bellyFactor=role==='body'?.82:role==='shell'?.48:.60,belly=height*bellyFactor*Math.pow(rise,1.15)*(.45+.55*longitudinal),z=side===1?rim+height*rise:-rim-belly,i=verts.length/3;verts.push(x,y,z);locked.push(d<.01);cache.set(key,i);return i}
+ function localHeight(y){const u=Math.max(0,Math.min(1,(y-(box.y-box.h*.5))/Math.max(1,box.h)));const form=kind==='arched'?(.53+1.05*Math.exp(-((u-.68)**2)/.095)):kind==='segmented'?(.78+.22*Math.cos(u*Math.PI*6)**2):1;return height*(1+(form-1)*strength);}
+ function vert(p,side){let [x,y]=p,key=side+':'+x.toFixed(5)+':'+y.toFixed(5);if(cache.has(key))return cache.get(key);let d=distance(x,y),t=Math.min(1,d/shapeWidth),rise=profileRise(t),longitudinal=Math.max(0,1-Math.pow(Math.min(1,Math.abs(y-box.y)/Math.max(1,box.h*.5)),2)),bellyFactor=role==='body'?.82:role==='shell'?.48:.60,belly=localHeight(y)*bellyFactor*Math.pow(rise,1.15)*(.45+.55*longitudinal),z=side===1?rim+localHeight(y)*rise:-rim-belly,i=verts.length/3;verts.push(x,y,z);locked.push(d<.01);cache.set(key,i);return i}
  const mid=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
  function face(a,b,c,l){if(l){let ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);face(a,ab,ca,l-1);face(ab,b,bc,l-1);face(ca,bc,c,l-1);face(ab,bc,ca,l-1);return}
  let ar=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(ar)<1e-9)return;if(ar<0)[b,c]=[c,b];faces.push(vert(a,1),vert(b,1),vert(c,1),vert(a,-1),vert(c,-1),vert(b,-1))}
@@ -1177,7 +1186,7 @@ function sculptSurface(modelGroup,q,holes,height,finish,role,morphology){
  // continuous top profile for shading inside the rim, keeping the same vertices.
  if(surfaceRefinement>0&&faceted<.01&&(role==='body'||role==='shell')){
   const normals=geo.attributes.normal,delta=.85;
-  const top=(x,y)=>height*profileRise(Math.min(1,distance(x,y)/shapeWidth));
+  const top=(x,y)=>localHeight(y)*profileRise(Math.min(1,distance(x,y)/shapeWidth));
   for(let i=0;i<verts.length;i+=3){
    const [x,y,z]=[verts[i],verts[i+1],verts[i+2]];
    if(z<=rim||locked[i/3])continue;
@@ -1204,7 +1213,7 @@ function buildStudioParts(modelGroup,snapshot,samples,styles,volumeGroups){
  const surfaces=modelGroup.children.slice(),ray=new THREE.Raycaster(),direction=new THREE.Vector3(0,0,-1);
  const tag=(mesh,p)=>{if(mesh)mesh.userData.sourceIds=p.indices.map(i=>snapshot[i]?.id).filter(x=>x!=null);return mesh};
  function surfaceFinish(p){return p.role==='body'?'#b7bec3':p.role==='shell'?'#aeb7be':p.role==='form'?'#a7b0b8':'#969fa7'}
- for(let p of bodyParts){let m=['body','shell','form'].includes(p.role)?sculptSurface(modelGroup,p.q,p.holes||[],p.thickness||depths[p.role],surfaceFinish(p),p.role,p.indices.map(i=>snapshot[i]?.morphology).filter(Boolean).sort((a,b)=>b.strength-a.strength)[0]):extrusion(modelGroup,p.q,p.holes||[],p.thickness||(isHybridBoom(snapshot[p.indices[0]])?hybridBoomVisualTop:depths[p.role]),0,.8,surfaceFinish(p),p.role);if(m){tag(m,p);surfaces.push(m)}}
+ for(let p of bodyParts){const morph=p.indices.map(i=>snapshot[i]?.morphology).filter(Boolean).sort((a,b)=>b.strength-a.strength)[0];let m=(['body','shell','form'].includes(p.role)||p.role==='frame'&&morph?.strength>0&&!p.holes?.length)?sculptSurface(modelGroup,p.q,p.holes||[],p.thickness||depths[p.role],surfaceFinish(p),p.role,morph):extrusion(modelGroup,p.q,p.holes||[],p.thickness||(isHybridBoom(snapshot[p.indices[0]])?hybridBoomVisualTop:depths[p.role]),0,.8,surfaceFinish(p),p.role);if(m){tag(m,p);surfaces.push(m)}}
  modelGroup.updateMatrixWorld(true);
  function topAt(q){ray.set(new THREE.Vector3(q[0],q[1],250),direction);let hit=ray.intersectObjects(surfaces,false)[0];return hit?{z:hit.point.z,mesh:hit.object}: {z:0,mesh:null}}
  for(let p of parts){if(bodyParts.includes(p)||p.role==='detail'||p.role==='rib'||p.role==='spatial'||p.role==='authoredSweep')continue;
@@ -2188,7 +2197,7 @@ function projectGeometry(list){
     p.partAngle!=null&&(!Number.isFinite(p.partAngle)||Math.abs(p.partAngle)>360)||
     p.bladeCount!=null&&(!Number.isInteger(p.bladeCount)||p.bladeCount<2||p.bladeCount>6))throw Error('Invalid component settings.');
  if(p.bioLayer!==undefined&&typeof p.bioLayer!=='boolean')throw Error('Invalid reference feature.');
- if(p.morphology!==undefined&&(!projectPlain(p.morphology)||!['faceted','rounded','slender','broad','swept'].includes(p.morphology.kind)||!Number.isFinite(p.morphology.strength)||p.morphology.strength<0||p.morphology.strength>1||!Array.isArray(p.morphology.keys)||p.morphology.keys.some(k=>typeof k!=='string')))throw Error('Invalid reference geometry profile.');
+ if(p.morphology!==undefined&&(!projectPlain(p.morphology)||!['faceted','rounded','slender','broad','swept','arched','segmented'].includes(p.morphology.kind)||!Number.isFinite(p.morphology.strength)||p.morphology.strength<0||p.morphology.strength>1||p.morphology.depth!==undefined&&(!Number.isFinite(p.morphology.depth)||Math.abs(p.morphology.depth)>1)||!Array.isArray(p.morphology.keys)||p.morphology.keys.some(k=>typeof k!=='string')))throw Error('Invalid reference geometry profile.');
  if(p.bioOffset!==undefined&&(!Array.isArray(p.bioOffset)||p.bioOffset.length!==p.pts.length||
     p.bioOffset.some(v=>!Array.isArray(v)||v.length!==2||!v.every(x=>Number.isFinite(x)&&Math.abs(x)<=1000))))throw Error('Invalid reference displacement.');
  if(p.lab!==undefined){
