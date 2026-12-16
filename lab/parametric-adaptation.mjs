@@ -92,6 +92,7 @@ export function inspectGenerated(paths,form){
 }
 export function createParametricPreview(trait,id,profile={}){
  const family=adaptationFamily(trait),key=trait.key,ids=new Map();
+ const networkCells=['dragonfly','honeycomb'].includes(family)&&/irregular|polygonal|polygon.cell|spherical lattice|reticulat|radiating|radial network/i.test([trait.feature,trait.relevance?.mechanism].join(' '));
  // Stable path identities across slider positions and matched baseline.
  function generate(values){
   const seen=new Map();
@@ -107,7 +108,7 @@ export function createParametricPreview(trait,id,profile={}){
  if(family==='owl')for(const p of baseline)if(p.lab.trait==='owl')p.lab.trait=null;
  function at(strength){
   const t=clamp(Number(strength)/100||0,0,1),value=valueFor(family,t);
-  let a=generate(family==='owl'?{owl:value||1e-10}:family&&!['shark','teardrop','profileContour','frameContour'].includes(family)&&value?{[family]:value}:{});
+  let a=generate(family==='owl'?{owl:value||1e-10}:family&&!['shark','teardrop','profileContour','frameContour'].includes(family)&&value?{[family]:value,networkCells}:{});
   if(family==='owl'&&!value)for(const p of a)if(p.lab.trait==='owl')p.lab.trait=null;
   // For a shark, reshape the existing hull's end stations only; the central
   // arm attachments, equipment and propulsion geometry stay unchanged.
@@ -156,7 +157,7 @@ export function createParametricPreview(trait,id,profile={}){
   const valid=checked.ok&&(!family||t===0||difference.meaningful);
   const errors=[...checked.errors,...(family&&t>0&&!difference.meaningful?['The adaptation did not produce a meaningful local geometry change, or changed an unrelated component.']:[])];
   if(!difference.meaningful)a=a.map(p=>{const q={...p};delete q.inspirationKeys;delete q.bioOffset;return q});
-  return {...checked,ok:valid,errors,difference,paths:a,mode:difference.meaningful?'geometry':'study',factor:difference.meaningful?1:0,targetIds:a.filter(p=>p.inspirationKeys?.length||p.adaptationTargetKeys?.length).map(p=>p.id),label:familyLabels[family]||'Component investigation',value:family==='shark'?Math.round(t*100):value,parameter:family==='shark'?{label:'Fuselage taper and length',unit:'%'}:parameters[family]||null};
+  return {...checked,ok:valid,errors,difference,paths:a,mode:difference.meaningful?'geometry':'study',factor:difference.meaningful?1:0,targetIds:a.filter(p=>p.inspirationKeys?.length||p.adaptationTargetKeys?.length).map(p=>p.id),label:networkCells?(family==='dragonfly'?'Polygonal open-cell arms':'Irregular cellular panel'):familyLabels[family]||'Component investigation',value:family==='shark'?Math.round(t*100):value,parameter:family==='shark'?{label:'Fuselage taper and length',unit:'%'}:parameters[family]||null};
  }
  return {baseline,at,family};
 }
