@@ -73,7 +73,9 @@ function reliefPreview(baseline,{trait,links,form,allocateId},operation){
  return {baseline,at,target:operation,label:reliefLabels[operation]};
 }
 export function componentTarget(trait,requested){
- const mode=trait?.relevance?.mode;
+ const mode=trait?.relevance?.mode,plan=trait?.designPlan;
+ if(plan?.operation==='research'||plan?.target==='research')return 'research';
+ if(plan&&plan.operation!=='contour'&&mode!=='stabiliser')return 'research';
  if(mode==='stabiliser'){
  const evidence=[trait.feature,trait.relevance?.mechanism,trait.description].join(' ').toLowerCase();
  // An inertial or actively articulated mechanism is not a passive aerodynamic fin.
@@ -81,25 +83,101 @@ export function componentTarget(trait,requested){
  return /dorsal[^.;\n]{0,80}(?:fin|foil|stabili[sz])|vertical[^.;\n]{0,60}(?:fin|stabili[sz])|pectoral fin|passive[^.;\n]{0,80}aerodynamic[^.;\n]{0,40}surface/.test(evidence)?'fin':'research';
  }
  if(mode)return ({fuselage:'body',wing:'wing'})[mode]||'research';
- return ['body','wing','tail'].includes(requested)?requested:'research';
+ return ['body','wing','tail','shell'].includes(requested)?requested:'research';
 }
 export function componentOutlineIds(paths,target){
  if(target==='body')return new Set(paths.filter(p=>p.surfaceRole==='body'&&p.kind==='bezier').map(p=>p.id));
- if(!['wing','tail'].includes(target))return new Set();
+ if(!['wing','tail','shell'].includes(target))return new Set();
  const groups=new Map();
  for(const p of paths)if(p.surfaceRole==='shell'&&p.surfaceGroup){if(!groups.has(p.surfaceGroup))groups.set(p.surfaceGroup,[]);groups.get(p.surfaceGroup).push(p);}
  const all=[...groups.values()].map(g=>{const xs=g.flatMap(p=>p.pts.map(q=>q.x));return {g,w:Math.max(...xs)-Math.min(...xs)}}),largest=Math.max(0,...all.map(v=>v.w));
- const selected=all.filter(v=>target==='wing'?v.w>=largest*.75:v.w<largest*.75);
+ const selected=all.filter(v=>target==='shell'||(target==='wing'?v.w>=largest*.75:v.w<largest*.75));
  if(target==='tail'&&all.length<4)return new Set();
  return new Set(selected.flatMap(v=>v.g.filter(p=>p.kind==='bezier').map(p=>p.id)));
 }
+
+/* Reference-led silhouette expression. These are visual shape preferences,
+ * not engineering parameters. Never move propulsion, mounting points or
+ * unrelated parts. Return only actual changed outlines; back off if the
+ * existing concept checks reject a candidate. */
+export function referenceContourPreview(base,{target,profile={},links=[],form,inspect=inspectConcept,strength=100}){
+ const amount=cap(Number(strength)||0,0,100)/100,b=k=>bounded(profile[k]);
+ const body=target==='body',lab=base.some(p=>p.lab),ids=body&&lab?new Set(base.filter(p=>p.lab?.kind==='hull').map(p=>p.id)):componentOutlineIds(base,target);
+ const label=body?'Reference-led body silhouette':target==='shell'?'Reference-led enclosure silhouette':target==='tail'?'Reference-led tail silhouette':'Reference-led wing silhouette';
+ const none=()=>({...inspect(base,form),paths:base,mode:'study',label,target,difference:{changed:[],added:[],meaningful:false},studyReason:'No distinct compatible contour could be modelled.'});
+ if(!amount||!ids.size||Math.max(...['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'].map(k=>Math.abs(b(k))))<.12)return none();
+ for(const factor of [1,.8,.6,.4,.2]){
+  const t=amount*factor,changed=[];
+  const paths=base.map(p=>{
+   if(!ids.has(p.id))return p;
+   let pts;
+   if(body&&lab){
+    if(p.pts.length!==21)return p;
+    pts=p.pts.map((q,i)=>{
+     const j=i===20?0:Math.min(i,19-i),front=j>=6;
+     // Maintain central arm roots and deck seating. The outer stations
+     // control the rounded/pointed front and compact or elongated tail.
+     const end=j<3?(3-j)/3:j>6?(j-6)/3:0;
+     const shoulder=j===2||j===7?.45:j===1||j===8?.7:1;
+     if(!end)return q;
+     const w=cap(.55*b(front?'frontWidth':'rearWidth')+.36*b('fullness')-(front?.32*b('nosePoint'):0),-.60,1.15);
+     const length=front?b('elongation')*29+b('nosePoint')*17:b('elongation')*43;
+     return {x:450+(q.x-450)*(1+t*end*w*shoulder),y:q.y+(front?1:-1)*t*end*length};
+    });
+   }else if(p.kind==='bezier'&&p.pts.length===4){
+    pts=p.pts.map((q,i)=>{
+     if(body){
+      // Preserve shared joins and keep the equipment/arm root area intact.
+      // Shared endpoint transformations are identical on adjoining curves.
+      const front=q.y<=350,dy=q.y-350,edge=cap((Math.abs(dy)-65)/100,0,1);
+      const width=cap(.72*b(front?'frontWidth':'rearWidth')+.50*b('fullness')-(front?.30*b('nosePoint'):0),-.55,1.15);
+      const mountSafe=width<0?cap((Math.abs(dy)-113)/60,0,1):Math.max(.32,edge);
+      const x=q.x+(q.x-450)*width*t*mountSafe;
+      const lengthWeight=cap((Math.abs(dy)-110)/60,0,1);
+      const y=q.y+Math.sign(dy)*lengthWeight*t*(b('elongation')*73+(front?b('nosePoint')*27:0));
+      return {x:cap(x,15,885),y:cap(y,15,685)};
+     }
+     // Leave inboard shell junctions and duct openings untouched. For
+     // enclosed fans keep tip/joint endpoints, vary only outer handles.
+     if(target==='shell'&&(i===0||i===3))return q;
+     const dx=q.x-450,outer=cap((Math.abs(dx)-60)/240,0,1),side=Math.sign(dx);
+     const x=target==='shell'?q.x:q.x+t*side*outer*(b('elongation')*55+b('fullness')*24);
+     const y=q.y+t*outer*(b('edgeSweep')*75+(i===1?-1:i===2?1:0)*b('fullness')*45);
+     return {x:cap(x,15,885),y:cap(y,15,685)};
+    });
+   }else return p;
+   const delta=pts.map((q,i)=>[q.x-p.pts[i].x,q.y-p.pts[i].y]),peak=Math.max(...delta.map(([x,y])=>Math.hypot(x,y)));
+   if(peak<amount*2)return p;
+   changed.push(p.id);
+   return {...p,pts,inspirationKeys:[...new Set([...(p.inspirationKeys||[]),...links.filter(Boolean)])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
+  });
+  if(!changed.length)continue;
+  const checked=inspect(paths,form);
+  // Enclosure outlines must not move inward across the existing duct footprint.
+  // Compare sampled ring containment against the matched baseline, without
+  // claiming actual vertical clearance.
+  function ductCoverage(list){
+   const groups=new Map();for(const p of list)if(p.surfaceRole==='shell'&&p.surfaceGroup){const g=groups.get(p.surfaceGroup)||[];g.push(p);groups.set(p.surfaceGroup,g);}
+   const polys=[...groups.values()].map(g=>g.sort((a,b)=>a.surfaceOrder-b.surfaceOrder).flatMap(sampleConceptPath));
+   const inside=([x,y],poly)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[u,v]=poly[j];if((b>y)!==(v>y)&&x<(u-a)*(y-b)/(v-b)+a)hit=!hit;}return hit;};
+   return list.filter(p=>p.kind==='ellipse'&&p.visualRole==='ring').map(p=>sampleConceptPath(p).filter(q=>polys.some(poly=>inside(q,poly))).length);
+  }
+  if(form==='enclosed'&&target==='shell'){
+   const before=ductCoverage(base),after=ductCoverage(paths);if(before.some((n,i)=>after[i]<n-1))continue;
+  }
+  if(checked.ok)return {...checked,paths,mode:'creative',target,label,difference:{changed,added:[],meaningful:true},factor,studyReason:factor<1?'Silhouette expression reduced to retain component connections.':''};
+ }
+ return none();
+}
+
 export function createIntegratedPreview(baseline,{trait,requested,profile={},links=[],form,allocateId}){
  const operation=reliefOperation(trait,form);
  if(operation&&!baseline.some(p=>p.lab))return reliefPreview(baseline,{trait,links,form,allocateId},operation);
  const target=componentTarget(trait,requested),ids=componentOutlineIds(baseline,target);
- const label={body:'Fuselage contour',wing:'Existing wing outline',tail:'Existing tail outline',fin:'Dorsal stabiliser experiment',research:'Research opportunity'}[target];
+ const label={body:'Fuselage contour',wing:'Existing wing outline',tail:'Existing tail outline',shell:'Existing enclosure outline',fin:'Dorsal stabiliser experiment',research:'Research opportunity'}[target];
  const finId=target==='fin'&&form==='swept'?(allocateId?allocateId():Math.max(0,...baseline.map(p=>Number.isSafeInteger(p.id)?p.id:0))+1):null;
  function at(strength){
+  if(['body','wing','tail','shell'].includes(target)&&!baseline.some(p=>p.lab))return referenceContourPreview(baseline,{target,profile,links,form,strength});
   const t=cap(Number(strength)||0,0,100)/100,paths=duplicate(baseline),changed=[];
   for(const p of paths){
    if(!ids.has(p.id)||!t||p.pts.length!==4)continue;
