@@ -64,6 +64,13 @@ export function aircraft({diameter,spacing}, traits) {
     if(n){
       const step = span/(n+1);
       for(let i=0;i<n;i++){
+        if(traits.networkCells){
+          // Irregular polygonal cell study (different from the diagonal vein/truss).
+          // Keep each cut inside the existing arm footprint and separated from its neighbours.
+          const a=15+i*step, b=a+step*.82, mid=(a+b)/2, w=half(mid)*.63, s=i%2?1:-1;
+          const local=[[a,0],[a+step*.18,-w],[b-step*.16,-w*.84],[b,w*.12],[b-step*.23,w],[a+step*.14,w*.75]];
+          add('opening',local.map(([u,v])=>arm(u,v*s)),nature,{part});continue;
+        }
         const sign=i%2?-1:1;
         const vertex=(u,s) => arm(u,s*(half(u)-3));
         const a=15+i*step;
@@ -100,7 +107,12 @@ export function aircraft({diameter,spacing}, traits) {
     for(let col=-2;col<=2;col++) for(let row=-3;row<=3;row++){
       const cy = pitch*(row + Math.abs(col%2)/2);
       if(Math.abs(cy)>45)continue;
-      add('opening',hex(col*pitch*Math.sqrt(3)/2,cy+13,(pitch-traits.honeycomb)/Math.sqrt(3)),deck,{part:'deck'});
+      const centreX=col*pitch*Math.sqrt(3)/2,centreY=cy+13,r=(pitch-traits.honeycomb)/Math.sqrt(3);
+      const cell=hex(centreX,centreY,r);
+      // Irregular cells retain the same safe envelope as the hexagonal cut,
+      // but differ in visible topology and rhythm; no strength claim.
+      const outline=traits.networkCells?cell.map(([x,y],i)=>{const f=.62+.34*(.5+.5*Math.sin((col+3)*2.17+(row+4)*1.91+i*3.49));return [centreX+(x-centreX)*f,centreY+(y-centreY)*f]}):cell;
+      add('opening',outline,deck,{part:'deck'});
     }
   }
   return paths;
