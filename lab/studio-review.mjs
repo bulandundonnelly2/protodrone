@@ -1,3 +1,4 @@
+import {hasSurfaceEvidence,surfaceKind,surfaceCategory} from './surface-study.mjs';
 import {hasParts} from './component-detail.mjs';
 import {icon,tool} from './layout.mjs';
 import {comparison,pathIds,reindex} from './comparison.mjs';
@@ -88,19 +89,10 @@ export function studioReview(study,{studio,redraw,fill}){
     return view.paths.flatMap(p=>(p.finishAdaptations||[p.finishAdaptation]).filter(s=>s?.keys?.includes(t.key)&&Number(s.strength)>0).map(s=>({id:p.id,s})));
   }
   function finishIntent(t){
-    return finishSpecs(t).length>0||/countershad|two.tone|colour contrast|color contrast|spotted|spot distribution|camouflage|riblet|denticle|micro.groov|micro.textur|matte|surface texture/i.test([t.quality,t.feature,t.translation].join(' '));
+    return finishSpecs(t).length>0||!!surfaceKind(t)||/surface relief|surface texture|topography|phyllotaxis/i.test([t.quality,t.feature].join(' '));
   }
   function renderedFinish(t){
-    const specs=finishSpecs(t);
-    return specs.some(({id,s})=>accepted.group?.children.some(m=>{
-      if(!m.isMesh||m.userData.fitting||!m.userData.sourceIds?.includes(id))return false;
-      const mat=m.material,colors=m.geometry?.attributes?.color;
-      if(s.kind==='matte')return Number(mat?.roughness)>.65;
-      if(!mat?.vertexColors||!colors||colors.count<2)return false;
-      let lo=Infinity,hi=-Infinity;
-      for(let i=0;i<colors.count;i++){const v=.2126*colors.getX(i)+.7152*colors.getY(i)+.0722*colors.getZ(i);lo=Math.min(lo,v);hi=Math.max(hi,v);}
-      return hi-lo>.035;
-    }));
+    return finishSpecs(t).some(({id,s})=>accepted.group?.children.some(m=>m.userData.sourceIds?.includes(id)&&hasSurfaceEvidence(m,s)));
   }
   function refreshAppliedTraits(){
     const liveIds=new Set(accepted.paths.map(p=>p.id));
@@ -199,7 +191,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Influence').disabled=base;fill($('Influence'));
     $('OwnMessage').textContent=base?'Baseline preview. Select Baseline again to restore your comparison.':
       target<100?'Preview only. Return to studio keeps your accepted design.':
-      finish?(two?'Switch to 3D to inspect the actual surface finish.':'Actual surface finish shown. Rotate the model to inspect all sides; green highlighting is disabled for this trait.'):
+      finish?(two?'Switch to 3D to inspect the actual surface finish.':'Actual surface finish shown. Relief maps simulate depth under lighting, not physical geometry. Rotate to inspect; green highlighting is disabled.'):
       matched.length&&!solids.length&&view.group?'Sketch geometry only. Use Detail to see the linked curves.':'';
   }
 
