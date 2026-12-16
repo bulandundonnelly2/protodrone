@@ -69,23 +69,59 @@ function discoverySchema(){
   qualities:list(object({quality:{...string,enum:qualityNames},feature:string,traceLabel:string,traceRule:string,why:string,translation:string,caveat:string,relevance:object({classification:string,mode:string,mechanism:string,application:string,benefit:string,compatible:list(string),tradeoffs:string,validation:string,alternative:string})})),
   visualQualities:list(object({quality:string,description:string,traceLabel:string,traceRule:string,translation:string}))});
 }
-const generationConfig={responseMimeType:'application/json',maxOutputTokens:mode==='qualities'?7500:mode==='trace'?3500:5000,temperature:(mode==='qualities'||mode==='trace') ? .25 : mode==='sketch'?.8:.5};
+const sketchForms=['multirotor','swept','enclosed','single','hybrid','flapping'];
+const sketchTargets=['body','wing','tail','frame','blade','panel','shell','surface','research'];
+const sketchOperations=['contour','lattice','serrated','cellular','bands','radialRibs','branchRibs','twoTone','riblet','cellularTexture','matte','spots','spiralPattern','scalePattern','stripes','gloss','satin','foamRelief','scaleRelief','flutedRelief','pebbledRelief','research'];
+const profileKeys=['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'];
+function sketchSchema(){
+ const str={type:'STRING'},object=properties=>({type:'OBJECT',properties,required:Object.keys(properties)}),list=items=>({type:'ARRAY',items}),choice=values=>({...str,enum:values}),profile=object(Object.fromEntries(profileKeys.map(k=>[k,{type:'NUMBER'}])));
+ return object({archetype:choice(sketchForms),componentTarget:choice(['body','wing','tail','research']),componentLinks:list(str),adaptationPlans:list(object({linkId:str,target:choice(sketchTargets),operation:choice(sketchOperations),profile})),visualProfile:profile,application:str});
+}
+const generationConfig={responseMimeType:'application/json',maxOutputTokens:mode==='qualities'?7500:mode==='trace'?3500:mode==='sketch'?9000:5000,temperature:(mode==='qualities'||mode==='trace'||mode==='sketch')?.25:.5};
 if(mode==='qualities')generationConfig.responseSchema=discoverySchema();
 if(mode==='qualify')generationConfig.responseSchema={type:'OBJECT',properties:{usable:{type:'BOOLEAN'},reason:{type:'STRING'}},required:['usable','reason']};
-const generate=()=>fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(process.env.GEMINI_MODEL||'gemini-flash-latest')+':generateContent',{
+if(mode==='sketch')generationConfig.responseSchema=sketchSchema();
+const fail=(code,message,details={})=>Object.assign(new Error(message),{code,details});
+const generate=(timeout,repair=false)=>fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(process.env.GEMINI_MODEL||'gemini-flash-latest')+':generateContent',{
  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
- body:JSON.stringify({system_instruction:{parts:[{text:groundedSystem+' '+provenanceInstruction}]},contents:[{role:'user',parts}],generationConfig}),
- signal:AbortSignal.timeout(25000)
+ body:JSON.stringify({system_instruction:{parts:[{text:groundedSystem+' '+provenanceInstruction+(repair?' Return one complete JSON object only. Keep the application short. Use research for unsupported traits. Include one valid plan for each selected linkId; do not output prose outside JSON.':'')}]},contents:[{role:'user',parts}],generationConfig}),
+ signal:AbortSignal.timeout(timeout)
 });
-try{
-let r=await generate();
-if(r.status===400&&generationConfig.responseSchema){
- // Older configured models may support JSON output without a schema.
- delete generationConfig.responseSchema;
- r=await generate();
+function parseCandidate(raw){
+ const candidate=raw?.candidates?.[0],reason=candidate?.finishReason||raw?.promptFeedback?.blockReason||'UNKNOWN';
+ if(['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION','IMAGE_SAFETY','OTHER'].includes(reason)||raw?.promptFeedback?.blockReason)throw fail('blocked','The analysis could not process this reference. Choose another reference or feature.',{reason});
+ if(reason==='MAX_TOKENS')throw fail('incomplete','The analysis returned an incomplete result.',{reason});
+ const output=(candidate?.content?.parts||[]).filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('').trim().replace(/^\`\`\`(?:json)?\s*/i,'').replace(/\s*\`\`\`$/,'');
+ if(!output)throw fail('empty','The analysis returned no sketch data.',{reason});
+ let j;try{j=JSON.parse(output)}catch{throw fail('invalid','The analysis returned unreadable data.',{reason});}
+ if(!j||typeof j!=='object'||Array.isArray(j))throw fail('invalid','The analysis returned an invalid object.',{reason});
+ if(mode==='sketch'){
+  const selected=[...qualities,...visualQualities],ids=new Set(selected.map(q=>q.linkId));
+  const plans=j.adaptationPlans;
+  if(!sketchForms.includes(j.archetype)||!Array.isArray(plans)||!plans.length||!plans.every(p=>p&&ids.has(p.linkId)&&sketchTargets.includes(p.target)&&sketchOperations.includes(p.operation)&&profileKeys.every(k=>Number.isFinite(p.profile?.[k])))||!selected.every(q=>plans.some(p=>p.linkId===q.linkId)))throw fail('incomplete','The analysis returned an incomplete component plan.',{reason,planCount:Array.isArray(plans)?plans.length:0});
+ }
+ return j;
 }
-if(!r.ok)return res.status(r.status===429?429:502).json({error:'Gemini error '+r.status+'; check key, model or quota'});
-const raw=await r.json(),j=JSON.parse((raw.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('')),str=x=>typeof x==='string'?x.slice(0,900):'';
+try{
+let j;
+const deadline=Date.now()+30000;
+for(let attempt=0;attempt<2;attempt++){
+ try{
+  const left=deadline-Date.now();if(left<1000)throw fail('timeout','The analysis timed out.');
+  const r=await generate(Math.min(mode==='sketch'&&attempt===0?16000:25000,left),attempt>0);
+  if(r.status===400&&generationConfig.responseSchema&&attempt===0){delete generationConfig.responseSchema;console.warn('Gemini schema unsupported',{mode,status:r.status});continue;}
+  if(!r.ok){if(r.status===429)return res.status(429).json({code:'quota',error:'The analysis service is busy or its request limit was reached. Please try again shortly.'});throw fail(r.status>=500?'upstream':'request','The analysis service returned HTTP '+r.status+'.',{status:r.status});}
+  let raw;try{raw=await r.json()}catch{throw fail('invalid','The analysis returned an unreadable response.');}
+  j=parseCandidate(raw);break;
+ }catch(e){
+  const code=e.code||(e.name==='TimeoutError'||e.name==='AbortError'?'timeout':'upstream');
+  console.warn('Gemini analysis attempt failed',{mode,attempt:attempt+1,code,...e.details});
+  if(mode==='sketch'&&attempt===0&&['empty','invalid','incomplete','timeout','upstream'].includes(code)&&deadline-Date.now()>1500)continue;
+  throw fail(code,e.code?e.message:code==='timeout'?'The analysis timed out.':'The analysis service could not be reached.');
+ }
+}
+if(!j)throw fail('incomplete','The analysis returned no complete result.');
+const str=x=>typeof x==='string'?x.slice(0,900):'';
 if(mode==='qualify')return res.json({usable:j.usable===true,reason:j.usable===true?str(j.reason):'No usable design attributes found. Please try another source of inspiration.'});
 if(mode==='curate')return res.json({picks:(Array.isArray(j.picks)?j.picks:[]).filter(p=>Number.isInteger(p?.id)&&p.id>=1&&p.id<=12&&typeof p.tip==='string'&&p.tip.trim()).slice(0,2).map(p=>({id:p.id,tip:p.tip.trim().slice(0,100)}))});
 if(mode==='suggest')return res.json({ideas:(Array.isArray(j.ideas)?j.ideas:[]).slice(0,4).filter(i=>i&&typeof i.query==='string').map(i=>({query:i.query.slice(0,120),why:str(i.why),domain:['Nature','Materials science','Physics','Architecture','Engineering'].includes(i.domain)?i.domain:'Reference study'}))});
@@ -108,5 +144,5 @@ const validPaths=(list,max)=>(Array.isArray(list)?list:[]).slice(0,max).filter(p
 const spatialPath=(p,allowed)=>{const v=p.spatial;const norm=x=>clean(x).trim().toLowerCase();const selected=[...qualities.flatMap(q=>[q.quality,q.feature]),...visualQualities.map(q=>q.quality)].map(norm).filter(Boolean);if(v&&!selected.includes(norm(v.feature)))return null;if(!v||!['line','bezier'].includes(p.kind)||!['vertical','angled','curved'].includes(v.orientation))return {kind:p.kind,pts:p.pts,links:linkIds(p.links,allowed)};const limit=(n,lo,hi,f)=>Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):f;return {kind:p.kind,pts:p.pts,links:linkIds(p.links,allowed),spatial:{orientation:v.orientation,height:limit(v.height,8,75,25),thickness:limit(v.thickness,2,12,4),lean:limit(v.lean,-.65,.65,0),profile:v.profile==='arched'?'arched':'tapered',feature:clean(v.feature)}}};
 const adaptationPlans=(Array.isArray(j.adaptationPlans)?j.adaptationPlans:[]).slice(0,16).filter(p=>p&&[...qualities,...visualQualities].some(q=>q.linkId===p.linkId)&&['body','wing','tail','frame','blade','panel','shell','surface','research'].includes(p.target)).map(p=>({linkId:p.linkId,target:p.target,operation:['contour','lattice','serrated','cellular','bands','radialRibs','branchRibs','twoTone','riblet','cellularTexture','matte','spots','spiralPattern','scalePattern','stripes','gloss','satin','foamRelief','scaleRelief','flutedRelief','pebbledRelief','research'].includes(p.operation)?p.operation:(['body','wing','tail'].includes(p.target)?'contour':'research'),profile:Object.fromEntries(['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'].map(k=>[k,Number.isFinite(p.profile?.[k])?Math.max(-1,Math.min(1,p.profile[k])):0]))}));
 return res.json({adaptationPlans,componentTarget:['body','wing','tail','research'].includes(j.componentTarget)?j.componentTarget:'research',componentLinks:linkIds(j.componentLinks,visualQualities),visualProfile:Object.fromEntries(['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'].map(k=>[k,(visualQualities.length||qualities.length)&&Number.isFinite(j.visualProfile?.[k])?Math.max(-1,Math.min(1,j.visualProfile[k])):0])),visualPaths:[],formStyle:Object.fromEntries(['spread','body','sweep'].map(k=>[k,Number.isFinite(j.formStyle?.[k])?Math.max(-1,Math.min(1,j.formStyle[k])):0])),archetype:['multirotor','swept','enclosed','single','hybrid','flapping'].includes(j.archetype)?(direction.form==='auto'?(direction.compatible.length&&!direction.compatible.includes(j.archetype)?null:j.archetype):direction.form):null,application:str(j.application),paths:[]});
-}catch{return res.status(502).json({error:'Gemini did not return a usable response. Try again.'})}
+}catch(e){const code=e.code||'processing';console.error('Analysis failed',{mode,code});return res.status(code==='timeout'?504:502).json({code,error:e.code?e.message:'The analysis result could not be processed.'})}
 };
