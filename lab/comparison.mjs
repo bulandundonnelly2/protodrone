@@ -54,7 +54,8 @@ export function comparison(paths,records=[]){
   // Legacy and hand-drawn studies have no saved pre-morph silhouette.
   // When there are no independent features, compare curves against their
   // chords with 25% of the bow retained to keep closed surfaces open.
-  const curveOnly=!layers.size&&!deltas.size&&!finishes.size;
+  const morphologies=new Set(paths.filter(p=>p.morphology?.strength>0).map(p=>p.id));
+  const curveOnly=!layers.size&&!deltas.size&&!finishes.size&&!morphologies.size;
   if(curveOnly){
     for(const p of paths){
       if(p.kind!=='bezier'||p.lab||p.formIntent?.type==='construction')continue;
@@ -63,20 +64,21 @@ export function comparison(paths,records=[]){
       if(delta.some(([x,y])=>Math.hypot(x,y)>.01))deltas.set(p.id,delta);
     }
   }
-  const enabled=!!(layers.size||deltas.size||finishes.size);
+  const enabled=!!(layers.size||deltas.size||finishes.size||morphologies.size);
   const explanation=!enabled?'There is no separable reference geometry in this sketch. The review shows your current design.':
     curveOnly?'No original reference offset was saved. The comparison reduces the bow of each Bézier curve by 75%, keeping its ends fixed.':
     [deltas.size?'At zero the original reference offsets are subtracted from the current curves.':'The underlying silhouette stays fixed.',
      layers.size?'Added features shrink towards their centres and disappear at zero.':'',
-     finishes.size?'Surface finishes fade to the neutral material at zero.':'','100% is the accepted Studio design.'].filter(Boolean).join(' ');
-  return {enabled,explanation,label:curveOnly?'Curve influence':deltas.size?'Reference influence':'Feature size',
-    adjustable:curveOnly?new Set():new Set([...deltas.keys(),...layers,...finishes]),
+     finishes.size?'Surface finishes fade to the neutral material at zero.':'',morphologies.size?'Reference cross-sections and facets blend back to neutral geometry at zero.':'','100% is the accepted Studio design.'].filter(Boolean).join(' ');
+  return {enabled,explanation,label:curveOnly?'Curve influence':(deltas.size||morphologies.size)?'Reference influence':'Feature size',
+    adjustable:curveOnly?new Set():new Set([...deltas.keys(),...layers,...finishes,...morphologies]),
     at(value,weights){
       if(value===100&&!weights?.size)return paths;
       const fraction=p=>Math.max(0,Math.min(1,(weights?.get(p.id)??value)/100));
       return paths.filter(p=>fraction(p)||!layers.has(p.id)).map(p=>{
         const t=fraction(p);
         if(t===1)return p;
+        if(morphologies.has(p.id))p={...p,morphology:{...p.morphology,strength:p.morphology.strength*t}};
         if(finishes.has(p.id)){p={...p};if(p.finishAdaptation)p.finishAdaptation={...p.finishAdaptation,strength:p.finishAdaptation.strength*t};if(p.finishAdaptations)p.finishAdaptations=p.finishAdaptations.map(v=>({...v,strength:v.strength*t}));}
         const delta=deltas.get(p.id);
         if(delta)return {...p,...(weights?{bioOffset:delta.map(([x,y])=>[x*t,y*t])}:{}),pts:p.pts.map(({x,y},i)=>({x:x-delta[i][0]*(1-t),y:y-delta[i][1]*(1-t)}))};

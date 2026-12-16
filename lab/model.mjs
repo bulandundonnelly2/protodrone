@@ -45,6 +45,7 @@ export function buildAirframe(T, group, paths) {
     sources=[p.id];
     const q=openPoints(p),[x,y]=centre(q);
     const active=!!p.lab.trait;
+    const morphology=p.morphology?.kind, influence=Math.max(0,Math.min(1,p.morphology?.strength||0)),faceted=morphology==='faceted'?influence:0;
     const scale=Math.min(3,Math.max(.1,Number(p.partScale)||1));
     const rotation=-(Number(p.partAngle)||0)*Math.PI/180;
     if(label==='shaft' && q.length===2){
@@ -113,13 +114,15 @@ export function buildAirframe(T, group, paths) {
     if(label==='hull' && q.length===20){
       // Loft rounded casing sections through the ten editable station pairs.
       function shell(z0,z1,k,color){
-        const vertices=[],indices=[], N=14;
+        const vertices=[],indices=[], N=faceted>.65?4:14;
         for(let i=0;i<10;i++){
           const [ax,ay]=q[i],[bx,by]=q[19-i];
           for(let j=0;j<=N;j++){
             const f=j/N, dz=(z1-z0)*(.87+.13*Math.cos((f-.5)*Math.PI));
             const edge=(f-.5)*k, cap=1-Math.pow(Math.abs(2*f-1),7)*.14;
-            const high=dz*cap*(i===0?.66:i>6 ? 1-(i-6)*.235:1);
+            const neutral=dz*cap,edgeValue=Math.abs(2*f-1),shape=morphology==='faceted'?(z1-z0)*(1-.76*edgeValue):morphology==='rounded'?(z1-z0)*(.38+.98*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='slender'?(z1-z0)*(.38+.38*Math.sqrt(Math.max(0,1-edgeValue**2))):neutral;
+            const deckSafe=Math.max(0,1-edgeValue*2)*(i>=3&&i<=6&&z1>z0?1:0),blend=influence*(1-deckSafe);
+            const high=(neutral*(1-blend)+shape*blend)*(i===0?.66:i>6 ? 1-(i-6)*.235:1);
             vertices.push((ax+bx)/2+(ax-bx)*edge,(ay+by)/2+(ay-by)*edge,z0+high);
           }
         }
@@ -143,7 +146,7 @@ export function buildAirframe(T, group, paths) {
         }
         const g=new T.BufferGeometry();
         g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);
-        g.computeVertexNormals();put(g,color);
+        if(faceted>.65){const angular=g.toNonIndexed();angular.computeVertexNormals();put(angular,color);}else{g.computeVertexNormals();put(g,color);}
       }
       shell(-5,-28,.96,ink);
       slab(q,-6,4,graphite,1);

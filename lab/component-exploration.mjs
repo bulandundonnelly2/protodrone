@@ -100,12 +100,34 @@ export function componentOutlineIds(paths,target){
  * not engineering parameters. Never move propulsion, mounting points or
  * unrelated parts. Return only actual changed outlines; back off if the
  * existing concept checks reject a candidate. */
-export function referenceContourPreview(base,{target,profile={},links=[],form,inspect=inspectConcept,strength=100}){
+// Macro-scale evidence drives shape families, independent of surface finish.
+// Never infer a new architecture from a microscopic texture or projecting spine.
+export function referenceMorphology(trait){
+ const e=[trait?.quality,trait?.feature,trait?.description].filter(Boolean).join(' ').toLowerCase();
+ if(/macro[- ]?scale|planar faces?|faceted|creased|folded|origami|angular geometry/.test(e)&&/facet|fold|crease|planar|angular|origami/.test(e)&&!/micro[- ]?scale|scales on|surface texture|surface finish/.test(e))return 'faceted';
+ if(/(hemispher|globular|bulbous|domed|spherical|rounded volume|rounded body|dome[- ]shaped)/.test(e)&&!/nodule|papilla|granular|texture|micro|eye|suction cup/.test(e))return 'rounded';
+ if(/fusiform|spindle[- ]shaped|streamlined body|streamlined profile|slender body|elongated body|tapered body|tear[- ]?drop/.test(e)&&!/spine|needle|probe|beak|antenna|tail only/.test(e))return 'slender';
+ if(/broad (wing|fin)|paddle[- ]shaped|disc[- ]shaped|rounded wing|elliptical wing|wide (wing|fin)/.test(e))return 'broad';
+ if(/swept[- ]back|swept wing|crescent[- ]shaped wing|triangular wing|delta wing|tapered wing/.test(e))return 'swept';
+ return '';
+}
+export function morphologyProfile(kind,target,profile={}){
+ const defaults={
+  faceted:target==='body'?{elongation:.28,frontWidth:.65,rearWidth:-.65,fullness:-.25,nosePoint:.9}:{elongation:-.32,fullness:.4,edgeSweep:.88},
+  rounded:{elongation:-.5,frontWidth:.95,rearWidth:.85,fullness:1,nosePoint:-.9,edgeSweep:-.3},
+  slender:{elongation:.84,frontWidth:-.6,rearWidth:-.9,fullness:-.85,nosePoint:.85,edgeSweep:.35},
+  broad:{elongation:.6,fullness:1,edgeSweep:-.65},
+  swept:{elongation:.68,fullness:-.8,edgeSweep:.95}
+ }[kind]||{};
+ return Object.fromEntries([...new Set([...Object.keys(profile),...Object.keys(defaults)])].map(k=>[k,k in defaults?cap(defaults[k]*.8+bounded(profile[k])*.2,-1,1):bounded(profile[k])]));
+}
+export function referenceContourPreview(base,{target,profile={},links=[],form,inspect=inspectConcept,strength=100,morphology=''}){
+ if(morphology)profile=morphologyProfile(morphology,target,profile);
  const amount=cap(Number(strength)||0,0,100)/100,b=k=>bounded(profile[k]);
  const body=target==='body',lab=base.some(p=>p.lab),ids=body&&lab?new Set(base.filter(p=>p.lab?.kind==='hull').map(p=>p.id)):componentOutlineIds(base,target);
- const label=body?'Reference-led body silhouette':target==='shell'?'Reference-led enclosure silhouette':target==='tail'?'Reference-led tail silhouette':'Reference-led wing silhouette';
+ const label=(morphology?morphology[0].toUpperCase()+morphology.slice(1)+' 3D ':'Reference-led ')+(body?'body':target==='shell'?'enclosure':target==='tail'?'tail':'wing')+' geometry';
  const none=()=>({...inspect(base,form),paths:base,mode:'study',label,target,difference:{changed:[],added:[],meaningful:false},studyReason:'No distinct compatible contour could be modelled.'});
- if(!amount||!ids.size||Math.max(...['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'].map(k=>Math.abs(b(k))))<.12)return none();
+ if(!amount||!ids.size||!morphology&&Math.max(...['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'].map(k=>Math.abs(b(k))))<.12)return none();
  for(const factor of [1,.8,.6,.4,.2]){
   const t=amount*factor,changed=[];
   const paths=base.map(p=>{
@@ -147,9 +169,9 @@ export function referenceContourPreview(base,{target,profile={},links=[],form,in
     });
    }else return p;
    const delta=pts.map((q,i)=>[q.x-p.pts[i].x,q.y-p.pts[i].y]),peak=Math.max(...delta.map(([x,y])=>Math.hypot(x,y)));
-   if(peak<amount*2)return p;
+   if(peak<amount*2&&!morphology)return p;
    changed.push(p.id);
-   return {...p,pts,inspirationKeys:[...new Set([...(p.inspirationKeys||[]),...links.filter(Boolean)])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
+   return {...p,pts,...(morphology?{morphology:{kind:morphology,strength:t,keys:[...new Set(links.filter(Boolean))]}}:{}),inspirationKeys:[...new Set([...(p.inspirationKeys||[]),...links.filter(Boolean)])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
   });
   if(!changed.length)continue;
   const checked=inspect(paths,form);

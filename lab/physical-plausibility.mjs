@@ -1,9 +1,17 @@
 // Plan-view concept safeguards. No flight-performance or airworthiness claims.
+// Same editable curve is sampled by the sketch, plan checks and solid mesh.
+// Angular families interpolate toward an actual piecewise-linear outline.
+export function sampleMorphologyCurve(p){
+ const v=p.pts.map(q=>[q.x,q.y]),s=p.morphology?.kind==='faceted'?Math.max(0,Math.min(1,p.morphology.strength||0)):0;
+ const cubic=t=>{const u=1-t;return [0,1].map(k=>u*u*u*v[0][k]+3*u*u*t*v[1][k]+3*u*t*t*v[2][k]+t*t*t*v[3][k])};
+ const corners=[v[0],... [1/4,3/4].map((t,i)=>cubic(t).map((x,k)=>x*.72+v[i+1][k]*.28)),v[3]],knots=[0,.25,.75,1];
+ return Array.from({length:33},(_,i)=>{const t=i/32,q=cubic(t);if(!s)return q;const j=t<=.25?0:t<=.75?1:2,f=(t-knots[j])/(knots[j+1]-knots[j]);return q.map((x,k)=>x*(1-s)+s*(corners[j][k]*(1-f)+corners[j+1][k]*f))});
+}
 export function sampleConceptPath(p){
  const q=p.pts||[],v=q.map(p=>[p.x,p.y]);
  if(v.length<2)return [];
  if(p.kind==='ellipse'){const [a,b]=v;return Array.from({length:65},(_,i)=>{const t=i*Math.PI/32;return [(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(t),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(t)]})}
- if(p.kind==='bezier'&&v.length===4)return Array.from({length:33},(_,i)=>{const t=i/32,u=1-t;return [0,1].map(k=>u*u*u*v[0][k]+3*u*u*t*v[1][k]+3*u*t*t*v[2][k]+t*t*t*v[3][k])});
+ if(p.kind==='bezier'&&v.length===4)return sampleMorphologyCurve(p);
  const out=[v[0]];for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i],n=Math.max(1,Math.min(100,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5)));for(let j=1;j<=n;j++)out.push(a.map((x,k)=>x+(b[k]-x)*j/n))}return out;
 }
 
