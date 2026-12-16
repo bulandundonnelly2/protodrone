@@ -1,6 +1,77 @@
 // Component-level visual concept exploration, not flight engineering.
-import {inspectConcept} from './physical-plausibility.mjs';
+import {inspectConcept,constrainConcept,sampleConceptPath} from './physical-plausibility.mjs';
 const cap=(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),bounded=x=>Number.isFinite(x)?cap(x,-1,1):0,duplicate=x=>JSON.parse(JSON.stringify(x));
+// Reusable visible surface-relief studies. These are editable concept features,
+ // not validated reinforcement, hollow tubes or internal load-bearing structures.
+const reliefLabels={bands:'Segmented arm relief',radialRibs:'Radial shell relief',branchRibs:'Branching surface relief'};
+export function reliefOperation(trait,form){
+ const p=trait?.designPlan,r=trait?.relevance;
+ if(!p||r?.classification==='unsuitable'||!r||r.mode!=='internal')return '';
+ const e=[trait.feature,r.mechanism].join(' ').toLowerCase();
+ if(/active|articulat|muscular|inertial|actuat/.test(e))return '';
+ if(p.target==='frame'&&p.operation==='bands'&&form==='multirotor'&&/segment|node|nodal|collar|ring|internode/.test(e))return 'bands';
+ if(p.target==='wing'&&p.operation==='branchRibs'&&['swept','flapping'].includes(form)&&/branch|vein|venation|network/.test(e))return 'branchRibs';
+ if(p.target==='shell'&&p.operation==='radialRibs'&&['enclosed','swept'].includes(form)&&/radial|flut|corrugat|ribbed|ribbing|radiating/.test(e))return 'radialRibs';
+ return '';
+}
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+function along(q,t){
+ const lengths=q.slice(1).map((b,i)=>Math.hypot(b[0]-q[i][0],b[1]-q[i][1])),total=lengths.reduce((a,b)=>a+b,0);
+ let d=t*total;for(let i=0;i<lengths.length;i++){if(d<=lengths[i]&&lengths[i]>0)return mix(q[i],q[i+1],d/lengths[i]);d-=lengths[i];}return q.at(-1);
+}
+function section(poly,x){
+ const cuts=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];if((a[0]>x)!==(b[0]>x))cuts.push(a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]));}
+ cuts.sort((a,b)=>a-b);let best=null;for(let i=0;i+1<cuts.length;i+=2)if(!best||cuts[i+1]-cuts[i]>best[1]-best[0])best=[cuts[i],cuts[i+1]];
+ return best;
+}
+function reliefPreview(baseline,{trait,links,form,allocateId},operation){
+ const ids=new Map(),groups=new Map();let next=Math.max(0,...baseline.map(p=>Number.isSafeInteger(p.id)?p.id:0));
+ for(const p of baseline){if(p.surfaceGroup&&p.surfaceRole===(operation==='bands'?'frame':'shell')){const g=groups.get(p.surfaceGroup)||[];g.push(p);groups.set(p.surfaceGroup,g);}}
+ function at(strength){
+  const t=cap(Number(strength)||0,0,100)/100,base=duplicate(baseline),added=[];
+  const candidates=[];
+  for(const [key,group] of groups){
+   group.sort((a,b)=>a.surfaceOrder-b.surfaceOrder);
+   const q=group.map(sampleConceptPath),out=[];
+   if(operation==='bands'&&q.length===2&&group[0].surfaceJoin==='strip'){
+    // Draw short inset cross-bands on the arm footprint, not an unsupported full collar.
+    for(const f of [.20,.34,.48,.62]){
+     const a=along(q[0],f),b=along(q[1],f),c=mix(a,b,.5),p=mix(c,a,.62),z=mix(c,b,.62);
+     out.push([mix(c,p,.55+.45*t),mix(c,z,.55+.45*t)]);
+    }
+   }else if(operation!=='bands'&&q.length>=2){
+    const poly=q.flat(),xs=poly.map(v=>v[0]),lo=Math.min(...xs),hi=Math.max(...xs),side=(lo+hi)/2<450?-1:1;
+    const x=f=>side<0?hi-(hi-lo)*f:lo+(hi-lo)*f;
+    const point=(f,v)=>{const u=x(f),s=section(poly,u);return s&&s[1]-s[0]>24?[u,s[0]+(s[1]-s[0])*v]:null;};
+    const line=(...a)=>{if(a.every(Boolean))out.push(a);};
+    if(operation==='radialRibs'){
+     // A fan of distinct local paths; enclosed hosts may reject paths near rotors.
+     for(const v of [.22,.36,.50,.64,.78])line(point(.24,.5+(v-.5)*.22),point(.42,.5+(v-.5)*.58),point(.60+.10*t,v));
+     // Alternative short radial fan on the inboard part of an enclosure.
+     if(form==='enclosed')for(const v of [.18,.34,.50,.66,.82])line(point(.14,.5+(v-.5)*.15),point(.22,.5+(v-.5)*.6),point(.32,v));
+    }else{
+     line(point(.16,.50),point(.38,.50),point(.60,.50),point(.78,.50));
+     for(const f of [.24,.43,.59])for(const v of [.25,.75])line(point(f,.50),point(f+.13,.5+(v-.5)*.55),point(f+.19,v));
+    }
+   }
+   for(const [i,points] of out.entries()){
+    if(!t||points.length<2||Math.hypot(points[0][0]-points.at(-1)[0],points[0][1]-points.at(-1)[1])<13)continue;
+    const k=key+'|'+i;if(!ids.has(k))ids.set(k,allocateId?allocateId():++next);
+    candidates.push({id:ids.get(k),kind:'line',pts:points.map(([x,y])=>({x,y})),weight:1.8,smooth:false,bioLayer:true,visualRole:'detail',reliefKind:operation,inspirationKeys:[...new Set(links.filter(Boolean))],provenanceVersion:2});
+   }
+  }
+  const result=constrainConcept(base,candidates,form),accepted=result.paths.filter(p=>!base.some(b=>b.id===p.id));
+  // One isolated stroke is not a convincing pattern. Require multiple accepted
+  // paths on both halves rather than reporting a partial, asymmetric feature.
+  const left=accepted.filter(p=>p.pts.every(q=>q.x<450)).length,right=accepted.filter(p=>p.pts.every(q=>q.x>450)).length;
+  const meaningful=t>0&&result.ok&&left>=2&&right>=2&&left===right;
+  const paths=meaningful?result.paths:base;
+  if(meaningful)added.push(...accepted.map(p=>p.id));
+  const checked=inspectConcept(paths,form);
+  return {...checked,paths,mode:meaningful?'creative':'study',difference:{changed:[],added,meaningful},label:reliefLabels[operation],target:operation,studyReason:meaningful?'':'No complete supported relief pattern was available for this configuration.'};
+ }
+ return {baseline,at,target:operation,label:reliefLabels[operation]};
+}
 export function componentTarget(trait,requested){
  const mode=trait?.relevance?.mode;
  if(mode==='stabiliser'){
@@ -23,6 +94,8 @@ export function componentOutlineIds(paths,target){
  return new Set(selected.flatMap(v=>v.g.filter(p=>p.kind==='bezier').map(p=>p.id)));
 }
 export function createIntegratedPreview(baseline,{trait,requested,profile={},links=[],form,allocateId}){
+ const operation=reliefOperation(trait,form);
+ if(operation&&!baseline.some(p=>p.lab))return reliefPreview(baseline,{trait,links,form,allocateId},operation);
  const target=componentTarget(trait,requested),ids=componentOutlineIds(baseline,target);
  const label={body:'Fuselage contour',wing:'Existing wing outline',tail:'Existing tail outline',fin:'Dorsal stabiliser experiment',research:'Research opportunity'}[target];
  const finId=target==='fin'&&form==='swept'?(allocateId?allocateId():Math.max(0,...baseline.map(p=>Number.isSafeInteger(p.id)?p.id:0))+1):null;
