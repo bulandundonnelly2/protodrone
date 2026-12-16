@@ -41,3 +41,10 @@ test('Parametric lab arms maintain stable identity and motor attachment',()=>{
  assert(r.ok);assert.equal(r.paths.filter(p=>p.lab?.kind==='arm'&&p.morphology).length,4);
  assert(r.paths.some(p=>p.lab?.kind==='hull'&&p.morphology));assert.equal(r.paths.length,base.length);
 });
+test('Stock seam and wing guides are re-fitted to the arched concept',()=>{
+ const base=scaffold('swept'),r=airframeLanguagePreview(base,{style:style('arched'),form:'swept',strength:65,inspect:inspectGenerated});
+ const details=r.paths.filter(p=>p.visualRole==='detail'&&['body','fin'].includes(p.partType));
+ assert.equal(details.length,5);
+ const inside=(q,poly)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[u,v]=poly[j];if((b>q[1])!==(v>q[1])&&q[0]<(u-a)*(q[1]-b)/(v-b)+a)hit=!hit;}return hit;};
+ for(const p of details){const poly=r.paths.filter(q=>q.partGroup===p.partGroup&&q.surfaceGroup).sort((a,b)=>a.surfaceOrder-b.surfaceOrder).flatMap(sampleConceptPath);assert(sampleConceptPath(p).every(q=>inside(q,poly)));assert(!p.inspirationKeys?.length);}
+});

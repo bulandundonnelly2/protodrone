@@ -154,6 +154,30 @@ function ductCoverage(paths){
  const shells=groups(paths,'shell').map(g=>g.flatMap(sampleConceptPath));
  return paths.filter(p=>p.kind==='ellipse'&&p.visualRole==='ring').map(p=>sampleConceptPath(p).filter(q=>shells.some(poly=>contained(q,poly))).length);
 }
+// Keep stock seam and control-surface guides on their newly shaped host.
+// These guides are not biological traits and receive no reference provenance.
+function refitTemplateDetails(base,paths){
+ const before=new Map(base.map(p=>[p.id,p])),out=[];
+ const poly=(list,id)=>list.filter(p=>p.partGroup===id&&p.surfaceGroup&&['body','shell'].includes(p.surfaceRole)).sort((a,b)=>a.surfaceOrder-b.surfaceOrder).flatMap(sampleConceptPath);
+ const box=q=>{const x=q.map(v=>v[0]),y=q.map(v=>v[1]),l=Math.min(...x),r=Math.max(...x),u=Math.min(...y),d=Math.max(...y);return {l,u,w:r-l,h:d-u};};
+ const updated=paths.map(p=>{
+  if(p.visualRole!=='detail'||p.surfaceGroup||!['body','fin'].includes(p.partType)||p.inspirationKeys?.length)return p;
+  const old=before.get(p.id),host=paths.some(q=>q.partGroup===p.partGroup&&q.morphology?.strength>0);if(!old||!host)return p;
+  const a=poly(base,p.partGroup),b=poly(paths,p.partGroup);if(a.length<3||b.length<3)return p;
+  const A=box(a),B=box(b),mean=b.reduce(([x,y],[u,v])=>[x+u/b.length,y+v/b.length],[0,0]),centre=contained(mean,b)?mean:[B.l+B.w*.5,B.u+B.h*.5];
+  if(!contained(centre,b))return p;
+  const mapped=p.pts.map(q=>xy(B.l+(q.x-A.l)/Math.max(1,A.w)*B.w,B.u+(q.y-A.u)/Math.max(1,A.h)*B.h));
+  for(const f of [1,.9,.75,.55,.35,.15]){
+   const pts=mapped.map(q=>xy(centre[0]+(q.x-centre[0])*f,centre[1]+(q.y-centre[1])*f));
+   if(!sampleConceptPath({...p,pts}).every(q=>contained(q,b)))continue;
+   const delta=pts.map((v,i)=>[v.x-p.pts[i].x,v.y-p.pts[i].y]);
+   if(delta.some(([x,y])=>Math.hypot(x,y)>.1)){out.push(p.id);return {...p,pts,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};}
+   return p;
+  }
+  return p;
+ });
+ return {paths:updated,ids:out};
+}
 export function airframeLanguagePreview(base,{style,form,strength=100,inspect=inspectConcept}){
  const t=clamp(Number(strength)||0,0,100)/100;
  if(!t||!style||!families.includes(style.family))return {...inspect(base,form),paths:base,label:'',studyReason:'',difference:{changed:[],added:[],meaningful:false}};
@@ -175,6 +199,7 @@ export function airframeLanguagePreview(base,{style,form,strength=100,inspect=in
   omitted.push(target);
  };
  apply('fuselage',bodyTargets);apply('wings',wingTargets);apply('frame arms',armTargets);apply('enclosure',shellTargets);
+ const fitted=refitTemplateDetails(base,paths);paths=fitted.paths;changed.push(...fitted.ids);
  const valid=inspect(paths,form);
  return {...valid,paths,label:labels.length?names[style.family]+' visual form language · '+labels.join(', '):'',studyReason:omitted.length?'Form language not applied to '+omitted.join(', ')+' to maintain concept connections.':'',difference:{changed:[...new Set(changed)],added:[],meaningful:!!changed.length}};
 }
