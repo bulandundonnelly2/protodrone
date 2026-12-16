@@ -19,7 +19,7 @@ export function adaptationFamily(q){
  const plan=q?.designPlan;
  // Shared modelling operations, selected by mechanism rather than subject name.
  if(r.classification!=='unsuitable'&&plan){
-  if(r.mode==='internal'&&plan.target==='frame'&&plan.operation==='lattice'&&/vein|lattice|rib|cell|branch|truss|network/.test(feature))return 'dragonfly';
+  if(r.mode==='internal'&&plan.target==='frame'&&plan.operation==='lattice'&&/open|interconnect|branch|truss|vein|network/.test(feature)&&/vein|lattice|rib|cell|branch|truss|network/.test(feature)&&!/phyllotaxis|spiral|overlapping scales|hygromorph|humidity|responsive opening/.test(feature))return 'dragonfly';
   if(r.mode==='internal'&&plan.target==='frame'&&plan.operation==='contour'&&/taper|slender|curv|arched|graded|cross.section|bone|stem|limb|load distribut/.test(feature)&&!/articulat|active|muscular|spring|inerti/.test(feature))return 'frameContour';
   if(r.mode==='internal'&&plan.target==='panel'&&plan.operation==='cellular')return 'honeycomb';
   if(r.mode==='acoustic'&&plan.target==='blade'&&plan.operation==='serrated'&&/serrat|comb.like|edge teeth/.test(feature))return 'owl';
