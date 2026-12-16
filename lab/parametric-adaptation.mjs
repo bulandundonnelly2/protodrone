@@ -21,7 +21,7 @@ export function adaptationFamily(q){
  // topology analogue in the multirotor frame. Recognise it before asking the
  // planner for a configuration, so auto cannot select an unmodelled solid cage.
  const observed=[q?.feature,r.mechanism].join(' ').toLowerCase();
- if(r.mode==='internal'&&r.classification!=='unsuitable'&&/open|interconnect|porous|reticulat|geodesic/.test(observed)&&/framework|lattice|skelet|network|truss|vein|cells?/.test(observed)&&!/phyllotaxis|spiral|overlapping scales|hygromorph|humidity|responsive opening|active|articulat|muscular/.test(observed)&&(!plan||plan.operation!=='cellular'))return 'dragonfly';
+ if(r.mode==='internal'&&r.classification!=='unsuitable'&&/open|interconnect|porous|reticulat|geodesic|fenestrat|perforat|cellular truss/.test(observed)&&/framework|lattice|skelet|network|truss|vein|cells?/.test(observed)&&!/phyllotaxis|spiral|overlapping scales|hygromorph|humidity|responsive opening|active|articulat|muscular/.test(observed)&&(!plan||plan.operation!=='cellular'))return 'dragonfly';
  // Shared modelling operations, selected by mechanism rather than subject name.
  if(r.classification!=='unsuitable'&&plan){
   if(r.mode==='internal'&&plan.target==='frame'&&plan.operation==='lattice'&&/open|interconnect|branch|truss|vein|network/.test(feature)&&/vein|lattice|rib|cell|branch|truss|network/.test(feature)&&!/phyllotaxis|spiral|overlapping scales|hygromorph|humidity|responsive opening/.test(feature))return 'dragonfly';
@@ -97,7 +97,7 @@ export function inspectGenerated(paths,form){
 }
 export function createParametricPreview(trait,id,profile={}){
  const family=adaptationFamily(trait),key=trait.key,ids=new Map();
- const networkCells=['dragonfly','honeycomb'].includes(family)&&/irregular|polygonal|polygon.cell|spherical lattice|reticulat|radiating|radial network|geodesic|porous skeletal|porous framework/i.test([trait.feature,trait.relevance?.mechanism].join(' '));
+ const networkCells=['dragonfly','honeycomb'].includes(family)&&/irregular|polygonal|polygon.cell|spherical lattice|reticulat|radiating|radial network|geodesic|porous skeletal|porous framework|fenestrat|perforated lattice|concentric.{0,45}lattice/i.test([trait.feature,trait.relevance?.mechanism].join(' '));
  // Stable path identities across slider positions and matched baseline.
  function generate(values){
   const seen=new Map();
