@@ -23,6 +23,7 @@ export function softwarePreview(T,canvas,alpha){
     depth=new Float32Array(w*h);
   }
   function pixels(map){
+    if(map?.isDataTexture&&map.image?.data)return map.image;
     if(!map?.image?.getContext)return null;
     if(!textures.has(map)){
       const c=map.image;
@@ -55,9 +56,10 @@ export function softwarePreview(T,canvas,alpha){
         let green=r*v[a+4]+s*v[b+4]+t*v[c+4];
         let blue=r*v[a+5]+s*v[b+5]+t*v[c+5];
         if(tex){
-          const u=Math.min(1,Math.max(0,r*v[a+6]+s*v[b+6]+t*v[c+6]));
-          const v0=Math.min(1,Math.max(0,r*v[a+7]+s*v[b+7]+t*v[c+7]));
-          const offset=4*(Math.round(u*(tex.width-1))+tex.width*Math.round((1-v0)*(tex.height-1)));
+          const U=r*v[a+6]+s*v[b+6]+t*v[c+6],V=r*v[a+7]+s*v[b+7]+t*v[c+7];
+          const u=mat.map.wrapS===T.RepeatWrapping?U-Math.floor(U):Math.min(1,Math.max(0,U));
+          const v0=mat.map.wrapT===T.RepeatWrapping?V-Math.floor(V):Math.min(1,Math.max(0,V));
+          const offset=4*(Math.round(u*(tex.width-1))+tex.width*Math.round((mat.map.flipY?1-v0:v0)*(tex.height-1)));
           red*=tex.data[offset]/255;green*=tex.data[offset+1]/255;blue*=tex.data[offset+2]/255;
         }
         const p=4*k;

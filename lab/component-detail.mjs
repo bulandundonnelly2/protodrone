@@ -3,6 +3,7 @@
 // solids remain intact for the original wireframe, dimensions and DXF.
 import {ink,graphite,alu,ivory,lime,motor,lens} from './hardware.mjs';
 
+import {pusherDimensions} from './physical-plausibility.mjs';
 const dark=0x0b1116,carbon=0x253039,slate=0x536571,pi=Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const centre=q=>{
@@ -111,7 +112,8 @@ function propulsor(T,out,ids,b,angle,count,mount){
   t.rim(-l,.78*r,r*.085,slate);
   const k=.84*r/22,z=.44*l;
   shaft(t,k,z,false);
-  fanBlades(T,t,Math.min(3.25*r,1.52*l),count,z+40*k,.17);
+  const {radius,offset}=pusherDimensions(r,l);
+  fanBlades(T,t,radius,count,offset,.17);
   // Only connect to a nearby actual support. A distant hand-placed part
   // must remain where it was put, with no invented bridge across the design.
   if(mount){

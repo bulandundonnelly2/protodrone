@@ -1,3 +1,4 @@
+import {pusherConflicts} from './physical-plausibility.mjs';
 import {readStudies} from './trace-study.mjs';
 import {area,points} from './geometry.mjs';
 import {inside,intersects,openPoints,acceptedHoles} from './outlines.mjs';
@@ -165,6 +166,8 @@ export function analyse(view,book){
   }
   const centre=mass?{x:x/mass,y:y/mass,mass,known}:null;
   const warnings=[];
+  const collisions=pusherConflicts(paths);
+  if(collisions.length)warnings.push({key:'pusher',ids:collisions});
   if(pair&&pair.gap<=0)warnings.push({key:'gap',ids:pair.ids});
   if(links?.loose.length)warnings.push({key:'links',ids:links.loose.flatMap(g=>g.ids)});
   if(cuts.invalid.length)warnings.push({key:'cuts',ids:cuts.invalid});
