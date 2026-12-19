@@ -2,7 +2,7 @@ import {planView,esc} from './studio-report.mjs';
 export const fmt=(v,d=2)=>v==null?'—':Number(v.toFixed(d)).toLocaleString('en-GB',{maximumFractionDigits:d});
 const dist=(n,book)=>fmt(n*(book.scale||1))+(book.scale?' mm':' u');
 const massLabel=(centre,book)=>'X '+dist(centre.x,book)+' · Y '+dist(centre.y,book);
-export function findings({pair,cuts,links,groups,centre,warnings},book){
+export function findings({pair,cuts,links,groups,centre,warnings,engineering},book){
   const rows=[
     ['gap','Rotor clearance',pair?dist(pair.gap,book):'Unassessed',
       pair?pair.a.label+' / '+pair.b.label+' · '+(pair.gap<=0?'Envelopes touch or overlap in plan. Check the spacing.':'Closest envelope edges in plan. Ducts count towards the radius.'):'Requires two tagged rotor or fan rings.',pair?.ids],
@@ -21,6 +21,14 @@ export function findings({pair,cuts,links,groups,centre,warnings},book){
   ];
   const conflict=warnings.find(w=>w.key==='pusher');
   if(conflict)rows.unshift(['pusher','Pusher clearance','Overlap','Move the propeller sweep clear of the airframe and other propellers.',conflict.ids]);
+  if(engineering){
+    const {checks,errors}=engineering;
+    const balance=checks.balance;
+    if(balance.capacity!=null)rows.unshift(['hover','Static hover',fmt(balance.capacity)+'× thrust / weight',balance.reason||({pass:'Roll and pitch balance possible under Studio assumptions.',warning:'At the limit. No reserve in at least one direction.',unverified:'Enter the centre of gravity in Studio.'}[balance.state]),[]]);
+    if(checks.groundGap!=null)rows.unshift(['ground','Rear propeller',dist(checks.groundGap,book),'Measured above the level skid centreline. Tilt and flex are unverified.',[]]);
+    if(checks.bodyGap!=null)rows.unshift(['bodyGap','Rotor to fuselage',dist(checks.bodyGap,book),'Smallest separation in plan including blade reach.',[]]);
+    if(errors.length)rows.unshift(['engineering','Engineering checks','Blocked',errors.join(' '),checks.failures.flatMap(f=>f.ids)]);
+  }
   return rows.map(([key,title,value,note,ids])=>({key,title,value,note,ids:ids||[],warn:warnings.some(w=>w.key===key)}));
 }
 export function checksPanel(stats,book){

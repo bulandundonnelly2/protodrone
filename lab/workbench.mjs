@@ -184,8 +184,17 @@ export function workbench(host,fill,returnToStudio){
   function schedule(){
     if(!frame)frame=requestAnimationFrame(update);
   }
+  function inspectVersion(){
+    const stats=analyse(version,ctx.book);
+    const report=ctx.study?.validate?.(version.paths);
+    if(report){
+      stats.engineering=report;
+      if(!report.ok)stats.warnings.unshift({key:'engineering',ids:report.checks.failures.flatMap(f=>f.ids)});
+    }
+    return stats;
+  }
   function refresh(){
-    stats=analyse(version,ctx.book);
+    stats=inspectVersion();
     // A trait without editable offsets may still have manually linked curves.
     // Never borrow a slider or measurements from a different trait.
     const links=tab==='Trace'&&ctx.study?traceIds(source,version):null;
@@ -196,10 +205,10 @@ export function workbench(host,fill,returnToStudio){
     $('Use').innerHTML=(ctx.study?(changed?'Apply to sketch':'Return to Studio'):(changed?'Apply to Lab':'Edit in Studio'))+icon('arrow');
     $('Use').title=ctx.study?'Return to the editable project':'Use this geometry with the current study';
     $('Base').hidden=tab==='Checks'||!c||!!unrelated;
-    $('Use').disabled=viewA;
+    $('Use').disabled=viewA||!!(dirty()&&stats.engineering&&!stats.engineering.ok);
     $('Select').hidden=controls.length<2||tab==='Trace';
     $('Adjust').hidden=!c||!!unrelated;
-    $('Feedback').textContent=tab==='Present'?'Concept study · Geometry and user observations only. Flight performance is unverified.':
+    $('Feedback').textContent=changed&&stats.engineering&&!stats.engineering.ok?'Apply blocked · '+stats.engineering.errors[0]:tab==='Present'?'Concept study · Geometry and user observations only. Flight performance is unverified.':
       changed?'Preview only · Apply to keep these edits. Closing discards the geometry preview.':
       ctx.study?'Working from the accepted sketch. Geometry changes are reversible in Studio.':'All geometry remains editable in Design Studio.';
     if(c){
@@ -352,7 +361,7 @@ export function workbench(host,fill,returnToStudio){
     $('Flags').hidden=viewA||tab==='Checks';
     $('Flags').dataset.warn=!!issues;
     $('Flags').innerHTML=(issues?issues+' to review':'Design checks')+icon('link');
-    $('Use').disabled=viewA;
+    $('Use').disabled=viewA||!!(dirty()&&stats.engineering&&!stats.engineering.ok);
     const display=viewA?comparisonA:currentB;
     $('Stats').innerHTML=display.slice(0,4).map(([title,value,unit])=>{
       const before=$('Base').hidden?null:comparisonA.find(m=>m[0]===title&&m[2]===unit)?.[1];
@@ -435,6 +444,7 @@ export function workbench(host,fill,returnToStudio){
   $('Close').onclick=()=>close(true);
   $('Use').onclick=()=>{
     if(frame)update();
+    if($('Use').disabled)return;
     const apply=ctx.apply,changed=dirty(),v=version.paths,params=values;
     close();apply(params,v,changed);
   };
@@ -472,7 +482,7 @@ export function workbench(host,fill,returnToStudio){
     values=controlValues();original={...values};
     $('Select').innerHTML=controls.map((v,i)=>`<option value="${i}">${esc(v.part)}</option>`).join('');
     selectControl(0);resetAnchor();version=build(values);
-    stats=analyse(version,ctx.book);
+    stats=inspectVersion();
     reveal(which==='Trace'?'study':'model');
     dialog.showModal();viewer?.reset();page(which);
     if(!loading){
