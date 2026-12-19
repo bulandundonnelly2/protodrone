@@ -213,7 +213,7 @@ function refitTemplateDetails(base,paths){
  const box=q=>{const x=q.map(v=>v[0]),y=q.map(v=>v[1]),l=Math.min(...x),r=Math.max(...x),u=Math.min(...y),d=Math.max(...y);return {l,u,w:r-l,h:d-u};};
  const updated=paths.map(p=>{
   if(p.visualRole!=='detail'||p.surfaceGroup||!['body','fin'].includes(p.partType)||p.inspirationKeys?.length)return p;
-  const old=before.get(p.id),host=paths.some(q=>q.partGroup===p.partGroup&&q.morphology?.strength>0);if(!old||!host)return p;
+  const old=before.get(p.id),host=paths.some(q=>q.partGroup===p.partGroup&&(q.morphology?.strength>0||q.bioOffset?.some(([x,y])=>x||y)));if(!old||!host)return p;
   const a=poly(base,p.partGroup),b=poly(paths,p.partGroup);if(a.length<3||b.length<3)return p;
   const A=box(a),B=box(b),mean=b.reduce(([x,y],[u,v])=>[x+u/b.length,y+v/b.length],[0,0]),centre=contained(mean,b)?mean:[B.l+B.w*.5,B.u+B.h*.5];
   if(!contained(centre,b))return p;
@@ -229,11 +229,84 @@ function refitTemplateDetails(base,paths){
  });
  return {paths:updated,ids:out};
 }
+// Keep independent visual controls separate from the primary structural study.
+// A trait earns a Lens link only on curves that it actually moves.
+export function composeLanguage(proposed,traits,linkMap,lensId,profileFor){
+ const controls=[],other=[];
+ for(const v of new Map(traits.map(v=>[lensId(v),v])).values()){
+  const label=[v.quality,v.feature].join(' ').toLowerCase(),e=evidence(v);
+  const key=lensId(v),p=profileFor(v)||{};
+  const plan=key===linkMap.get(proposed?.linkId)?proposed:null;
+  if(/overall proportions?|body proportions?|aspect ratio/.test(label)){
+   const length=bounded(p.elongation)||bounded(plan?.elongation)||(/elongat|slender|long|narrow|high aspect/.test(e)?.8:/compact|short|broad|wide/.test(e)?-.7:0);
+   const width=bounded(p.fullness)||bounded(plan?.width)||bounded((bounded(p.frontWidth)+bounded(p.rearWidth))/2)||-length*.6;
+   if(length||width){controls.push({target:'proportions',key,length,width});continue;}
+  }
+  if(/edge sweep|swept (edge|outline)|sweep angle/.test(label)){
+   const sweep=bounded(p.edgeSweep)||bounded(plan?.sweep)||(/forward/.test(e)?-.8:/backward|rearward|swept.back|aft/.test(e)?.8:/curved|bowed|arching|arcuate/.test(e)?.55:0);
+   if(sweep){controls.push({target:'sweep',key,sweep});continue;}
+  }
+  other.push(v);
+ }
+ const main=chooseFormLanguage(proposed,other,linkMap,lensId);
+ return controls.length?{...main,controls}:main;
+}
+function proportionTargets(paths,control){
+ const out=new Map();
+ for(const p of paths){
+  if(p.lab?.kind==='hull'&&p.pts.length===21){
+   // Stretch the tail and shoulders, keeping the camera and equipment seats.
+   out.set(p.id,p.pts.map((q,i)=>{
+    const j=i===20?0:Math.min(i,19-i);
+    if(j>6)return q;
+    const w=Math.abs(q.x-450)*(1+.22*control.width*(1-(j-3)/3));
+    const radius=j<3?Math.abs(q.x-450)*(1+.24*control.width):Math.max(Math.min(45,Math.abs(q.x-450)),w);
+    return xy(450+Math.sign(q.x-450)*radius,q.y+(q.y-p.pts[3].y)*.45*control.length*(j<3?1:0));
+   }));
+  }else if(p.surfaceRole==='body'&&p.kind==='bezier'){
+   out.set(p.id,p.pts.map(q=>xy(450+(q.x-450)*(1+.17*control.width),q.y+control.length*.22*(q.y-350))));
+  }
+ }
+ return out;
+}
+function sweepTargets(paths,control,form){
+ const out=new Map(),amount=control.sweep;
+ if(form==='multirotor'){
+  for(const p of paths){
+   if(p.surfaceRole==='frame'&&p.surfaceJoin==='strip'){
+    out.set(p.id,p.pts.map((q,i)=>i&&i<p.pts.length-1?xy(q.x,q.y+36*amount):q));
+   }
+   if(p.lab?.kind!=='arm'||p.pts.length!==9)continue;
+   const v=p.pts,a=mid(v[0],v[7]),b=mid(v[2],v[5]),dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+   if(L<1)continue;
+   // Translate every cross-section normal to the arm, including its openings.
+   const shift=(q,f)=>xy(q.x-amount*32*f*dy*Math.sign(dx)/L,q.y+amount*32*f*Math.abs(dx)/L);
+   out.set(p.id,v.map((q,i)=>i===1||i===6?shift(q,1):q));
+   for(const hole of paths.filter(h=>h.lab?.kind==='opening'&&h.lab.part===p.lab.part)){
+    out.set(hole.id,hole.pts.map(q=>{
+     const u=clamp(((q.x-a.x)*dx+(q.y-a.y)*dy)/(L*L),0,1);
+     return shift(q,2*Math.min(u,1-u));
+    }));
+   }
+  }
+ }else if(['swept','flapping'].includes(form)){
+  for(const g of groups(paths,'shell')){
+   if(g.length!==3||g.some(p=>p.kind!=='bezier'))continue;
+   const root=g[0].pts[0].x,span=Math.abs(g[0].pts[3].x-root);
+   if(span<70)continue;
+   for(const p of g.slice(0,2))out.set(p.id,p.pts.map((q,i)=>{
+    if(p===g[0]&&i===0||p===g[1]&&i===3)return q;
+    return xy(q.x,clamp(q.y+amount*.32*Math.abs(q.x-root),15,685));
+   }));
+  }
+ }
+ return out;
+}
 export function airframeLanguagePreview(base,{style,form,strength=100,inspect=inspectConcept}){
  const t=clamp(Number(strength)||0,0,100)/100;
- if(!t||!style||!families.includes(style.family))return {...inspect(base,form),paths:base,label:'',studyReason:'',difference:{changed:[],added:[],meaningful:false}};
+ if(!t||!style||(!style.controls?.length&&!families.includes(style.family)))return {...inspect(base,form),paths:base,label:'',studyReason:'',difference:{changed:[],added:[],meaningful:false}};
  let paths=base,changed=[],labels=[],omitted=[];
- const apply=(target,make)=>{
+ const apply=(target,make,control)=>{
   const targets=make(paths,style,form);if(!targets.size)return;
   for(const factor of [1,.8,.6,.4,.2]){
    const amount=t*factor,ids=[];
@@ -241,11 +314,17 @@ export function airframeLanguagePreview(base,{style,form,strength=100,inspect=in
     const q=targets.get(p.id);if(!q||q.length!==p.pts.length)return p;
     const pts=p.pts.map((v,i)=>mix(v,q[i],amount));
     const delta=pts.map((v,i)=>[v.x-p.pts[i].x,v.y-p.pts[i].y]);
+    if(control){
+     if(!delta.some(([x,y])=>Math.hypot(x,y)>.01))return p;
+     ids.push(p.id);
+     return {...p,pts,provenanceVersion:2,inspirationKeys:[...new Set([...(p.inspirationKeys||[]),control.key])],
+      bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
+    }
     ids.push(p.id);
     return {...p,pts,morphology:{kind:style.family,...(style.cue?{cue:style.cue}:{}),strength:amount,depth:bounded(style.depth),keys:[style.key]},inspirationKeys:[...new Set([...(p.inspirationKeys||[]),style.key])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
    });
    if(form==='enclosed'&&target==='enclosure'){const before=ductCoverage(paths),after=ductCoverage(draft);if(before.some((n,i)=>after[i]<n-1))continue;}
-   if(target==='fuselage'&&form==='multirotor'&&style.cue){
+   if((target==='fuselage'||target==='overall proportions')&&form==='multirotor'){
     const hull=draft.find(p=>p.lab?.kind==='hull');
     // Test every edge, including the spans between the editable stations.
     if(hull&&draft.some(r=>{
@@ -258,12 +337,16 @@ export function airframeLanguagePreview(base,{style,form,strength=100,inspect=in
      });
     }))continue;
    }
-   if(inspect(draft,form).ok){paths=draft;changed.push(...ids);labels.push(target+(factor<1?' (reduced)':''));return;}
+   if(ids.length&&inspect(draft,form).ok){paths=draft;changed.push(...ids);labels.push(target+(factor<1?' (reduced)':''));return;}
   }
   omitted.push(target);
  };
- apply('fuselage',bodyTargets);apply('wings',wingTargets);apply('frame arms',armTargets);apply('enclosure',shellTargets);
+ if(style.family){apply('fuselage',bodyTargets);apply('wings',wingTargets);apply('frame arms',armTargets);apply('enclosure',shellTargets);}
+ for(const control of style.controls||[]){
+  if(control.target==='proportions')apply('overall proportions',list=>proportionTargets(list,control),control);
+  else apply('edge sweep',list=>sweepTargets(list,control,form),control);
+ }
  const fitted=refitTemplateDetails(base,paths);paths=fitted.paths;changed.push(...fitted.ids);
  const valid=inspect(paths,form);
- return {...valid,paths,label:labels.length?names[style.family]+' visual form language · '+labels.join(', '):'',studyReason:omitted.length?'Form language not applied to '+omitted.join(', ')+' to maintain concept connections.':'',difference:{changed:[...new Set(changed)],added:[],meaningful:!!changed.length}};
+ return {...valid,paths,label:labels.length?(names[style.family]||'Reference')+' visual form language · '+labels.join(', '):'',studyReason:omitted.length?'Form language not applied to '+omitted.join(', ')+' to maintain concept connections.':'',difference:{changed:[...new Set(changed)],added:[],meaningful:!!changed.length}};
 }

@@ -237,7 +237,7 @@ import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from './lab/drone-configurations.mjs';
 import {inspectGenerated,structuralPreview,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
 import {sampleMorphologyCurve} from './lab/physical-plausibility.mjs';
-import {chooseFormLanguage,airframeLanguagePreview,prepareLanguagePaths} from './lab/airframe-language.mjs';
+import {composeLanguage,airframeLanguagePreview,prepareLanguagePaths} from './lab/airframe-language.mjs';
 import {createIntegratedPreview,componentTarget,referenceContourPreview,referenceMorphology} from './lab/component-exploration.mjs';
 import {surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
 import {assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
@@ -753,7 +753,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  chosen=chosen.map(trait=>({...trait,designPlan:planFor(trait)}));
  const compatible=!chosen.length||canApply(chosen[0],form);
  const q=chosen[0],family=adaptationFamily(q),known=compatible&&form==='multirotor'&&hasReleasedModel(q,form);
- const selectedLanguage=chooseFormLanguage(j.formLanguage,[...visuals,...chosen].filter(v=>v.relevance?.classification!=='unsuitable'),linkMap,lensId);
+ const selectedLanguage=composeLanguage(j.formLanguage,[...visuals,...chosen].filter(v=>v.relevance?.classification!=='unsuitable'),linkMap,lensId,profileFor);
  const structural=form==='multirotor'&&selectedLanguage?.cue&&!known&&chosen.length<=1&&(!q||compatible&&lensId(q)===selectedLanguage.key);
  let component=structural?structuralPreview(selectedLanguage,id):known?createParametricPreview({...q,key:lensId(q)},id,profileFor(q)):createIntegratedPreview(droneScaffold(form),{trait:compatible?q:{relevance:{mode:'review'}},requested:q?(planFor(q)?.target||j.componentTarget):'research',profile:q?profileFor(q):{},allocateId:id,links:q?[lensId(q)]:[],form});
  if(chosen.length>1&&form==='multirotor'&&chosen.some(trait=>canApply(trait,form)&&hasReleasedModel(trait,form))){
@@ -792,7 +792,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  const shaped=airframeLanguagePreview(base,{style:selectedLanguage,form,strength,inspect:inspectGenerated});
  return {...result,...shaped,mode:shaped.difference.meaningful?'creative':result.mode,label:[result.difference.meaningful?result.label:'',shaped.difference.meaningful?shaped.label:''].filter(Boolean).join(' + ')||'Reference study',studyReason:[result.studyReason,shaped.studyReason].filter(Boolean).join(' '),difference:{...result.difference,changed:[...new Set([...result.difference.changed,...shaped.difference.changed])],added:result.difference.added,meaningful:result.difference.meaningful||shaped.difference.meaningful}};
  }};}
- const visualShapeTraits=[...new Map([...visuals,...chosen].map(v=>[lensId(v),v])).values()].filter(v=>!visualNetwork(v)&&!unsupportedRadialArchitecture(v)).flatMap(v=>{
+ const visualShapeTraits=[...new Map([...visuals,...chosen].map(v=>[lensId(v),v])).values()].filter(v=>!selectedLanguage?.controls?.some(c=>c.key===lensId(v))&&!visualNetwork(v)&&!unsupportedRadialArchitecture(v)).flatMap(v=>{
   const morphology=referenceMorphology(v),plan=planFor(v),target=plan?.operation==='contour'&&['body','wing','tail','shell'].includes(plan.target)?plan.target:'';
   const winged=['swept','flapping','single','hybrid'].includes(form);
   let targets=morphology==='faceted'?['body',...(winged?['wing']:[])]:['rounded','slender'].includes(morphology)?[target==='wing'&&winged?'wing':'body']:['broad','swept'].includes(morphology)?(winged?['wing']:[]):target?[target]:[];
