@@ -96,7 +96,16 @@ export function inspectGenerated(paths,form){
  return {ok:!errors.length,errors:[...new Set(errors)],warnings:['Concept geometry only; loads, mass, aerodynamic performance and flight stability are unverified.']};
 }
 export function createParametricPreview(trait,id,profile={}){
- const family=adaptationFamily(trait),key=trait.key,ids=new Map();
+ return parametricStudy(trait,id,profile,adaptationFamily(trait));
+}
+// Visual-only studies share the same motor stations and editable baseline as
+// functional studies. They do not change the mechanism compatibility rules.
+export function structuralPreview(style,id){
+ const family={venation:'dragonfly',comb:'honeycomb',bill:'kingfisher',whorl:''}[style.cue];
+ return parametricStudy({key:style.key,feature:style.label},id,{},family);
+}
+function parametricStudy(trait,id,profile,family){
+ const key=trait.key,ids=new Map();
  const networkCells=['dragonfly','honeycomb'].includes(family)&&/irregular|polygonal|polygon.cell|spherical lattice|reticulat|radiating|radial network|geodesic|porous skeletal|porous framework|fenestrat|perforated lattice|concentric.{0,45}lattice/i.test([trait.feature,trait.relevance?.mechanism].join(' '));
  // Stable path identities across slider positions and matched baseline.
  function generate(values){
