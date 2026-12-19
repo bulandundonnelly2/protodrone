@@ -1,5 +1,5 @@
 // Component-level visual concept exploration, not flight engineering.
-import {inspectConcept,constrainConcept,sampleConceptPath} from './physical-plausibility.mjs';
+import {seatTailPod,inspectConcept,constrainConcept,sampleConceptPath} from './physical-plausibility.mjs';
 const cap=(x,lo,hi)=>Math.max(lo,Math.min(hi,x)),bounded=x=>Number.isFinite(x)?cap(x,-1,1):0,duplicate=x=>JSON.parse(JSON.stringify(x));
 // Reusable visible surface-relief studies. These are editable concept features,
  // not validated reinforcement, hollow tubes or internal load-bearing structures.
@@ -130,7 +130,7 @@ export function referenceContourPreview(base,{target,profile={},links=[],form,in
  if(!amount||!ids.size||!morphology&&Math.max(...['elongation','frontWidth','rearWidth','fullness','nosePoint','edgeSweep'].map(k=>Math.abs(b(k))))<.12)return none();
  for(const factor of [1,.8,.6,.4,.2]){
   const t=amount*factor,changed=[];
-  const paths=base.map(p=>{
+  let paths=base.map(p=>{
    if(!ids.has(p.id))return p;
    let pts;
    if(body&&lab){
@@ -174,6 +174,7 @@ export function referenceContourPreview(base,{target,profile={},links=[],form,in
    return {...p,pts,...(morphology?{morphology:{kind:morphology,strength:t,keys:[...new Set(links.filter(Boolean))]}}:{}),inspirationKeys:[...new Set([...(p.inspirationKeys||[]),...links.filter(Boolean)])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
   });
   if(!changed.length)continue;
+  paths=seatTailPod(paths,form);
   const checked=inspect(paths,form);
   // Enclosure outlines must not move inward across the existing duct footprint.
   // Compare sampled ring containment against the matched baseline, without

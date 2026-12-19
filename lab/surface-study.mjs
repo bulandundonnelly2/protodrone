@@ -4,13 +4,14 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const fract=x=>x-Math.floor(x);
 const wave=x=>.5+.5*Math.cos(Math.PI*2*x);
 const mix=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t));
-export const graphicKinds=['spots','spiralPattern','scalePattern','cellular','stripes'];
+export const graphicKinds=['rosettes','spots','spiralPattern','scalePattern','cellular','stripes'];
 export const reliefKinds=['foamRelief','riblet','scaleRelief','flutedRelief','pebbledRelief'];
 export function surfaceCategory(kind){
  return graphicKinds.includes(kind)||kind==='twoTone'?'graphic':reliefKinds.includes(kind)?'relief':['matte','gloss','satin'].includes(kind)?'material':'';
 }
 export function surfaceKind(trait,plan){
  const e=[trait?.quality,trait?.feature,trait?.description,trait?.translation].join(' ').toLowerCase();
+ if(/rosette|broken.{0,30}(ring|marking)|irregular dark ring/.test(e))return 'rosettes';
  // Explicit topography takes precedence over a generic matte or cellular suggestion.
  if(/egg.crate|convolut|acoustic foam|conical peaks|hemispherical trough/.test(e))return 'foamRelief';
  if(/riblet|dermal denticle|micro.groov|longitudinal striat|parallel ridge/.test(e))return 'riblet';
@@ -45,6 +46,17 @@ export function heightAt(kind,u,v){
 export function graphicAt(kind,u,v){
  u=fract(u);v=fract(v);
  const x=fract(u*3),y=fract(v*3),row=Math.floor(v*4),sx=fract(u*4+(row%2)*.5),sy=fract(v*4);
+ if(kind==='rosettes'){
+  // Stagger and vary the broken rings across one seamless tile.
+  const i=Math.floor(u*4+(row%2)*.5)%4,seed=(row*4+i)*1.91;
+  const dx=sx-.5+.08*Math.sin(seed),dy=sy-.5+.08*Math.cos(seed);
+  const a=Math.atan2(dy,dx)+seed;
+  const r=Math.hypot(dx*(1+.15*Math.cos(seed)),dy)*(1+.13*Math.sin(3*a)+.09*Math.cos(5*a));
+  const edge=.29+.045*Math.sin(seed);
+  const ring=clamp((.10-Math.abs(r-edge))*36)*clamp((.73-Math.cos(3*a+.6*Math.sin(a)))*8);
+  const ground=mix([223,166,89],[161,96,41],clamp((edge-r)*9));
+  return mix(ground,[32,23,20],Math.max(ring,clamp((.067-Math.hypot(dx-.36,dy+.31))*40)));
+ }
  if(kind==='spots'){
   const r=Math.hypot((x-.5)*1.1,(y-.5)*.95);
   return mix([194,155,99],[39,33,26],clamp((.26-r)*25));
@@ -65,7 +77,7 @@ const caches=new WeakMap();
 function texture(T,kind,category){
  let cache=caches.get(T);if(!cache){cache=new Map();caches.set(T,cache);}
  if(cache.has(kind))return cache.get(kind);
- const n=128,data=new Uint8Array(n*n*4);
+ const n=kind==='rosettes'?256:128,data=new Uint8Array(n*n*4);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
   const i=(y*n+x)*4,u=(x+.5)/n,v=(y+.5)/n;
   const h=Math.round(255*heightAt(kind,u,v)),rgb=category==='relief'?[h,h,h]:graphicAt(kind,u,v);
@@ -80,13 +92,14 @@ function texture(T,kind,category){
 export function applySurfaceStudy(T,mesh,specs){
  if(!mesh.isMesh||mesh.userData.fitting)return;
  const categories=new Map();
- for(const s of specs||[]){const c=surfaceCategory(s?.kind);if(c&&Number.isFinite(s.strength)&&s.strength>0&&!categories.has(c))categories.set(c,s);}
+ for(const s of specs||[]){const c=surfaceCategory(s?.kind);if(c&&Number.isFinite(s.strength)&&s.strength>0&&(!categories.has(c)||s.kind==='rosettes'))categories.set(c,s);}
  if(!categories.size)return;
  const geo=mesh.geometry.clone(),p=geo.attributes.position;
  if(!p?.count)return;
  geo.computeBoundingBox();const b=geo.boundingBox,uv=new Float32Array(p.count*2);
  // Local projection on the visible upper skin; no physical dimensions implied.
- for(let i=0;i<p.count;i++){uv[2*i]=p.getX(i)/48;uv[2*i+1]=p.getY(i)/48;}
+ const period=categories.get('graphic')?.kind==='rosettes'?84:48;
+ for(let i=0;i<p.count;i++){uv[2*i]=p.getX(i)/period;uv[2*i+1]=p.getY(i)/period;}
  geo.setAttribute('uv',new T.BufferAttribute(uv,2));
  const graphic=categories.get('graphic'),relief=categories.get('relief'),material=categories.get('material');
  const neutral=new T.Color('#b7bec3');

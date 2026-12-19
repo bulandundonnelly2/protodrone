@@ -1,6 +1,6 @@
 // Integrated visual form language, deliberately independent of functional claims.
 // Modify existing editable outlines only; never move rotor centres or mounting ends.
-import {inspectConcept,sampleConceptPath} from './physical-plausibility.mjs';
+import {seatTailPod,inspectConcept,sampleConceptPath} from './physical-plausibility.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const bounded=x=>Number.isFinite(x)?clamp(x,-1,1):0;
 const keys=['elongation','width','sweep','depth','bend'];
@@ -310,7 +310,7 @@ export function airframeLanguagePreview(base,{style,form,strength=100,inspect=in
   const targets=make(paths,style,form);if(!targets.size)return;
   for(const factor of [1,.8,.6,.4,.2]){
    const amount=t*factor,ids=[];
-   const draft=paths.map(p=>{
+   let draft=paths.map(p=>{
     const q=targets.get(p.id);if(!q||q.length!==p.pts.length)return p;
     const pts=p.pts.map((v,i)=>mix(v,q[i],amount));
     const delta=pts.map((v,i)=>[v.x-p.pts[i].x,v.y-p.pts[i].y]);
@@ -323,6 +323,7 @@ export function airframeLanguagePreview(base,{style,form,strength=100,inspect=in
     ids.push(p.id);
     return {...p,pts,morphology:{kind:style.family,...(style.cue?{cue:style.cue}:{}),strength:amount,depth:bounded(style.depth),keys:[style.key]},inspirationKeys:[...new Set([...(p.inspirationKeys||[]),style.key])],provenanceVersion:2,bioOffset:delta.map(([x,y],i)=>[x+(p.bioOffset?.[i]?.[0]||0),y+(p.bioOffset?.[i]?.[1]||0)])};
    });
+   draft=seatTailPod(draft,form);
    if(form==='enclosed'&&target==='enclosure'){const before=ductCoverage(paths),after=ductCoverage(draft);if(before.some((n,i)=>after[i]<n-1))continue;}
    if((target==='fuselage'||target==='overall proportions')&&form==='multirotor'){
     const hull=draft.find(p=>p.lab?.kind==='hull');

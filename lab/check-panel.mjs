@@ -19,6 +19,8 @@ export function findings({pair,cuts,links,groups,centre,warnings},book){
     ['mass','Mass centre',centre?fmt(centre.mass)+' g · '+centre.known+'/'+groups.length:'Enter masses',
       centre?(centre.known<groups.length?'Partial · ':'')+massLabel(centre,book)+' from the drawing origin.':'Estimate the in-plane centre using the masses below.',groups.filter(g=>book.masses[g.key]).flatMap(g=>g.ids)]
   ];
+  const conflict=warnings.find(w=>w.key==='pusher');
+  if(conflict)rows.unshift(['pusher','Pusher clearance','Overlap','Move the propeller sweep clear of the airframe and other propellers.',conflict.ids]);
   return rows.map(([key,title,value,note,ids])=>({key,title,value,note,ids:ids||[],warn:warnings.some(w=>w.key===key)}));
 }
 export function checksPanel(stats,book){

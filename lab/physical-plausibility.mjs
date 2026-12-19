@@ -24,7 +24,7 @@ function contains(p,poly){
 
 function segmentGap(p,a,b){const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-x*t,p[1]-a[1]-y*t)}
 
-function conceptSurfaces(paths){
+export function conceptSurfaces(paths){
  const groups=new Map();for(const p of paths){if(!p.surfaceGroup||!['body','shell','frame'].includes(p.surfaceRole)||p.bioLayer)continue;if(!groups.has(p.surfaceGroup))groups.set(p.surfaceGroup,[]);groups.get(p.surfaceGroup).push(p)}
  const out=[];for(const group of groups.values()){group.sort((a,b)=>a.surfaceOrder-b.surfaceOrder);if(group[0].surfaceCount!==group.length)continue;
  const lines=group.map(sampleConceptPath);if(lines.some(q=>q.length<2))continue;
@@ -32,6 +32,55 @@ function conceptSurfaces(paths){
  const poly=lines.flatMap((q,i)=>i&&group[0].surfaceJoin==='strip'?[...q].reverse():q);
  if(poly.length>=3)out.push({role:group[0].surfaceRole,poly,group});
  }return out;
+}
+
+// Sketch coordinates, y increasing aft. The editable pod controls the same
+// radius and axial offset as the motor and blades in component-detail.
+export function pusherDimensions(r,l){
+ return {radius:Math.min(3.25*r,1.52*l),offset:.44*l+40*.84*r/22};
+}
+export function pusherSweep(p){
+ const [a,b]=p.pts,r=Math.abs(a.x-b.x)/2,l=Math.abs(a.y-b.y)/2;
+ const {radius,offset}=pusherDimensions(r,l);
+ const angle=(p.partAngle||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ const x=(a.x+b.x)/2-offset*s,y=(a.y+b.y)/2+offset*c;
+ return {x,y,radius,ends:[-1,1].map(k=>[x+k*c*radius,y+k*s*radius])};
+}
+// Only called during generation. Manual edits and saved files are never moved.
+export function seatTailPod(paths,form){
+ if(form!=='swept')return paths;
+ const pod=paths.find(p=>p.tailMount===true&&p.partType==='pusher');
+ if(!pod)return paths;
+ const tail=paths.filter(p=>p.surfaceRole==='body').flatMap(sampleConceptPath).reduce((a,b)=>!a||b[1]>a[1]?b:a,null);
+ if(!tail)return paths;
+ const [a,b]=pod.pts,dx=tail[0]-(a.x+b.x)/2,dy=tail[1]+8-(a.y+b.y)/2;
+ if(!dx&&!dy)return paths;
+ return paths.map(p=>p!==pod?p:{...p,pts:p.pts.map(q=>({x:q.x+dx,y:q.y+dy})),
+  bioOffset:p.pts.map((_,i)=>[dx+(p.bioOffset?.[i]?.[0]||0),dy+(p.bioOffset?.[i]?.[1]||0)])});
+}
+function spanGap(a,b,c,d){
+ const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+ if(cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0)return 0;
+ return Math.min(segmentGap(a,c,d),segmentGap(b,c,d),segmentGap(c,a,b),segmentGap(d,a,b));
+}
+export function pusherConflicts(paths){
+ const pods=paths.filter(p=>p.partType==='pusher'&&p.kind==='ellipse');
+ if(!pods.length)return [];
+ const surfaces=conceptSurfaces(paths),bad=new Set();
+ const sweeps=pods.map(pusherSweep);
+ for(const [i,{ends:[a,b],radius}] of sweeps.entries()){
+  // Conservative projected blade thickness including pitch and sampling margin.
+  const margin=3+.1*radius;
+  for(const {poly,group} of surfaces){
+   if(contains(a,poly)||contains(b,poly)||poly.some((v,j)=>spanGap(a,b,v,poly[(j+1)%poly.length])<=margin)){
+    bad.add(pods[i].id);group.forEach(p=>bad.add(p.id));
+   }
+  }
+  for(let j=0;j<i;j++)if(spanGap(a,b,...sweeps[j].ends)<=margin+3+.1*sweeps[j].radius){
+   bad.add(pods[i].id);bad.add(pods[j].id);
+  }
+ }
+ return [...bad];
 }
 
 function propulsionDiscs(paths){
@@ -90,6 +139,8 @@ export function inspectConcept(paths,form){
  if(paths.some(p=>p.partType==='body')&&discs.some(d=>!paths.some(p=>p.partGroup===d.key&&p.visualRole==='hub'&&p.kind==='ellipse')))errors.push('A propulsion hub symbol is missing.');
  if(['swept','hybrid','flapping'].includes(form)&&surfaces.filter(s=>s.role==='shell').length<2)errors.push('Paired wing outlines are missing.');
  if(['swept','hybrid'].includes(form)&&!paths.some(p=>p.partType==='pusher'||p.visualRole==='pod'))errors.push('A forward propulsion concept is missing.');
+ const pusherCollision=pusherConflicts(paths).length>0;
+ if(pusherCollision)errors.push('Propeller sweep intersects the airframe or another propeller. Move the pusher clear of the tail.');
  if(attachments(paths).length)errors.push('A structural part or propulsion hub is disconnected in plan view.');
  if(paths.some(p=>p.spatial&&!supportedSpatial(p,surfaces,discs)))errors.push('A raised component lacks a clear body attachment or crosses propulsion clearance.');
  if(paths.some(p=>p.bioLayer&&!p.spatial&&!p.surfaceGroup&&!supportedMotif(p,surfaces,discs)))errors.push('A generated feature lacks a supported footprint or crosses a propulsion envelope.');
@@ -97,7 +148,7 @@ export function inspectConcept(paths,form){
  if(form==='hybrid'){if(hybridSurfaceConflicts(paths).length)errors.push('Hybrid lift-rotor envelopes overlap a wing, tail or fuselage in plan view. Review the layout.');warnings.push('Plan-view separation is checked; vertical clearance and transition control are not established.');}
  if(form==='flapping')warnings.push('Experimental wing actuation and flight control are not established.');
  warnings.push('Mass, lift, stability, loads and 3D clearances are unverified.');
- return {errors:[...new Set(errors)],warnings,ok:errors.length===0};
+ return {pusherCollision,errors:[...new Set(errors)],warnings,ok:errors.length===0};
 }
 
 export function constrainConcept(architecture,motifs,form){
