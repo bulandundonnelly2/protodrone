@@ -306,7 +306,10 @@ export function airframeLanguagePreview(base,{style,form,strength=100,inspect=in
  const t=clamp(Number(strength)||0,0,100)/100;
  if(!t||!style||(!style.controls?.length&&!families.includes(style.family)))return {...inspect(base,form),paths:base,label:'',studyReason:'',difference:{changed:[],added:[],meaningful:false}};
  let paths=base,changed=[],labels=[],omitted=[];
- const apply=(target,make,control)=>{
+ const apply=(target,make,control,source=style)=>{
+  const override=source.byPart?.[target];
+  const style=override&&override!==source.family?{...source,family:override,cue:undefined}:source;
+  if(style.exclude?.includes(target))return;
   const targets=make(paths,style,form);if(!targets.size)return;
   for(const factor of [1,.8,.6,.4,.2]){
    const amount=t*factor,ids=[];

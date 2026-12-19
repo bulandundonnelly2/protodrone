@@ -3,6 +3,7 @@
 // solids remain intact for the original wireframe, dimensions and DXF.
 import {ink,graphite,alu,ivory,lime,motor,lens} from './hardware.mjs';
 
+import {fittings,bladePoint} from './part-design.mjs';
 import {pusherDimensions} from './physical-plausibility.mjs';
 const dark=0x0b1116,carbon=0x253039,slate=0x536571,pi=Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -61,7 +62,7 @@ function oriented(T,q,angle){
 
 // Propeller sections are generated from the editable hub and its clearance.
 // The small contrasting tip belongs to the same pitched section as its blade.
-function fanBlades(T,tool,r,count,z,phase=0){
+function fanBlades(T,tool,r,count,z,phase=0,design){
   for(let j=0;j<count;j++){
     const angle=phase+j*2*pi/count;
     const c=Math.cos(angle),s=Math.sin(angle);
@@ -71,7 +72,7 @@ function fanBlades(T,tool,r,count,z,phase=0){
     for(const [start,end,color] of [[0,4,slate],[4,5,lime],[5,7,ink]]){
       const pos=[],faces=[],n=10;
       for(let i=start;i<=end;i++){
-        const [u,v,w]=profile[i];
+        const [u,v,w]=bladePoint(...profile[i],design);
         for(let k=0;k<n;k++){
           const th=k*2*pi/n,x=r*u,y=r*(w+size*v*Math.cos(th));
           const h=r*size*v*((.74-.62*u)*Math.cos(th)+.18*Math.sin(th));
@@ -97,7 +98,7 @@ function shaft(tool,k,z,foot){
   motor(band,t=>tool.band(z+17*k,1.3*k,10*k,ink,1.3*k,6,.4,17*k*Math.cos(t),17*k*Math.sin(t)),foot);
 }
 
-function propulsor(T,out,ids,b,angle,count,mount){
+function propulsor(T,out,ids,b,angle,count,mount,design){
   // The pod's two axes control its diameter and length. The local z axis
   // runs aft, so rotating the parent in Sketch also rotates the propeller.
   const r=b.w/2,l=b.h/2;
@@ -113,7 +114,7 @@ function propulsor(T,out,ids,b,angle,count,mount){
   const k=.84*r/22,z=.44*l;
   shaft(t,k,z,false);
   const {radius,offset}=pusherDimensions(r,l);
-  fanBlades(T,t,radius,count,offset,.17);
+  fanBlades(T,t,radius,count,offset,.17,design);
   // Only connect to a nearby actual support. A distant hand-placed part
   // must remain where it was put, with no invented bridge across the design.
   if(mount){
@@ -129,7 +130,7 @@ function propulsor(T,out,ids,b,angle,count,mount){
   return true;
 }
 
-function guarded(T,out,ids,ring,inner,hub,angle,count,blade,foot){
+function guarded(T,out,ids,ring,inner,hub,angle,count,blade,foot,design){
   const r=Math.min(ring.w,ring.h)/2,R=inner?Math.min(inner.w,inner.h)/2:.93*r;
   if(R<5||R>=r||Math.hypot(hub.x-ring.x,hub.y-ring.y)>.35*R)return false;
   const s=r/48;
@@ -152,18 +153,18 @@ function guarded(T,out,ids,ring,inner,hub,angle,count,blade,foot){
   const z=foot?0:-6*s;
   shaft(motorTool,k,z,foot);
   const bladeR=Math.min(R-2*s-Math.hypot(hub.x-ring.x,hub.y-ring.y),blade?.radius||R*.93);
-  if(bladeR>k*16)fanBlades(T,motorTool,bladeR,count,z+40*k,blade?.angle??angle);
+  if(bladeR>k*16)fanBlades(T,motorTool,bladeR,count,z+40*k,blade?.angle??angle,design);
   return true;
 }
 
-function openHybridLift(T,out,ids,ring,hub,angle,blade){
+function openHybridLift(T,out,ids,ring,hub,angle,blade,design){
  const r=Math.min(ring.w,ring.h)/2;
  if(r<5||Math.hypot(hub.x-ring.x,hub.y-ring.y)>r*.2)return false;
  const k=clamp(hub.w/29,.28*r/48,.59*r/48);
  const t=tools(T,out,ids,'open_lift',localFrame(T,hub,0,hybridBoomVisualTop));
  t.band(-1,Math.max(hub.w*.6,7),2,graphite);
  shaft(t,k,18*k,false);
- fanBlades(T,t,Math.min(r*.87,blade?.radius||r*.87),2,58*k,blade?.angle??angle);
+ fanBlades(T,t,Math.min(r*.87,blade?.radius||r*.87),2,58*k,blade?.angle??angle,design);
  return true;
 }
 function hatch(T,out,ids,b,angle,z){
@@ -376,7 +377,7 @@ export function buildComponents(T,group,paths,parts){
     }
     if(!mesh&&kind!=='rotor')continue;
     if(kind==='pusher'&&part.role==='pod')
-      fitted=propulsor(T,out,ids,b,angle,clamp(Math.round(p.bladeCount)||3,2,6),mount(b));
+      fitted=propulsor(T,out,ids,b,angle,clamp(Math.round(p.bladeCount)||3,2,6),mount(b),p.partDesign);
     if(kind==='hatch'&&part.role==='pod')fitted=hatch(T,out,ids,b,angle,height(b));
     if(kind==='optic'&&part.role==='pod')fitted=optic(T,out,ids,b,angle,height(b));
     if(kind==='fan'||kind==='rotor'){
@@ -399,7 +400,7 @@ export function buildComponents(T,group,paths,parts){
         const tip=outline.reduce((u,v)=>Math.hypot(u[0]-h.x,u[1]-h.y)>Math.hypot(v[0]-h.x,v[1]-h.y)?u:v);
         span={radius:Math.hypot(tip[0]-h.x,tip[1]-h.y),angle:Math.atan2(tip[1]-h.y,tip[0]-h.x)};
       }
-      fitted=isHybridLift(p)?openHybridLift(T,out,ids,rings[0],h,angle,span):guarded(T,out,ids,rings[0],rings[1],h,angle,isFan?clamp(Math.round(p.bladeCount)||5,2,6):2,span,!isFan);
+      fitted=isHybridLift(p)?openHybridLift(T,out,ids,rings[0],h,angle,span,p.partDesign):guarded(T,out,ids,rings[0],rings[1],h,angle,isFan?clamp(Math.round(p.bladeCount)||5,2,6):2,span,!isFan,p.partDesign);
     }
     if(kind==='beam'&&part.role==='frame'&&part.tagged){
       const t=tools(T,out,ids,'beam');
@@ -413,6 +414,31 @@ export function buildComponents(T,group,paths,parts){
       fitted=true;
     }
     if(fitted)for(const s of set)if(s.mesh)symbols.add(s.mesh);
+  }
+  for(const {kind,ids,q,s,rake} of fittings(paths)){
+    const first=out.length,tool=tools(T,out,ids,kind),xy=q.map(([x,y])=>[x-450,350-y]);
+    const v=(i,z)=>new T.Vector3(...xy[i],z);
+    if(kind==='mount'){
+      tool.plate(xy,-6,7,graphite);
+      tool.plate(xy,-7,1.2,alu);
+    }else if(kind==='skid'){
+      const floor=-48-15*s;
+      const tube=(points,r,c)=>tool.put(new T.TubeGeometry(new T.CatmullRomCurve3(points),18,r,8,false),c);
+      for(const [i,j] of [[0,1],[3,2]]){
+        const a=v(i,0),b=v(j,floor).lerp(v(3-j,floor),.19);
+        tube([a,a.clone().lerp(b,.55).add(new T.Vector3(0,18*rake*s,0)),b],3.6,slate);
+      }
+      const a=v(1,floor),b=v(2,floor);
+      tube([v(1,floor+6+20*rake*s),a.clone().lerp(b,.15),a.clone().lerp(b,.8),b],4.4,graphite);
+    }else{
+      const h=15+52*s,geo=new T.BufferGeometry(),points=[];
+      for(const dx of [-2,2])for(const i of [0,1,2,3])points.push(...v(i,i===1||i===2?h:0).add(new T.Vector3(dx,0,0)).toArray());
+      geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      const faces=[0,1,2,0,2,3,4,6,5,4,7,6];
+      for(let i=0;i<4;i++){const j=(i+1)%4;faces.push(i,j,j+4,i,j+4,i+4)}
+      geo.setIndex(faces);geo.computeVertexNormals();tool.put(geo,alu);
+    }
+    for(let i=first;i<out.length;i++)out[i].userData.fitting=false;
   }
   for(const m of symbols)m.userData.symbol=true;
   for(const m of out)group.add(m);

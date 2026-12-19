@@ -54,7 +54,7 @@ export function comparison(paths,records=[]){
   // Legacy and hand-drawn studies have no saved pre-morph silhouette.
   // When there are no independent features, compare curves against their
   // chords with 25% of the bow retained to keep closed surfaces open.
-  const morphologies=new Set(paths.filter(p=>p.morphology?.strength>0).map(p=>p.id));
+  const morphologies=new Set(paths.filter(p=>p.morphology?.strength>0||p.partDesign).map(p=>p.id));
   const curveOnly=!layers.size&&!deltas.size&&!finishes.size&&!morphologies.size;
   if(curveOnly){
     for(const p of paths){
@@ -78,7 +78,8 @@ export function comparison(paths,records=[]){
       return paths.filter(p=>fraction(p)||!layers.has(p.id)).map(p=>{
         const t=fraction(p);
         if(t===1)return p;
-        if(morphologies.has(p.id))p={...p,morphology:{...p.morphology,strength:p.morphology.strength*t}};
+        if(p.partDesign)p={...p,partDesign:{...p.partDesign,amount:p.partDesign.amount*t}};
+        if(p.morphology&&morphologies.has(p.id))p={...p,morphology:{...p.morphology,strength:p.morphology.strength*t}};
         if(finishes.has(p.id)){p={...p};if(p.finishAdaptation)p.finishAdaptation={...p.finishAdaptation,strength:p.finishAdaptation.strength*t};if(p.finishAdaptations)p.finishAdaptations=p.finishAdaptations.map(v=>({...v,strength:v.strength*t}));}
         const delta=deltas.get(p.id);
         if(delta)return {...p,...(weights?{bioOffset:delta.map(([x,y])=>[x*t,y*t])}:{}),pts:p.pts.map(({x,y},i)=>({x:x-delta[i][0]*(1-t),y:y-delta[i][1]*(1-t)}))};

@@ -64,3 +64,58 @@ test('Leopard sketch, pusher fitting and visible broken-ring surface',()=>{
   assert(ochre>5000&&dark>1000);
  }
 });
+
+import {designParts,fittings} from '../lab/part-design.mjs';
+import {structuralPreview,inspectGenerated} from '../lab/parametric-adaptation.mjs';
+import {prepareLanguagePaths} from '../lab/airframe-language.mjs';
+const options={prop:true,mount:true,gear:true,fin:true};
+function assembly(paths){
+ const g=new THREE.Group(),samples=paths.map(p=>sampleConceptPath(p).map(([x,y])=>[x-450,350-y]));
+ buildStudioParts(g,paths,samples,[],[]);
+ for(const m of g.children)assert(m.geometry.attributes.position.array.every(Number.isFinite),m.name);
+ return g;
+}
+test('Fixed wing hardware follows the outline and can be switched independently',()=>{
+ const draft=airframeLanguagePreview(base,{form:'swept',style,strength:100});
+ const design=opts=>designParts(draft,style,1,opts,'swept',inspectGenerated).paths;
+ const all=design(options),g=assembly(all);
+ assert.equal(g.children.filter(m=>m.name==='component_stabiliser').length,2);
+ assert.equal(g.children.filter(m=>m.name==='component_skid').length,6);
+ assert.equal(fittings(all).filter(f=>f.kind==='mount').length,1);
+ assert.deepEqual(fittings(design({...options,gear:false})),fittings(all).filter(f=>f.kind!=='skid'));
+ assert.equal(fittings(comparison(all).at(0)).length,0);
+ const blades=g=>g.children.filter(m=>m.name==='component_pusher').slice(-9).map(m=>m.geometry.attributes.position.array);
+ assert.notDeepEqual(blades(g),blades(assembly(design({...options,prop:false}))));
+ assert.deepEqual(all.map(p=>p.pts),draft.paths.map(p=>p.pts));
+});
+for(const feature of ['Wing vein lattice','Tapered beak','Hexagonal cells','Coiled shell'])test('Independent multirotor hardware – '+feature,()=>{
+ const style=chooseFormLanguage(null,[{feature}],new Map(),v=>v.feature);
+ const form='multirotor',preview=structuralPreview(style,()=>++uid);
+ const draft=airframeLanguagePreview(prepareLanguagePaths(preview.at(100).paths),{style,form,strength:100,inspect:inspectGenerated});
+ const all=designParts(draft,style,1,options,form,inspectGenerated).paths;
+ assert(inspectGenerated(all,form).ok);
+ const parts=(paths,kind)=>paths.filter(p=>p.lab?.kind===kind).map(p=>p.pts);
+ for(const k of ['shaft','sweep','arm','hull'])assert.deepEqual(parts(all,k),parts(draft.paths,k));
+ assert.notDeepEqual(parts(all,'blade'),parts(draft.paths,'blade'));
+ assert.equal(fittings(all).filter(f=>f.kind==='mount').length,4);
+ assert.equal(fittings(all).filter(f=>f.kind==='skid').length,2);
+ assert.equal(fittings(all).filter(f=>f.kind==='stabiliser').length,0);
+ const g=assembly(all);
+ assert.equal(g.children.filter(m=>m.name==='component_skid').length,6);
+});
+test('Mixed profiles stay local to the selected parts',()=>{
+ const form='swept';
+ const draft=airframeLanguagePreview(base,{style:{...style,byPart:{wings:'swept'},exclude:['fuselage']},form});
+ assert(draft.ok);
+ assert.deepEqual(draft.paths.slice(0,4),base.slice(0,4));
+ assert.equal(draft.paths[7].morphology.kind,'swept');
+ const selected={prop:'slender',mount:'faceted',gear:'rounded',fin:'broad'};
+ const mix=o=>designParts(draft,style,1,o,form,inspectGenerated).paths;
+ const all=mix(selected),alternate=mix({...selected,mount:'segmented'});
+ assert.equal(all.at(-1).partDesign.family,'slender');
+ assert.equal(all[7].partDesign.family,'broad');
+ assert.equal(all[0].partDesign.family,'rounded');
+ assert.equal(fittings(all).find(f=>f.kind==='mount').q.length,12);
+ assert.equal(fittings(alternate).find(f=>f.kind==='mount').q.length,16);
+ assert.deepEqual(fittings(all).filter(f=>f.kind!=='mount'),fittings(alternate).filter(f=>f.kind!=='mount'));
+});
