@@ -98,3 +98,4 @@ export function fittings(paths){
  }
  return out;
 }
+export const skidFloor=amount=>-48-15*amount;

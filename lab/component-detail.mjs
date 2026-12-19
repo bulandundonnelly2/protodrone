@@ -3,7 +3,7 @@
 // solids remain intact for the original wireframe, dimensions and DXF.
 import {ink,graphite,alu,ivory,lime,motor,lens} from './hardware.mjs';
 
-import {fittings,bladePoint} from './part-design.mjs';
+import {fittings,bladePoint,skidFloor} from './part-design.mjs';
 import {pusherDimensions} from './physical-plausibility.mjs';
 const dark=0x0b1116,carbon=0x253039,slate=0x536571,pi=Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -422,7 +422,7 @@ export function buildComponents(T,group,paths,parts){
       tool.plate(xy,-6,7,graphite);
       tool.plate(xy,-7,1.2,alu);
     }else if(kind==='skid'){
-      const floor=-48-15*s;
+      const floor=skidFloor(s);
       const tube=(points,r,c)=>tool.put(new T.TubeGeometry(new T.CatmullRomCurve3(points),18,r,8,false),c);
       for(const [i,j] of [[0,1],[3,2]]){
         const a=v(i,0),b=v(j,floor).lerp(v(3-j,floor),.19);

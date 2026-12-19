@@ -84,7 +84,13 @@ function pathKey(p,counts){
  const k=[p.lab.kind,p.lab.part||'',p.lab.assembly||''].join('|'),i=counts.get(k)||0;
  counts.set(k,i+1);return k+'|'+i;
 }
-export function inspectGenerated(paths,form){
+import {constraints} from './constraints.mjs';
+export function inspectGenerated(paths,form,input){
+ const base=geometryChecks(paths,form),checks=constraints(paths,form,input);
+ const errors=[...new Set([...base.errors,...checks.failures.map(f=>f.reason)])];
+ return {...base,checks,errors,ok:errors.length===0};
+}
+function geometryChecks(paths,form){
  if(form!=='multirotor'||!paths.some(p=>p.lab&&p.generatedConfiguration==='multirotor'))return inspectConcept(paths,form);
  const errors=[],lab=paths.filter(p=>p.lab);
  const kinds=k=>lab.filter(p=>p.lab.kind===k).length;
