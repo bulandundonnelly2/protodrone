@@ -61,7 +61,7 @@ export function groupComponents(paths){
 const family={labDrive:'motor1',labArm:'arm0',labBody:'hull',labDeck:'deck',labCamera:'optic'};
 export const isLabPart=type=>Object.hasOwn(family,type);
 function typeOf(p){
-  return p.lab.assembly?'labDrive':p.lab.kind==='arm'||(p.lab.kind==='opening'&&p.lab.part!=='deck')?'labArm':
+  return p.lab.assembly?'labDrive':p.lab.kind==='brace'||p.lab.kind==='arm'||(p.lab.kind==='opening'&&p.lab.part!=='deck')?'labArm':
     p.lab.kind==='deck'?'labDeck':p.lab.kind==='hull'?'labBody':'labCamera';
 }
 export function groupLabParts(paths){

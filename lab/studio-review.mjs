@@ -23,6 +23,11 @@ function sourcePoint(trait){
   return a?{x:a[0],y:a[1]}:traceReference(trait)?null:guidePoint(trait);
 }
 
+export function unlinkedReference(candidates,refs){
+ const source=candidates.find(t=>refs.get(t.referenceId)?.image);
+ return source?{referenceId:source.referenceId,quality:'Baseline only',feature:'No reference geometry applied',translation:'The selected features were not modelled. Return to the studio to choose another trait or regenerate the sketch.'}:
+  {quality:'Studio design',feature:'Studio design',translation:'Inspect the accepted design in the plan or 3D view.'};
+}
 export function studioReview(study,{studio,redraw,fill}){
   const source=section('pd-source pd-own-source',`
     <img id="pdOwnPhoto" alt="">
@@ -82,13 +87,17 @@ export function studioReview(study,{studio,redraw,fill}){
   const gallery=library.querySelector('.pd-traits');
   // The review describes the accepted design, not the AI's candidate list.
   const candidates=study.traits.slice();
-  const neutral={quality:'Studio design',feature:'Studio design',translation:'Inspect the accepted design in the plan or 3D view.'};
+  const neutral=unlinkedReference(candidates,study.refs);
+  function wedgeLinked(t){
+    return accepted.paths.some(p=>p.spatial?.profile==='wedge'&&p.inspirationKeys?.includes(t.key));
+  }
   // A linked hull is not proof of a rendered finish. Match the exact trait
   // to its finish recipe and check that the actual mesh has material evidence.
   function finishSpecs(t,view=accepted){
     return view.paths.flatMap(p=>(p.finishAdaptations||[p.finishAdaptation]).filter(s=>s?.keys?.includes(t.key)&&Number(s.strength)>0).map(s=>({id:p.id,s})));
   }
   function finishIntent(t){
+    if(wedgeLinked(t))return false;
     return finishSpecs(t).length>0||!!surfaceKind(t)||/surface relief|surface texture|topography|phyllotaxis/i.test([t.quality,t.feature].join(' '));
   }
   function renderedFinish(t){
@@ -138,13 +147,13 @@ export function studioReview(study,{studio,redraw,fill}){
     if(ref?.image){if(photo.getAttribute('src')!==ref.image)photo.src=ref.image}
     else photo.removeAttribute('src');
     photo.hidden=!ref?.image;photo.alt=nameOf(ref);$('OwnFull').hidden=!ref?.image;
-    $('OwnName').textContent=t.key?nameOf(ref):'Studio design';
+    $('OwnName').textContent=ref?.image?nameOf(ref):'Studio design';
     $('OwnName').classList.toggle('long',t.key&&nameOf(ref).length>18);
     $('OwnLatin').textContent=ref?.scientific&&ref.scientific!==nameOf(ref)?ref.scientific:'';
     $('OwnPoint').lastElementChild.textContent=featureTitle(t);
     $('OwnTitle').textContent=finishIntent(t)?t.quality:t.feature||t.quality;
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
-    $('OwnProposal').textContent=t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
+    $('OwnProposal').textContent=wedgeLinked(t)?'Raised wedges follow the editable surfaces. Acoustic performance is unverified.':t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
     $('Connect').hidden=!t.key;
     $('OwnControl').hidden=!t.key||!comparisonModel.enabled;
     for(const [i,b] of [...gallery.children].entries())press(b,study.traits[i]===trait);
@@ -185,7 +194,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
     const summary=matched.length?countPaths(matched.length)+' linked'+(view.group?' · '+solids.length+' in model':''):
-      ids.size?'Feature absent in preview':'Accepted design';
+      ids.size?'Feature absent in preview':ref?.image?'Baseline only':'Accepted design';
     $('Caption').textContent=status+' · '+summary;
     $('Influence').value=target;$('Percent').textContent=target+'%';
     $('Influence').disabled=base;fill($('Influence'));

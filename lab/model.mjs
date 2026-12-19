@@ -1,3 +1,4 @@
+import {sparVoids} from './quad-layout.mjs';
 import {references} from './references.mjs';
 
 // Used by the lab and the editor. Derive geometry directly from each editable outline.
@@ -48,6 +49,19 @@ export function buildAirframe(T, group, paths) {
     const morphology=p.morphology?.kind, depth=p.morphology?.depth||0, influence=Math.max(0,Math.min(1,p.morphology?.strength||0)),faceted=morphology==='faceted'?influence:0;
     const scale=Math.min(3,Math.max(.1,Number(p.partScale)||1));
     const rotation=-(Number(p.partAngle)||0)*Math.PI/180;
+    if(label==='sweep'&&p.lab.guard&&q.length===2){
+      const R=Math.hypot(q[1][0]-q[0][0],0)*.5+8;
+      const ring=Array.from({length:72},(_,i)=>i*Math.PI/36);
+      const loop=r=>ring.map(a=>[x+r*Math.cos(a),y+r*Math.sin(a)]);
+      slab(loop(R+2),32,17,graphite,0,[loop(R-2)]);
+      for(let i=0;i<3;i++){
+        const a=i*2*Math.PI/3;
+        const pt=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),y+u*Math.sin(a)+v*Math.cos(a)];
+        slab([pt(0,-3),pt(R,-3),pt(R,3),pt(0,3)],-5,5,alu,0);
+        const [px,py]=pt(R,0);cyl(px,py,14.5,2,39,graphite);
+      }
+    }
+    if(label==='brace')slab(q,-8,10,alu,.3);
     if(label==='shaft' && q.length===2){
       const s=Math.max(.1,Math.min(3,Math.abs(q[0][0]-x)/19));
       const band=(z,r,h,c,r2=r,n,metal)=>cyl(x,y,z,r*s,h,c,r2*s,n,metal);
@@ -60,6 +74,12 @@ export function buildAirframe(T, group, paths) {
       });
       if(q.length<3)continue;
       if(label==='arm'){
+        if(p.lab.section==='tube'&&q.length===28){
+          // Box spar with closed skins and solid transverse webs at the nodes.
+          const w=Math.min(4,Math.max(2,p.lab.wall||3)),voids=sparVoids(q,w);
+          slab(q,-9,w,ink,0);slab(q,-9+w,15-2*w,alu,0,voids);slab(q,6-w,w,graphite,0);
+          continue;
+        }
         if(influence>0&&!cuts.length&&q.length===8){
           // A sculpted arm loft, not a flat rectangle. Preserve root and motor seats.
           const vertices=[],indices=[],pairs=[[0,7],[1,6],[2,5],[3,4]],ridge={arched:16,slender:5,rounded:17,faceted:13,broad:7,swept:7,segmented:14}[morphology]||9;

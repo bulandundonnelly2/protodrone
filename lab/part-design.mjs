@@ -90,7 +90,7 @@ export function fittings(paths){
    if(len<10)continue;
    if(d.gear){
     const X=x+sign*(hi-lo)*.35*spread*s;
-    out.push({kind:'skid',ids,s,q:[[x,y],[X,y-.16*len],[X,y+.72*len],[x,y+.56*len]],rake});
+    out.push({kind:'skid',ids,s,flexure:p.flexure||0,q:[[x,y],[X,y-.16*len],[X,y+.72*len],[x,y+.56*len]],rake});
    }else{
     out.push({kind:'stabiliser',ids,s,q:[[x,y],[x+sign*len*.22*s,y+len*rake],[x+sign*len*.22*s,y+len*(rake+.24)],[x,y+.61*len]],rake});
    }

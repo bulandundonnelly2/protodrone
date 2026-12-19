@@ -99,11 +99,13 @@ function supportedMotif(p,surfaces,discs){
  return surfaces.some(({poly})=>q.every(v=>contains(v,poly)||poly.some((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])<=.8)));
 }
 
-function supportedSpatial(p,surfaces,discs){
+export function supportedSpatial(p,surfaces,discs){
  const spec=p.spatial||{},q=sampleConceptPath(p),w=Number(spec.thickness),h=Number(spec.height);
+ if(!q.length)return false;
+ if(spec.profile==='wedge'&&Math.max(Math.abs(q[0][0]-q.at(-1)[0]),Math.abs(q[0][1]-q.at(-1)[1]))<12)return false;
  if(spec.orientation!=='vertical'||!Number.isFinite(w)||w<1.5||w>12||!Number.isFinite(h)||h<3||h>75||q.length<3)return false;
  if(q.some(v=>!v.every(Number.isFinite)||discs.some(d=>Math.hypot(v[0]-d.x,v[1]-d.y)<d.r+w+8)))return false;
- return surfaces.some(({role,poly})=>role==='body'&&q.every(v=>contains(v,poly)&&poly.every((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])>=w+2)));
+ return surfaces.some(({role,poly})=>(role==='body'||spec.profile==='wedge'&&role==='frame')&&q.every(v=>contains(v,poly)&&poly.every((a,i)=>segmentGap(v,a,poly[(i+1)%poly.length])>=w+2)));
 }
 function attachments(paths){
  const surfaces=conceptSurfaces(paths);

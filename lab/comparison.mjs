@@ -78,12 +78,18 @@ export function comparison(paths,records=[]){
       return paths.filter(p=>fraction(p)||!layers.has(p.id)).map(p=>{
         const t=fraction(p);
         if(t===1)return p;
-        if(p.partDesign)p={...p,partDesign:{...p.partDesign,amount:p.partDesign.amount*t}};
+        if(p.lab?.kind==='brace')return p;
+        if(p.referenceGuard&&!t)p={...p,lab:{...p.lab,guard:false}};
+        if(p.lab?.section==='tube')p={...p,lab:{...p.lab,section:t?'tube':'solid',wall:4+(p.lab.wall-4)*t}};
+        if(p.flexure)p={...p,flexure:p.flexure*t};
+        if(p.baseFitting&&p.partDesign)p={...p,partDesign:t?{...p.partDesign,amount:p.baseFitting.amount*(1-t)+p.partDesign.amount*t}:p.baseFitting};
+        else if(p.partDesign)p={...p,partDesign:{...p.partDesign,amount:p.partDesign.amount*t}};
         if(p.morphology&&morphologies.has(p.id))p={...p,morphology:{...p.morphology,strength:p.morphology.strength*t}};
         if(finishes.has(p.id)){p={...p};if(p.finishAdaptation)p.finishAdaptation={...p.finishAdaptation,strength:p.finishAdaptation.strength*t};if(p.finishAdaptations)p.finishAdaptations=p.finishAdaptations.map(v=>({...v,strength:v.strength*t}));}
         const delta=deltas.get(p.id);
         if(delta)return {...p,...(weights?{bioOffset:delta.map(([x,y])=>[x*t,y*t])}:{}),pts:p.pts.map(({x,y},i)=>({x:x-delta[i][0]*(1-t),y:y-delta[i][1]*(1-t)}))};
         if(!layers.has(p.id))return p;
+        if(p.spatial?.profile==='wedge')return {...p,spatial:{...p.spatial,height:p.spatial.height*t,thickness:p.spatial.thickness*t}};
         const n=p.pts.length, cx=p.pts.reduce((v,q)=>v+q.x,0)/n,cy=p.pts.reduce((v,q)=>v+q.y,0)/n;
         return {...p,pts:p.pts.map(({x,y})=>({x:cx+(x-cx)*t,y:cy+(y-cy)*t})),
           ...(p.spatial?{spatial:{...p.spatial,height:p.spatial.height*t}}:{})};

@@ -1,0 +1,90 @@
+import {inside,intersects,openPoints} from './outlines.mjs';
+import {sparVoids} from './quad-layout.mjs';
+import {gravity} from './engineering.mjs';
+import {area} from './geometry.mjs';
+import {fittings} from './part-design.mjs';
+
+// Level thrust, parallel axes, equal torque/thrust ratios. Each rotation
+// direction carries half the weight. Solve the two remaining moment equations.
+export function trim(motors,{mass,x,y,thrust}){
+ if(motors.length!==4||![mass,x,y,thrust].every(Number.isFinite)||mass<=0||thrust<=0)return null;
+ const [a,b]=motors.filter(m=>m.spin===1),[c,d]=motors.filter(m=>m.spin===-1);
+ if(!b||!d)return null;
+ const u=a.x-b.x,v=a.y-b.y,w=c.x-d.x,z=c.y-d.y,det=u*z-w*v;
+ if(Math.abs(det)<1e-6)return null;
+ const X=x-(b.x+d.x)/2,Y=y-(b.y+d.y)/2;
+ const A=(X*z-Y*w)/det,C=(u*Y-v*X)/det;
+ const loads=[A,.5-A,C,.5-C].map(f=>f*mass*gravity/1000);
+ return {loads,reserve:thrust-Math.max(...loads),minimum:Math.min(...loads)};
+}
+export function quadChecks(paths,cuts,checks,input={}){
+ const hull=paths.find(p=>p.lab?.kind==='hull'),s=hull?.skeleton;
+ if(!s)return;
+ const failures=checks.failures;
+ const fail=(reason,...ps)=>failures.push({reason,ids:ps.filter(Boolean).map(p=>p.id)});
+ const arms=paths.filter(p=>p.lab?.kind==='arm'),shafts=paths.filter(p=>p.lab?.kind==='shaft');
+ const motors=[],body=openPoints(hull);
+ const occupied=new Set();
+ for(const shaft of shafts){
+  const [[a,b],[c,d]]=openPoints(shaft),x=(a+c)/2,y=(b+d)/2;
+  const spin=Math.sign(x*y),sector=Math.sign(x)+','+Math.sign(y);
+  if(!spin||occupied.has(sector)||shaft.lab.spin!==spin)fail('Keep one motor per quadrant and opposite motors rotating together.',shaft);
+  occupied.add(sector);motors.push({x,y,spin});
+  const arm=arms.find(p=>p.lab.part==='arm'+(Number(shaft.lab.assembly?.slice(5))-1));
+  if(!arm||!inside([x,y],openPoints(arm))||!openPoints(arm).some(pt=>inside(pt,body)))fail('Restore a continuous arm from the body to each motor centre.',shaft,arm);
+ }
+ for(const rail of paths.filter(p=>p.lab?.kind==='brace')){
+  const q=openPoints(rail);
+  const anchors=[q[0],q[16]];
+  if(q.length!==34||intersects(q,body)||anchors.some((pt,i)=>{
+   const arm=arms.find(p=>p.lab.part==='arm'+(Number(rail.lab.part.slice(5))+2*i));
+   return !arm||!inside(pt,openPoints(arm))||paths.some(p=>p.lab?.kind==='opening'&&p.lab.part===arm.lab.part&&inside(pt,openPoints(p)));
+  }))fail('Tie each side rail into solid material on both arms.',rail);
+ }
+ if(!Array.isArray(s.bays)||s.bays.length!==2||!(s.clearance>0&&s.minimumWeb>0)){
+  fail('Regenerate the equipment layout.',hull);return;
+ }
+ for(const bay of s.bays){
+  const w=bay.width/2+2,l=bay.length/2+2,box=[[-w,-l],[w,-l],[w,l],[-w,l]];
+  if(!(bay.width>0&&bay.height>0&&bay.length>0)||!box.every(pt=>inside(pt,body))||intersects(box,body)||bay.z< -23||bay.z+bay.height>(bay.name==='Battery'?-5:21))
+   fail('The '+bay.name+' envelope exceeds the reserved bay. Resize the equipment or casing.',hull);
+ }
+ const margin=s.clearance+(paths.some(p=>p.lab?.guard)?10:0);
+ if(checks.rotorGap!=null&&checks.rotorGap<2*margin||checks.bodyGap!=null&&checks.bodyGap<margin)
+  fail('Required rotor safety margin is missing. Increase spacing or narrow the casing.',...shafts,hull);
+ if(cuts.wall!=null&&cuts.wall<s.minimumWeb)fail('Remaining web is below the selected manufacturing limit.',...paths.filter(p=>cuts.wallIds.includes(p.id)));
+ if(arms.some(p=>p.lab.section==='tube'&&(p.lab.wall<s.minimumWeb||p.pts.length!==29)))fail('Tube walls or section stations need review.',...arms);
+ if(fittings(paths).filter(f=>f.kind==='skid').length!==2)fail('Both landing supports must remain on the casing.',hull);
+ const yaw=trim(motors,input);
+ if(yaw&&(yaw.reserve< -1e-6||yaw.minimum< -1e-6))fail('Static yaw trim needs unavailable motor thrust under the equal torque-ratio assumption.',...shafts);
+ const openings=paths.filter(p=>p.lab?.kind==='opening'&&p.lab.part!=='deck');
+ const plan=arms.reduce((n,p)=>n+area(openPoints(p)),0)-openings.reduce((n,p)=>n+area(openPoints(p)),0);
+ // Nominal extrusions in mm³. Excludes bevels, hardware and joint overlaps.
+ let volume=plan*15;
+ for(const rail of paths.filter(p=>p.lab?.kind==='brace'))volume+=10*area(openPoints(rail));
+ let stress=0,deflection=0;
+ for(const arm of arms){
+  const q=openPoints(arm);
+  if(q.length!==28){fail('Restore the arm section stations.',arm);continue}
+  const w=arm.lab.section==='tube'?arm.lab.wall:0;
+  if(w){
+   if(!Number.isFinite(w)||w<2||w>4){fail('Unsupported spar wall thickness.',arm);continue}
+   for(const hole of sparVoids(q,w))volume-=area(hole)*(15-2*w);
+  }
+  // Straight cantilever equivalent, minimum station width. Do not extrapolate to lattices.
+  if(openings.length||!(input.thrust>0))continue;
+  const stations=q.slice(0,13).map(([x,y],i)=>{
+   const [u,v]=q[27-i];return {x:(x+u)/2,y:(y+v)/2,b:Math.hypot(x-u,y-v)};
+  });
+  const L=stations.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-stations[i].x,p.y-stations[i].y),0);
+  const b=Math.min(...stations.map(p=>p.b));
+  if(b<=2*w||!L){fail('Collapsed arm section.',arm);continue}
+  const I=(b*15**3-(w?(b-2*w)*(15-2*w)**3:0))/12;
+  stress=Math.max(stress,input.thrust*L*7.5/I);
+  if(input.modulus>0)deflection=Math.max(deflection,input.thrust*L**3/(3000*input.modulus*I));
+ }
+ const stock=input.density>0?volume*input.density/1000:null;
+ if(stock>0&&input.mass>0&&stock>=input.mass)fail('Nominal frame stock alone meets or exceeds total mass. Review density and mass.',...arms);
+ if(input.allowable>0&&stress>input.allowable)fail('Nominal arm bending stress exceeds the entered allowable.',...arms);
+ checks.quad={motors,yaw,wall:cuts.wall,area:plan,bays:s.bays,stock,stress,deflection};
+}

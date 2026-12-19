@@ -1,0 +1,64 @@
+// Coordinates in mm, plan origin at centre, +Y up on plan. No implicit motor data.
+export const defaultsX={diameter:9,width:364,spacing:300,batteryWidth:42,batteryLength:78,batteryHeight:16,minimumWeb:1.5,clearance:8,guard:false};
+export function skeleton(raw={}){
+ const s={...defaultsX,...raw},R=s.diameter*12.7;
+ if(![9,10].includes(s.diameter))throw Error('Choose a supported propeller diameter.');
+ for(const [k,min,max] of [['width',240,550],['spacing',220,390],['clearance',1,30],['batteryLength',20,140],['batteryWidth',15,100],['batteryHeight',5,50],['minimumWeb',.5,8]]){
+  if(!Number.isFinite(s[k])||s[k]<min||s[k]>max)throw Error(k+' must be between '+min+' and '+max+' mm.');
+ }
+ const gap=s.clearance+(s.guard?12:0),corrections=[];
+ // Reserve the centre for the widest casing station plus a manufacturing allowance.
+ const width=Math.ceil(Math.max(s.width,2*(R+gap+55))),spacing=Math.ceil(Math.max(s.spacing,2*R+2*gap+1));
+ if(width>s.width)corrections.push('Motor width increased to '+width+' mm for fuselage clearance.');
+ if(spacing>s.spacing)corrections.push('Fore/aft pitch increased to '+spacing+' mm for rotor clearance.');
+ const motors=[];
+ for(const sy of [-1,1])for(const sx of [-1,1]){
+  const x=sx*width/2,y=sy*spacing/2,root=[sx*35,sy*36];
+  motors.push({x,y,root,radius:R,axis:[0,0,1],spin:sx*sy});
+ }
+ return {...s,width,spacing,motors,corrections,bays:[
+  {name:'Battery',width:s.batteryWidth,length:s.batteryLength,height:s.batteryHeight,z:-21},
+  {name:'Electronics',width:40,length:46,height:10,z:6}
+ ]};
+}
+// Skin boundaries and every internal void share the same curvilinear coordinates.
+export function armSection(motor,mode,t,bend){
+ const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign(dx*dy);
+ const half=u=>18-4*u+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
+ function point(u,v){
+  const lateral=side*Math.sin(Math.PI*u)*bend+v*half(u);
+  return [x+dx*u-dy/L*lateral,y+dy*u+dx/L*lateral];
+ }
+ const stations=Array.from({length:13},(_,i)=>i/12);
+ const edge=(sign)=>stations.map(u=>point(u,sign));
+ const outline=[...edge(-1),point(1+8/L,-.55),point(1+8/L,.55),...edge(1).reverse()];
+ const holes=[];
+ if(mode==='veins'&&t>0){
+  // Alternating triangular voids leave two perimeter spars joined by diagonal webs.
+  for(let i=0;i<6;i++){
+   const a=.115+i*.098,b=a+.16,k=(i%2?1:-1)*(.36+.35*t);
+   holes.push([point(a,k),point(b,k),point((a+b)/2,-k*.71)]);
+  }
+ }
+ if(mode==='cell'&&t>0){
+  for(let i=0;i<5;i++){
+   const u=.175+i*.134;
+   holes.push(Array.from({length:6},(_,j)=>point(u+.055*Math.cos(j*Math.PI/3),(.36+.35*t)*Math.sin(j*Math.PI/3))));
+  }
+ }
+ return {outline,holes};
+}
+
+// Use the same cavities in the mesh and arm stock estimate.
+export function sparVoids(q,w){
+ const voids=[];
+for(const [start,end] of [[1,4],[5,8],[9,11]]){
+  const left=[],right=[];
+  for(let j=start;j<=end;j++){
+    const a=q[j],b=q[27-j],t=w/Math.max(2*w,Math.hypot(b[0]-a[0],b[1]-a[1]));
+    left.push(a.map((v,k)=>v+(b[k]-v)*t));right.push(b.map((v,k)=>v+(a[k]-v)*t));
+  }
+  voids.push(left.concat(right.reverse()));
+}
+ return voids;
+}

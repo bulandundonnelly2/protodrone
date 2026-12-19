@@ -18,7 +18,7 @@ const rect = (w,l,k) => [[-w+k,-l],[w-k,-l],[w,-l+k],[w,l-k],[w-k,l],[-w+k,l],[-
 
 // All plan features, including cut-outs and the oscillating edge, are explicit editable paths.
 // The studio uses a 900 × 700 drawing with a downward y axis. One initial unit represents 1 mm.
-export function aircraft({diameter,spacing}, traits) {
+export function aircraft({diameter,spacing,motors}, traits) {
   const paths = [];
   function add(kind, points, trait, extra={}) {
     const ellipse = ['shaft','sweep'].includes(kind);
@@ -52,7 +52,7 @@ export function aircraft({diameter,spacing}, traits) {
   }
   let rotor = 0;
   for(const sy of [-1,1]) for(const sx of [-1,1]){
-    const x = sx*transversePitch/2, y = sy*spacing/2;
+    const seat=motors?.[rotor],x=seat?.x??sx*transversePitch/2,y=seat?.y??sy*spacing/2;
     const X = sx*38, Y = sy*39, L = Math.hypot(x-X,y-Y);
     const ux=(x-X)/L, uy=(y-Y)/L;
     const arm = (u,v) => [X+u*ux-v*uy,Y+u*uy+v*ux];

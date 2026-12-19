@@ -4,7 +4,8 @@ import {aircraft,parameters} from './geometry.mjs';
 import {defaults} from './engineering.mjs';
 import {groupLabParts} from './component-paths.mjs';
 import {analyse,sampleOutline} from './design-checks.mjs';
-import {inspectConcept} from './physical-plausibility.mjs';
+import {deckSupports,motorDiscs} from './wedge-study.mjs';
+import {supportedSpatial,inspectConcept} from './physical-plausibility.mjs';
 import {canApply} from './functional-adaptation.mjs';
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function adaptationFamily(q){
@@ -84,9 +85,11 @@ function pathKey(p,counts){
  const k=[p.lab.kind,p.lab.part||'',p.lab.assembly||''].join('|'),i=counts.get(k)||0;
  counts.set(k,i+1);return k+'|'+i;
 }
+import {quadChecks} from './quad-checks.mjs';
 import {constraints} from './constraints.mjs';
 export function inspectGenerated(paths,form,input){
  const base=geometryChecks(paths,form),checks=constraints(paths,form,input);
+ if(base.cuts)quadChecks(paths,base.cuts,checks,input);
  const errors=[...new Set([...base.errors,...checks.failures.map(f=>f.reason)])];
  return {...base,checks,errors,ok:errors.length===0};
 }
@@ -98,8 +101,11 @@ function geometryChecks(paths,form){
  const r=analyse({paths:lab,samples:lab.map(sampleOutline)},{masses:{}});
  const labels={gap:'Lift envelopes overlap.',links:'A component outline is disconnected.',cuts:'An opening is outside or intersects its parent.'};
  for(const w of r.warnings)if(labels[w.key])errors.push(labels[w.key]);
- if(paths.length!==lab.length)errors.push('Additional non-template curves need a separate engineering review.');
- return {ok:!errors.length,errors:[...new Set(errors)],warnings:['Concept geometry only; loads, mass, aerodynamic performance and flight stability are unverified.']};
+ if(paths.length!==lab.length){
+  const hosts=deckSupports(lab),discs=motorDiscs(lab);
+  if(paths.some(p=>!p.lab&&(p.spatial?.profile!=='wedge'||!supportedSpatial(p,hosts,discs))))errors.push('Additional non-template curves need a separate engineering review.');
+ }
+ return {cuts:r.cuts,ok:!errors.length,errors:[...new Set(errors)],warnings:['Concept geometry only; loads, mass, aerodynamic performance and flight stability are unverified.']};
 }
 export function createParametricPreview(trait,id,profile={}){
  return parametricStudy(trait,id,profile,adaptationFamily(trait));
