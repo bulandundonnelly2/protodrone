@@ -122,15 +122,27 @@ export function buildAirframe(T, group, paths) {
     if(label==='hull' && q.length===20){
       // Loft rounded casing sections through the ten editable station pairs.
       function shell(z0,z1,k,color){
-        const vertices=[],indices=[], N=faceted>.65?4:14;
-        for(let i=0;i<10;i++){
-          const [ax,ay]=q[i],[bx,by]=q[19-i];
+        const whorl=p.morphology?.cue==='whorl'&&influence>0;
+        const vertices=[],indices=[], N=whorl?48:faceted>=.65?4:14;
+        const divisions=whorl?6:1;
+        for(let row=0;row<=9*divisions;row++){
+          const i=row/divisions,lo=Math.min(8,Math.floor(i)),t=i-lo;
+          const station=(a,b)=>q[a].map((v,k)=>v+(q[b][k]-v)*t);
+          const [ax,ay]=station(lo,lo+1),[bx,by]=station(19-lo,18-lo);
           for(let j=0;j<=N;j++){
             const f=j/N, dz=(z1-z0)*(.87+.13*Math.cos((f-.5)*Math.PI));
             const edge=(f-.5)*k, cap=1-Math.pow(Math.abs(2*f-1),7)*.14;
             const neutral=dz*cap,edgeValue=Math.abs(2*f-1),shape=morphology==='faceted'?(z1-z0)*(1-.76*edgeValue):morphology==='rounded'?(z1-z0)*(.38+.98*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='slender'?(z1-z0)*(.38+.38*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='arched'?(z1-z0)*(.55+(.48+.36*Math.exp(-((i-6)**2)/5))*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='broad'?(z1-z0)*(.48+.34*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='segmented'?neutral*(.82+.18*Math.cos(i*Math.PI/2)**2):neutral;
             const deckSafe=Math.max(0,1-edgeValue*2)*(i>=3&&i<=6&&z1>z0?1:0),blend=influence*(1-deckSafe);
-            const high=(neutral*(1-blend)+shape*blend)*(i===0?.66:i>6 ? 1-(i-6)*.235:1);
+            // Spiral flutes displace the loft itself. Keep the deck seat flat
+            // and taper the relief out before reaching the perimeter.
+            const angle=Math.atan2(i-4.5,(f-.5)*9),radius=Math.hypot((i-4.5)/5,2*f-1);
+            const flute=whorl?(z1-z0)*(.28+.24*Math.cos(angle*5-radius*13))*Math.sin(Math.PI*f):0;
+            let high=(neutral*(1-blend)+(shape+flute)*blend)*(i<1?.66+.34*i:i>6 ? 1-(i-6)*.235:1);
+            if(whorl&&z1>z0){
+              const seat=Math.max(0,Math.min(1,(edgeValue-.44)*5,(i-1)*2,(7.5-i)*2));
+              high=Math.min(high,32+seat*28);
+            }
             vertices.push((ax+bx)/2+(ax-bx)*edge,(ay+by)/2+(ay-by)*edge,z0+high);
           }
         }
@@ -154,7 +166,7 @@ export function buildAirframe(T, group, paths) {
         }
         const g=new T.BufferGeometry();
         g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);
-        if(faceted>.65){const angular=g.toNonIndexed();angular.computeVertexNormals();put(angular,color);}else{g.computeVertexNormals();put(g,color);}
+        if(faceted>=.65){const angular=g.toNonIndexed();angular.computeVertexNormals();put(angular,color);}else{g.computeVertexNormals();put(g,color);}
       }
       shell(-5,-28,.96,ink);
       slab(q,-6,4,graphite,1);
