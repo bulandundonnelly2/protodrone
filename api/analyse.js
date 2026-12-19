@@ -112,7 +112,7 @@ const deadline=Date.now()+(mode==='qualities'?54000:30000);
 for(let attempt=0;attempt<2;attempt++){
  try{
   const left=deadline-Date.now();if(left<1000)throw fail('timeout','The analysis timed out.');
-  const r=await generate(Math.min(mode==='qualities'?(attempt===0?30000:22000):mode==='sketch'&&attempt===0?16000:25000,left),attempt>0);
+  const r=await generate(Math.min(mode==='qualities'?(attempt===0?30000:22000):mode==='sketch'?28000:25000,left),attempt>0);
   if(r.status===400&&generationConfig.responseSchema&&attempt===0){delete generationConfig.responseSchema;console.warn('Gemini schema unsupported',{mode,status:r.status});continue;}
   if(!r.ok){if(r.status===429)return res.status(429).json({code:'quota',error:'The analysis service is busy or its request limit was reached. Please try again shortly.'});throw fail(r.status>=500?'upstream':'request','The analysis service returned HTTP '+r.status+'.',{status:r.status});}
   let raw;try{raw=await r.json()}catch(e){if(e.name==='AbortError'||e.name==='TimeoutError')throw e;throw fail('invalid','The analysis returned an unreadable response.');}
@@ -120,7 +120,7 @@ for(let attempt=0;attempt<2;attempt++){
  }catch(e){
   const code=e.name==='TimeoutError'||e.name==='AbortError'?'timeout':typeof e.code==='string'?e.code:'upstream';
   console.warn('Gemini analysis attempt failed',{mode,attempt:attempt+1,code,...e.details});
-  if(['sketch','qualities'].includes(mode)&&attempt===0&&['empty','invalid','incomplete','timeout','upstream'].includes(code)&&deadline-Date.now()>1500)continue;
+  if(!(mode==='sketch'&&code==='timeout')&&['sketch','qualities'].includes(mode)&&attempt===0&&['empty','invalid','incomplete','timeout','upstream'].includes(code)&&deadline-Date.now()>1500)continue;
   throw fail(code,code==='timeout'?'Reference analysis timed out. Your reference is still available.':typeof e.code==='string'?e.message:'The analysis service could not be reached.');
  }
 }
