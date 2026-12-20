@@ -7,15 +7,18 @@ import {trim} from './quad-checks.mjs';
 // rather than assuming symmetric edits. Negative heights remove material.
 export function frameStock(paths,density){
  if(!(density>0&&Number.isFinite(density)))throw Error('Enter a positive density.');
- let volume=0,mx=0,my=0,rails=0,removed=0;
+ let polar=0,volume=0,mx=0,my=0,rails=0,removed=0;
  function prism(q,h){
-  let a=0,b=0,c=0;
+  let a=0,b=0,c=0,jz=0;
   for(let i=0;i<q.length;i++){
    const [x,y]=q[i],[u,v]=q[(i+1)%q.length],d=x*v-u*y;
+   jz+=d*(x*x+x*u+u*u+y*y+y*v+v*v);
    a+=d;b+=(x+u)*d;c+=(y+v)*d;
   }
   const factor=Math.sign(a)*h;
   if(h<0)removed-=factor*a/2;
+  // Integrate r² about the fixed plan origin, counting voids negatively.
+  polar+=factor*jz/12;
   volume+=factor*a/2;mx+=factor*b/6;my+=factor*c/6;
  }
  for(const p of paths){
@@ -33,7 +36,7 @@ export function frameStock(paths,density){
  }
  if(!(volume>0&&[volume,mx,my].every(Number.isFinite)))throw Error('Frame volume unavailable.');
  const grams=density/1000;
- return {volume,g:volume*grams,x:mx/volume,y:my/volume,
+ return {volume,yawInertia:polar*grams/1e6,g:volume*grams,x:mx/volume,y:my/volume,
   rails:rails*grams,removed:removed*grams,gross:(volume+removed-rails)*grams};
 }
 export function balance(stock,motors,items,thrust){

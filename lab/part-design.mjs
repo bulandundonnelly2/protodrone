@@ -8,7 +8,7 @@ const profiles={
  broad:[.03,.42,5,.12,1.3],swept:[.14,-.14,3,.61,.92],
  segmented:[.08,.06,8,.39,.86]
 };
-export const validDesign=d=>!!d&&(!d.landing||Object.hasOwn(gearNames,d.landing))&&Object.hasOwn(profiles,d.family)&&(!d.mountFamily||Object.hasOwn(profiles,d.mountFamily))&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=1;
+export const validDesign=d=>!!d&&(d.splay===undefined||(Number.isFinite(d.splay)&&d.splay>=0&&d.splay<=1))&&(!d.landing||Object.hasOwn(gearNames,d.landing))&&Object.hasOwn(profiles,d.family)&&(!d.mountFamily||Object.hasOwn(profiles,d.mountFamily))&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=1;
 export function bladePoint(u,v,w,d){
  if(!d?.prop||!validDesign(d))return [u,v,w];
  const [bend,width]=profiles[d.family],s=d.amount;
@@ -93,7 +93,8 @@ export function fittings(paths){
     const landing=d.landing||'skids';
     if(landing!=='skids'){
      const reach={feet:10,extension:31,hinge:68,floats:58,pads:0}[landing];
-     const X=x+sign*reach*(.55+.45*s)*(landing==='hinge'?1:spread);
+     const splay=(d.splay||0)*({feet:21,extension:27,hinge:12,pads:16}[landing]||0);
+     const X=x+sign*(reach*(.55+.45*s)*(landing==='hinge'?1:spread)+splay);
      const bottom={feet:-42-5*s,extension:-65-28*s,hinge:-65-36*s,floats:-89-16*s,pads:-41-3*s}[landing];
      const radius={feet:7,extension:8,hinge:9,floats:25,pads:14}[landing]*(.75+.25*s);
      const fore=y+.04*len,aft=y+.52*len;

@@ -1,3 +1,4 @@
+import {edgeLength} from './objective-studies.mjs';
 import {fittings} from './part-design.mjs';
 import {balance,frameStock,sweepTest} from './test-lab.mjs';
 
@@ -122,18 +123,19 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    $('Title').textContent=s.quad.architecture+' / '+(which?'Current design':'Plain frame');
    $('Compare').textContent=which?'Show plain frame':'Show design';$('Compare').setAttribute('aria-pressed',String(!which));
    paint(s);
-   const aero=s.quad.fairing;
-   if(aero){
-    row('Arms vs straight spars',fmt(aero.stockDelta,1)+'% nominal stock · '+fmt(aero.projectionDelta,1)+'% arm area under rotor discs. Same motor positions. Excludes rails, hardware and joints.');
-    row('Aerodynamics unverified','Plan half-angles of '+fmt(aero.front,1)+'° at the nose and '+fmt(aero.rear,1)+'° at the tail. Compare drag at equal speed and attitude, power at equal thrust, and spar deflection under matched loads.','warn');
-   }
    const issues=s.hits.length?s.hits:s.margin;
    const info=[...new Set(issues.map(v=>v.motor.replace('motor','M')+' · '+v.other))].join(', ');
    row(s.hits.length?'Possible rotor interference':s.margin.length?'Rotor margin entered':'Rotor sweep clear in model',info||'No intersections found within the selected margin.',s.hits.length?'fail':s.margin.length?'warn':'');
    row(s.possible===null?'Hover unverified':!s.possible?'Static hover infeasible':s.reserve<1e-6||Math.min(...s.loads)<1e-6?'Hover at limit':'Static hover possible under assumptions',
     s.possible===null?'Enter continuous thrust for the fitted propeller to calculate reserve.':'Least motor headroom '+fmt(s.reserve,2)+' N. Control authority remains unverified.',s.possible===false?'fail':s.possible===null||s.reserve<1e-6||Math.min(...s.loads)<1e-6?'warn':'');
    if(s.errors.length)row('Review engineering checks',s.errors.join(' '),'fail');
-   for(const [name,value] of [['Uncut members',r=>fmt(r.stock.gross)+' g'],['Side braces',r=>fmt(r.stock.rails)+' g'],['Material removed',r=>fmt(-r.stock.removed)+' g'],['Frame stock',r=>fmt(r.stock.g)+' g'],['Total mass',r=>fmt(r.mass)+' g'],['CG X / Y · mm',r=>fmt(r.x)+' / '+fmt(r.y)],['Support margin · mm',r=>fmt(r.support)],['Thrust / weight',r=>fmt(r.ratio,2)],['Peak hover load · N',r=>fmt(r.loads.length?Math.max(...r.loads):null,2)]]){
+   row('What the comparison measures','Yaw inertia covers frame stock around the plan origin. Motors, payload and hardware are excluded. Stance measures ground support. Blade edge length alone cannot predict noise.');
+   const aero=s.quad.fairing;
+   if(aero){
+    row('Arms vs straight spars',fmt(aero.stockDelta,1)+'% nominal stock · '+fmt(aero.projectionDelta,1)+'% arm area under rotor discs. Same motor positions. Excludes rails, hardware and joints.');
+    row('Aerodynamics unverified','Plan half-angles of '+fmt(aero.front,1)+'° at the nose and '+fmt(aero.rear,1)+'° at the tail. Compare drag at equal speed and attitude, power at equal thrust, and spar deflection under matched loads.','warn');
+   }
+   for(const [name,value] of [['Uncut members',r=>fmt(r.stock.gross)+' g'],['Side braces',r=>fmt(r.stock.rails)+' g'],['Material removed',r=>fmt(-r.stock.removed)+' g'],['Frame stock',r=>fmt(r.stock.g)+' g'],['Frame yaw inertia · g·m²',r=>fmt(r.stock.yawInertia,2)],['Mean blade leading edge · mm',r=>fmt(edgeLength(r.paths),1)],['Ground stance · mm',r=>fmt(r.quad.stance,1)],['Total mass',r=>fmt(r.mass)+' g'],['CG X / Y · mm',r=>fmt(r.x)+' / '+fmt(r.y)],['Support margin · mm',r=>fmt(r.support)],['Thrust / weight',r=>fmt(r.ratio,2)],['Peak hover load · N',r=>fmt(r.loads.length?Math.max(...r.loads):null,2)]]){
     const tr=text('tr','');tr.append(text('td',name),...both.map(v=>text('td',value(v))));$('Numbers').append(tr);
    }
    const diff=both[1].stock.g-both[0].stock.g;

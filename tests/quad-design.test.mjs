@@ -515,3 +515,52 @@ test('fairing studies reduce nominal stock and projected overlap while rejecting
   assert(bad.errors.some(e=>e.includes('Spar width')));
  }
 });
+
+import {studies,studyReading,edgeLength} from '../lab/objective-studies.mjs';
+import {frameStock as goalStock} from '../lab/test-lab.mjs';
+test('goal edits keep four fixed drives, fit in X and H and improve the stated geometric proxy',()=>{
+ for(const architecture of ['X','H']){
+  const base=design([],{architecture}).at(0).paths;
+  const inspect=list=>inspectGenerated(list,'multirotor',{x:0,y:0});
+  const drives=list=>list.filter(p=>p.lab?.kind==='shaft').map(p=>p.pts);
+  for(const [objective,{kind,ops}] of Object.entries(studies))for(const op of ops){
+   const r=editComponent(base,kind,op,{},{id:deps.id,validate,objective});
+   const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+   const check=inspect(paths),label=[architecture,objective,op].join(' ');
+   assert(check.ok,label+check.errors.join());
+   assert.deepEqual(drives(paths),drives(base));
+   assert.deepEqual(sweepTest(THREE,mesh(paths),paths,8).conflicts,[],label);
+   const quad=list=>inspect(list).checks.quad;
+   assert(studyReading(objective,base,paths,quad).includes('→'));
+   if(objective==='Agility')assert(goalStock(paths,1).yawInertia<goalStock(base,1).yawInertia,label);
+   if(objective==='Energy efficiency')assert(goalStock(paths,1).volume<goalStock(base,1).volume,label);
+   if(objective==='Noise reduction')assert(edgeLength(paths)>edgeLength(base),label);
+   if(objective==='Stability')assert(quad(paths).supportMargin>quad(base).supportMargin,label);
+   if(objective==='Structural strength'){
+    const root=list=>list.find(p=>p.lab?.kind==='arm').pts;
+    const width=q=>Math.hypot(q[0].x-q[27].x,q[0].y-q[27].y);
+    assert(width(root(paths))>width(root(base)),label);
+   }
+  }
+ }
+});
+test('uniform square prism matches the analytical yaw inertia at the origin',()=>{
+ const p={lab:{kind:'arm'},pts:[[400,300],[500,300],[500,400],[400,400]].map(([x,y])=>({x,y}))};
+ const stock=goalStock([p],1);
+ assert.equal(stock.g,150);
+ assert(Math.abs(stock.yawInertia-150*(.1**2+.1**2)/12)<1e-10);
+});
+
+test('the same hollow-stem observation changes wall stock with the selected objective',()=>{
+ for(const architecture of ['X','H']){
+  const study=objective=>quadPreview({traits:[{feature:'Hollow bamboo stem',relevance:{operation:'tube'}}],objective,key:()=> 'tube',settings:{architecture,ambition:2},id:deps.id});
+  const strength=study('Structural strength'),economy=study('Energy efficiency');
+  for(const level of [0,50,100]){
+   const a=strength.at(level),b=economy.at(level);
+   assert(a.ok&&b.ok,[...a.errors,...b.errors].join());
+   if(!level){assert.equal(a.checks.quad.volume,b.checks.quad.volume);continue}
+   assert(a.checks.quad.volume>b.checks.quad.volume);
+   for(const {paths} of [a,b])assert.deepEqual(sweepTest(THREE,mesh(paths),paths,8).conflicts,[]);
+  }
+ }
+});

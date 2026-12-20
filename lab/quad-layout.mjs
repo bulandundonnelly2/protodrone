@@ -28,14 +28,18 @@ export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
  const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign((dx||motor.x)*dy);
  // Flare stations either side of each solid diaphragm between the three cavities.
  const breadth=profile.breadth||0;
- const grade=u=>mode==='graded'?t*(14*(1-u)**3-7*Math.sin(Math.PI*u)**2):0;
+ const grade=u=>mode==='graded'?t*((profile.loadCase==='Agility'?6:profile.loadCase==='Structural strength'?8:14)*(1-u)**3-7*Math.sin(Math.PI*u)**2):0;
  // Enlarged proximal section and a waist before the fixed motor seat.
  const limb=u=>(profile.femur||0)*Math.sin(Math.PI*u)*(10*Math.sin(2*Math.PI*u)-3);
  // Redistribute breadth inside the span without moving either seat.
  const stream=u=>!profile.stream?0:profile.gain*Math.sin(Math.PI*u)*(
    profile.stream==='spindle'?6*Math.sin(2*Math.PI*u):
    profile.stream==='round'?4.5*Math.sin(2*Math.PI*u):1.8*Math.cos(Math.PI*u));
- const half=u=>18-4*u+stream(u)+limb(u)+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:profile.stream?0:5)*Math.sin(Math.PI*u);
+ // Bias material toward the root. Leave motor seats unmodified.
+ const bias=u=>!profile.loadCase?0:t*(profile.loadCase==='Structural strength'?7*(1-u)**3:
+   profile.loadCase==='Agility'?4*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*u):0);
+ const lattice=profile.loadCase==='Agility'?5:profile.loadCase==='Energy efficiency'?7:14;
+ const half=u=>18-4*u+bias(u)+stream(u)+limb(u)+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?lattice:mode==='tube'?3:mode==='cell'?10:profile.stream?0:5)*Math.sin(Math.PI*u);
  function point(u,v){
   const curve=profile.stream==='spindle'?Math.sin(2*Math.PI*u)*13*profile.gain:0;
   const lateral=side*(Math.sin(Math.PI*u)*bend+curve)+v*half(u);

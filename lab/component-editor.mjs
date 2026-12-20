@@ -47,7 +47,7 @@ function resize(paths,kind,values){
  if(!ids.length)throw Error('This component is missing.');
  return {paths,ids};
 }
-export function editComponent(base,kind,op,values,{id,validate}){
+export function editComponent(base,kind,op,values,{id,validate,objective=''}){
  if(!Object.hasOwn(choices,kind))throw Error('Choose a component.');
  const spec=base.find(p=>p.skeleton)?.skeleton;
  if(!spec)throw Error('Start with a generated X or H quadcopter.');
@@ -65,7 +65,7 @@ export function editComponent(base,kind,op,values,{id,validate}){
  }else{
   const traits=op==='plain'?[]:[{feature:name,relevance:{operation:['round','spindle'].includes(op)?'nose':op}}];
   let local=0;
-  const model=quadPreview({traits,key:()=>op,id:()=>++local,settings:{...spec,landing:'auto',architecture:base.some(p=>p.lab?.kind==='bridge')?'H':'X',ambition:1}});
+  const model=quadPreview({traits,objective,key:()=>op,id:()=>++local,settings:{...spec,landing:'auto',architecture:base.some(p=>p.lab?.kind==='bridge')?'H':'X',ambition:1}});
   source=model.at(100).paths;
   if(traits.length&&!source.some(p=>p.inspirationKeys?.includes(op)))throw Error('No compatible geometry for this setup.');
  }

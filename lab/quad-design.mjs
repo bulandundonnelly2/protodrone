@@ -46,7 +46,7 @@ export function translations(traits,key){
  }
  return byType;
 }
-export function quadPreview({traits,key,id,settings,style,controls}){
+export function quadPreview({traits,key,id,settings,style,controls,objective=''}){
  const form='multirotor',ids=new Map(),links=translations(traits,key);
  const landing=landingChoice(links,settings.landing);
  const manualGear=!!landingChoice(links).ref&&!landing.ref;
@@ -72,12 +72,21 @@ export function quadPreview({traits,key,id,settings,style,controls}){
   if(t&&links.has('nose'))values.kingfisher=36+t*(aero?aero.reach-36:84+15*(links.get('nose').profile.breadth||0));
   if(t&&links.has('cell'))values.honeycomb=5-1.4*t;
   const frame=t&&[...links.keys()].find(k=>['tube','veins','cell','ladder','graded','arch'].includes(k))||'solid';
+  const tailored=['graded','veins','ladder','tube','cell'].includes(frame)&&
+   ['Structural strength','Agility','Energy efficiency'].includes(objective)&&!contours.overrides?.includes('frame arms');
+  const strong=tailored&&objective==='Structural strength',agile=tailored&&objective==='Agility';
+  if(objective==='Noise reduction'&&values.owl){
+   const ref=links.get('edge')||links.get('wave');
+   const density=ref.profile.repetition??.5;
+   values.lobes=values.undulations?3+Math.round(3*density):9+Math.round(6*density);
+  }
   const sweep=shape?.controls?.find(c=>c.target==='sweep');
   const profile=plan?.kind==='hinge'&&plan.arms&&frame==='solid'
    ?{femur:plan.gain}:links.get(frame)?.profile||{};
   const bias=profile.curvature||0;
-  const nativeBend=aero&&gain&&frame==='solid'?aero.bow*gain:frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
-  const route=plan?.arms?variant(t):"reference",width=aero&&gain&&frame==='solid'?aero.width*gain:plan?.arms?plan.width*plan.gain:0;
+  const directed=strong?6:agile?-19:11;
+  const nativeBend=tailored?t*(directed+6*bias):aero&&gain&&frame==='solid'?aero.bow*gain:frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const route=plan?.arms?variant(t):"reference",width=tailored?t*(strong?2:agile?-4:-6):aero&&gain&&frame==='solid'?aero.width*gain:plan?.arms?plan.width*plan.gain:0;
   const bend=route==='direct'?nativeBend*.18:route==='braced'?(nativeBend>=0?-36:36)*t:nativeBend;
   const sectionWidth=route==='direct'?Math.max(-10*t,width-6*t):route==='braced'?width+6*t:width;
   const out=[],counts=new Map();
@@ -91,9 +100,9 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const k=p.lab.kind;
    if(k==='arm'){
     const station=params.motors[Number(p.lab.part.slice(3))];
-    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,h?bend*.53:bend,sectionWidth,aero&&gain&&frame==='solid'?{...profile,stream:aero.type,gain}:profile);
+    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,h?bend*.53:bend,sectionWidth,tailored?{...profile,loadCase:objective}:aero&&gain&&frame==='solid'?{...profile,stream:aero.type,gain}:profile);
     p.pts=closed(outline);p.lab.section=frame;
-    if(frame==='tube'){p.lab.wall=4-2*t;p.lab.nodeRise=5*t}
+    if(frame==='tube'){p.lab.wall=4-(strong?.5:2)*t;p.lab.nodeRise=(strong?5:tailored?2:5)*t}
     mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
     for(const hole of holes){
      const cut={kind:'pen',pts:closed(hole),weight:1,smooth:false,lab:{kind:'opening',trait:null,part:p.lab.part}};
@@ -214,6 +223,8 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const amount=landing.ref?.profile?.breadth??0;
    casing.partDesign={...casing.partDesign,landing:landing.type,gear:true,
     ...(landing.ref?{amount:.25+t*(.6+.15*amount)}:{})};
+   if(objective==='Stability'&&landing.ref&&['feet','extension','hinge','pads'].includes(landing.type))
+    casing.partDesign.splay=t;
    if(landing.ref)mark(casing,landing.ref);
   }
   const old=new Map(baseline.map(p=>[p.id,p])),changed=[],added=[];

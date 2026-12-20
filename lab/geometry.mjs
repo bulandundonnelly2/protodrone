@@ -46,7 +46,12 @@ export function aircraft({diameter,spacing,motors}, traits) {
     const r = s[0]+(t[0]-s[0])*f;
     const pitch = (s[2]+(t[2]-s[2])*f)*Math.PI/180;
     const chord = R*(s[1]+(t[1]-s[1])*f)*Math.cos(pitch), skew = R*.07*Math.sin((r-.17)*Math.PI);
-    const wave = r>.29999 && r<.95001 ? amplitude*Math.sin((r-.30)*Math.PI*(traits.undulations?12:40)) : 0;
+    // Taper the modification to zero before the tip. Keep the reference
+    // radius and use identical stations on opposing blades.
+    const phase=(r-.30)/.65;
+    const wave = traits.lobes&&phase>0&&phase<1?
+     amplitude*Math.sin(Math.PI*phase)*Math.sin(2*Math.PI*traits.lobes*phase):
+     traits.lobes?0:r>.29999 && r<.95001 ? amplitude*Math.sin((r-.30)*Math.PI*(traits.undulations?12:40)) : 0;
     edge.push([r*R, skew+.44*chord+wave]);
     if (i%fine===0) back.push([r*R,skew-.56*chord]);
   }
