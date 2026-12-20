@@ -48,6 +48,7 @@ export function studioReview(study,{studio,redraw,fill}){
         <label for="pdInfluence"><span id="pdInfluenceLabel"></span><output id="pdPercent" for="pdInfluence"></output></label>
         <input type="range" id="pdInfluence" min="0" max="100" step="1" value="100">
       </div>
+      <button id="pdRecoverTube" hidden>Preview bamboo arms</button>
       <button id="pdReturn" class="pd-primary">Return to studio ${icon('arrow')}</button>
     </div>
     <div id="pdOwnMessage" role="status"></div>`);
@@ -97,7 +98,7 @@ export function studioReview(study,{studio,redraw,fill}){
     return view.paths.flatMap(p=>(p.finishAdaptations||[p.finishAdaptation]).filter(s=>s?.keys?.includes(t.key)&&Number(s.strength)>0).map(s=>({id:p.id,s})));
   }
   function finishIntent(t){
-    if(wedgeLinked(t))return false;
+    if(wedgeLinked(t)||accepted.paths.some(p=>p.lab?.section==='tube'&&p.inspirationKeys?.includes(t.key)))return false;
     return finishSpecs(t).length>0||!!surfaceKind(t)||/surface relief|surface texture|topography|phyllotaxis/i.test([t.quality,t.feature].join(' '));
   }
   function renderedFinish(t){
@@ -153,7 +154,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('OwnPoint').lastElementChild.textContent=featureTitle(t);
     $('OwnTitle').textContent=finishIntent(t)?t.quality:t.feature||t.quality;
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
-    $('OwnProposal').textContent=wedgeLinked(t)?'Raised wedges follow the editable surfaces. Acoustic performance is unverified.':t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
+    $('OwnProposal').textContent=accepted.paths.some(p=>p.lab?.section==='tube'&&p.inspirationKeys?.includes(t.key))?'Four hollow arms with internal diaphragms. The raised bands mark the nodes. Compare mass and deflection under the same load.':wedgeLinked(t)?'Raised wedges follow the editable surfaces. Acoustic performance is unverified.':t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
     $('Connect').hidden=!t.key;
     $('OwnControl').hidden=!t.key||!comparisonModel.enabled;
     for(const [i,b] of [...gallery.children].entries())press(b,study.traits[i]===trait);
@@ -308,6 +309,9 @@ export function studioReview(study,{studio,redraw,fill}){
     }
     $('OwnFull').onclick=$('OwnPoint').onclick=$('Connect').onclick=()=>inspect('links');
     $('OwnReview').onclick=()=>inspect('engineering');
+    const recover=$('RecoverTube');
+    recover.hidden=!!study.traits.length||!study.previewTube?.(neutral.referenceId,true);
+    recover.onclick=()=>{studio.openStudio(false);study.previewTube(neutral.referenceId,false)};
     $('Return').onclick=()=>studio.openStudio(false);
     $('Examples').onclick=()=>location.hash='lab';
     $('Tint').onclick=()=>{tint=!tint;redraw()};

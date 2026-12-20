@@ -94,7 +94,7 @@ export function comparison(paths,records=[]){
           })};
         }
         if(p.referenceGuard&&!t)p={...p,lab:{...p.lab,guard:false}};
-        if(p.lab?.section==='tube')p={...p,lab:{...p.lab,section:t?'tube':'solid',wall:4+(p.lab.wall-4)*t}};
+        if(p.lab?.section==='tube')p={...p,lab:{...p.lab,section:t?'tube':'solid',nodeRise:(p.lab.nodeRise||0)*t,wall:4+(p.lab.wall-4)*t}};
         if(p.flexure)p={...p,flexure:p.flexure*t};
         if(p.baseFitting&&p.partDesign)p={...p,partDesign:t?{...p.partDesign,amount:p.baseFitting.amount*(1-t)+p.partDesign.amount*t}:p.baseFitting};
         else if(p.partDesign)p={...p,partDesign:{...p.partDesign,amount:p.partDesign.amount*t}};

@@ -122,3 +122,34 @@ test('Cover support and reserved space are still required at full ambition',()=>
  assert(!inspectGenerated(paths,'multirotor').ok);
  assert(!design(['long beak'],{ambition:4,batteryHeight:35}).at(100).ok);
 });
+
+import {assessTraits} from '../lab/functional-adaptation.mjs';
+import {pathIds} from '../lab/comparison.mjs';
+test('Bamboo analysis, accepted project and Lab solid links',()=>{
+ const lensId=new Function(html.split('\n').find(l=>l.startsWith('const lensId='))+'return lensId')();
+ const pick=new Function('referenceTopic',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('Bamboo');
+ for(const data of [[],[{quality:'Lightweight design',feature:'Nodal reinforcement'}],[{quality:'Surface finish',feature:'Green colour'}]]){
+  const choices=assessTraits(data,'Bamboo');
+  const selected={...choices[pick(choices,'')],source:'Bamboo',referenceId:'photo-1'};
+  assert.equal(selected.relevance.operation,'tube');
+  for(const ambition of [1,2,3,4]){
+   const preview=quadPreview({traits:[selected],key:lensId,id:deps.id,settings:{ambition}});
+   const r=preview.at(65);
+   assert(r.ok,JSON.stringify(r.errors));
+   const {paths,trait}=JSON.parse(JSON.stringify({paths:r.paths,trait:selected}));
+   validate(paths);
+   const aiPathIds=paths.filter(p=>p.inspirationKeys?.includes(lensId(trait))).map(p=>p.id);
+   const ids=pathIds({aiPathIds,manualPathIds:[]});
+   const arms=paths.filter(p=>p.lab?.section==='tube');
+   assert.equal(arms.length,4);
+   const g=mesh(paths);
+   for(const p of arms){
+    assert(ids.has(p.id));
+    assert.equal(g.children.filter(m=>m.name==='bio_arm'&&m.userData.sourceIds.includes(p.id)).length,5);
+   }
+   assert(!comparison(paths).at(0).some(p=>p.lab?.section==='tube'));
+  }
+ }
+ const unrelated=assessTraits([{feature:'Green colour',quality:'Colour'}],'Bamboo');
+ assert(!unrelated.find(t=>t.feature==='Green colour').relevance.operation);
+});

@@ -24,7 +24,8 @@ export function skeleton(raw={}){
 // Skin boundaries and every internal void share the same curvilinear coordinates.
 export function armSection(motor,mode,t,bend,extraWidth=0){
  const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign(dx*dy);
- const half=u=>18-4*u+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
+ // Flare stations either side of each solid diaphragm between the three cavities.
+ const half=u=>18-4*u+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
  function point(u,v){
   const lateral=side*Math.sin(Math.PI*u)*bend+v*half(u);
   return [x+dx*u-dy/L*lateral,y+dy*u+dx/L*lateral];

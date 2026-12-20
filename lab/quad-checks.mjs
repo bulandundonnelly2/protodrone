@@ -78,6 +78,9 @@ export function quadChecks(paths,cuts,checks,input={}){
   const w=arm.lab.section==='tube'?arm.lab.wall:0;
   if(w){
    if(!Number.isFinite(w)||w<2||w>4){fail('Unsupported spar wall thickness.',arm);continue}
+   const rise=arm.lab.nodeRise??0;
+   if(!Number.isFinite(rise)||rise<0||rise>5)fail('Check spar node height.',arm);
+   else for(const i of [4,8])volume+=rise*area([q[i],q[i+1],q[26-i],q[27-i]]);
    for(const hole of sparVoids(q,w))volume-=area(hole)*(15-2*w);
   }
   // Straight cantilever equivalent, minimum station width. Do not extrapolate to lattices.

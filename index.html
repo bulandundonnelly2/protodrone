@@ -281,7 +281,7 @@ import {planSketch,cancelSketchPlan} from './lab/sketch-planning.mjs';
 import {composeLanguage,airframeLanguagePreview,prepareLanguagePaths} from './lab/airframe-language.mjs';
 import {createIntegratedPreview,componentTarget,referenceContourPreview,referenceMorphology} from './lab/component-exploration.mjs';
 import {surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
-import {assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
+import {bambooSubject,assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
 import {buildComponents,visiblePart,hasParts,isHybridBoom,isLiftEnvelope,hybridBoomVisualTop} from './lab/component-detail.mjs';
 import {createRenderer,lightScene} from './lab/hardware.mjs';
 import {framePaths,isLabPart,componentPaths,groupComponents,groupLabParts,transformPath,moveHandle} from './lab/component-paths.mjs';
@@ -659,6 +659,8 @@ for(let k of ['organic','detail','freedom'])$(k).oninput=()=>{$(k+'Val').textCon
 // Guide the first choice without editing the model inputs or the student's selections.
 function suggestedPrinciple(data,objective){
  const related={'Lightweight design':'Lightweight structure',Speed:'Aerodynamics',Resilience:'Environmental resilience'};
+ const tube=data.findIndex(q=>q.relevance?.operation==='tube');
+ if(tube>=0&&(!objective||objective==='Lightweight design'||objective==='Lightweight structure'))return tube;
  const matching=data.findIndex(q=>q.quality===(related[objective]||objective)&&q.relevance?.classification!=='unsuitable');if(matching>=0)return matching;const model=recoveryOpportunity(data,referenceTopic);if(model>=0)return model;const visible=data.findIndex(q=>q.relevance?.classification!=='unsuitable'&&componentTarget(q)!=='research');if(visible>=0)return visible;
  const strong=data.findIndex(q=>q.relevance?.classification==='strong');return strong>=0?strong:data.findIndex(q=>q.relevance?.classification==='exploratory');
 }
@@ -687,7 +689,7 @@ $('browseAgain').onclick=()=>{foldPhotos(false);searchReal()};
 function showQualities(data){data=assessTraits(data,referenceTopic||query.value);qualityData=data;chosenQuality.clear();let root=$('qualityList');root.replaceChildren();root.dataset.expanded='yes';$('primaryOpportunity').replaceChildren();$('primaryOpportunity').dataset.ids='';$('visualChoices').open=false;for(let [i,q] of data.entries()){let card=node('div');card.className='quality-card';let lab=node('label'),check=node('input');check.type='checkbox';check.disabled=q.relevance.classification==='unsuitable';lab.append(check,node('strong',q.feature||q.quality));const modelState=translations([{...q,source:referenceTopic}],lensId).size?'geometry':'study';const availability=node('p',q.relevance.classification==='unsuitable'?'UNSUITABLE':modelState==='geometry'?'CONTROLLED MODEL AVAILABLE':'CREATIVE / RESEARCH OPPORTUNITY');availability.style.color=modelState==='geometry'?'#c6f184':'#91afa3';availability.style.fontSize='10px';const badge=node('span','SUGGESTED START');badge.className='firstHint';badge.hidden=true;card.append(badge,lab,availability,node('p',({strong:'Strong candidate',exploratory:'Exploratory candidate',unsuitable:'Unsuitable'}[q.relevance.classification])+' · '+q.relevance.component),node('p',q.relevance.benefit));const notes=node('details');notes.append(node('summary','Mechanism, evidence and validation'));for(let [k,v] of [['Observation',q.feature],['Biological mechanism',q.relevance.mechanism],['Conceptual translation',q.relevance.application],['Potential benefit',q.relevance.benefit],['X quadcopter',translations([{...q,source:referenceTopic}],lensId).size?'Component geometry available':'Check applicability in the sketch'],['Trade-offs',q.relevance.tradeoffs],['Evidence',q.relevance.evidence],['Validation',q.relevance.validation],['Alternative',q.relevance.alternative]]){let p=node('p');p.append(node('b',k+': '),document.createTextNode(v||''));if(k==='Conceptual translation'){p.textContent=v||q.feature;card.append(p)}else notes.append(p)}if(q.relevance.sourceUrl){const link=node('a',q.relevance.sourceTitle+' ↗');link.href=q.relevance.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';notes.append(link)}card.append(notes);check.onchange=()=>{if(check.checked)chosenQuality.add(i);else chosenQuality.delete(i);seq++;clearAI();syncQualityButtons();$('sketchReason').classList.add('hidden')};root.append(card)}}
 $('analyseRef').onclick=async()=>{if(analysisRun!==null)return;const run=++seq;clearAI();resetQualities();setAnalysing(run);const signal=referenceController.signal;syncProcess();out.classList.remove('hidden');out.textContent='Discovering engineering opportunities…';try{let url=chosen?.url||refURL,topic=chosen?.name||$('file').files[0]?.name||$('refName').textContent||query.value.trim();if(!url)throw Error('Generate, select or upload a reference image first.');const provenance=chosen?{name:chosen.name,sourceUrl:chosen.sourceUrl,license:chosen.license,artist:chosen.artist}:{name:topic,license:'User-supplied photograph'};let image;try{image=await encodePhoto(url)}catch{throw Error('Could not read this photograph. Download it from its source and upload it, or choose another.')}if(run!==seq)return;out.textContent='Reference loaded · exploring how it could improve drone design…';let j=await ai({mode:'qualities',topic,image,objective:inquiryObjective(),source:chosen?.license?.startsWith('AI-generated reference')?'gemini-reference':'reference-photo'},signal,()=>{
  if(run===seq)out.textContent='Analysis interrupted. Retrying once with the same reference…';
-});if(run!==seq)return;if(!(j.qualities||[]).some(v=>v.relevance?.classification!=='unsuitable')&&!(j.visualQualities||[]).length){resetQualities();out.textContent='No usable design attributes found. Please try another source of inspiration.';return;}referenceTopic=topic;referenceId='reference-'+run;biologicalReferences.set(referenceId,{...provenance,image,english:j.subjectEnglish||'',original:j.subjectOriginal||'',scientific:j.subjectScientific||''});out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);const first=suggestedPrinciple(qualityData,inquiryObjective());if(first>=0){chosenQuality.add(first);const check=$('qualityList').querySelectorAll('input[type=checkbox]')[first];if(check)check.checked=true;}$('visualInfluence').value=String(interpretationStrengths.Balanced);$('adaptationPreset').value='Balanced';$('adaptationComparison').value='difference';showVisual(j.visualQualities||[]);syncDNA();if(!qualityData.length&&!visualData.length){out.textContent='No usable design attributes found. Please try another source of inspiration.'}else{out.classList.add('hidden')}}catch(e){if(run===seq){resetQualities();const message=e.code==='timeout'?'Reference analysis timed out.':e.message;
+});if(run!==seq)return;if(!bambooSubject(topic)&&!bambooSubject(j.subjectEnglish)&&!(j.qualities||[]).some(v=>v.relevance?.classification!=='unsuitable')&&!(j.visualQualities||[]).length){resetQualities();out.textContent='No usable design attributes found. Please try another source of inspiration.';return;}referenceTopic=bambooSubject(j.subjectEnglish)?j.subjectEnglish:topic;referenceId='reference-'+run;biologicalReferences.set(referenceId,{...provenance,image,english:j.subjectEnglish||'',original:j.subjectOriginal||'',scientific:j.subjectScientific||''});out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);const first=suggestedPrinciple(qualityData,inquiryObjective());if(first>=0){chosenQuality.add(first);const check=$('qualityList').querySelectorAll('input[type=checkbox]')[first];if(check)check.checked=true;}$('visualInfluence').value=String(interpretationStrengths.Balanced);$('adaptationPreset').value='Balanced';$('adaptationComparison').value='difference';showVisual(j.visualQualities||[]);syncDNA();if(!qualityData.length&&!visualData.length){out.textContent='No usable design attributes found. Please try another source of inspiration.'}else{out.classList.add('hidden')}}catch(e){if(run===seq){resetQualities();const message=e.code==='timeout'?'Reference analysis timed out.':e.message;
 out.textContent=message+' Your reference is still available.'+(e.code==='quota'||e.code==='offline'?'':' Click Discover creative potential to retry.');}}finally{if(analysisRun===run){setAnalysing(null);syncProcess()}}};
 
 function droneScaffold(type){
@@ -939,14 +941,14 @@ function podDrawing(p,color){
 function windowlessShape(p){if(p.partType==='pusher'&&p.kind==='ellipse')return podDrawing(p,'#b9df91');let e=shape({...p,weight:Math.max(p.spatial?2.4:1.35,p.weight)},p.spatial?'#d4fa94':'#b9df91',false);if(p.spatial){let title=el('title',{});title.textContent=(p.spatial.feature||'Spatial feature')+' · '+p.spatial.orientation;e.append(title)}return e}
 function prepareGeneration(){return activeGenerationPlan().action==='generate'}
 $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())return;let b=$('makeSketch'),run=++seq,chosen=selectedQualities(),visuals=selectedVisual();if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();setGenerating(run);syncProcess();let reason=$('sketchReason');reason.classList.remove('hidden');reason.textContent='Translating functional and visual qualities into editable drone geometry…';
- try{let topic=[...new Set([...chosen,...visuals].map(q=>q.source))].join('; '),dir=direction();const functional=chosen.map((q,i)=>({...q,linkId:'F'+i})),visual=visuals.map((q,i)=>({...q,linkId:'V'+i})),linkMap=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)]));const frameOnly=!functional.length&&!visual.length;const explore=!frameOnly&&creativeApproach();dir.compatible=['multirotor'];dir.recommended='multirotor';let j=explore?await planSketch(ai,{mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:visualLevel(),direction:dir},$('localSketch')):{archetype:'multirotor',formStyle:{}};if(run!==seq)return;
+ try{let topic=[...new Set([...chosen,...visuals].map(q=>q.source))].join('; '),dir=direction();const functional=chosen.map((q,i)=>({...q,linkId:'F'+i})),visual=visuals.map((q,i)=>({...q,linkId:'V'+i})),linkMap=new Map([...functional,...visual].map(q=>[q.linkId,lensId(q)]));const frameOnly=!functional.length&&!visual.length;const explore=!frameOnly&&creativeApproach()&&!(functional.length===1&&functional[0].relevance?.operation==='tube'&&!visual.length);dir.compatible=['multirotor'];dir.recommended='multirotor';let j=explore?await planSketch(ai,{mode:'sketch',topic,qualities:functional,visualQualities:visual,visualInfluence:visualLevel(),direction:dir},$('localSketch')):{archetype:'multirotor',formStyle:{}};if(run!==seq)return;
  const form='multirotor';
  const planMap=new Map((j.adaptationPlans||[]).map(p=>[linkMap.get(p.linkId),p]));const planFor=trait=>trait?planMap.get(lensId(trait)):null;const profileFor=trait=>planFor(trait)?.profile||j.visualProfile||{};
  chosen=chosen.map(trait=>({...trait,designPlan:planFor(trait)}));
  const traits=[...chosen,...visuals],settings=quadSettings();
  const style=explore?composeLanguage(j.formLanguage,traits.filter(v=>v.relevance?.classification!=='unsuitable'),linkMap,lensId,profileFor):null;
  let tempId=0;const model=quadPreview({traits:[],key:lensId,id:()=>++tempId,settings,style});
- const controls=partControls(model.baseline,form,style,lensId(traits[0]));
+ const controls=partControls(model.baseline,form,style,traits.length?lensId(traits[0]):'');
  const variants=new Map();
  const component={target:'quad',get baseline(){return this.current().baseline},current(){
   const ambition=Number($('ambition').value);
@@ -2661,6 +2663,24 @@ async function studioStudy(){
  const notice=same&&!$('conversionNotice').hidden?$('conversionNotice').textContent:'';
  return {
   title:$('projectTitle').value.trim()||'Untitled study',original,traits,refs,metadata,lensKey,recipe,notice,
+  previewTube(rid,probe){
+   const ref=refs.get(rid);
+   if(!ref||!bambooSubject([ref.name,ref.english,ref.scientific].join(' '))||rid!==referenceId)return false;
+   if(probe)return true;
+   returnToSketch(2);clearAI();
+   referenceTopic='Bamboo';
+   showQualities(qualityData);
+   const i=qualityData.findIndex(q=>q.relevance?.operation==='tube');
+   if(i<0)return false;
+   chosenQuality.add(i);
+   $('qualityList').querySelectorAll('input[type=checkbox]')[i].checked=true;
+   chosenVisual.clear();
+   for(const c of $('visualQualityList').querySelectorAll('input[type=checkbox]'))c.checked=false;
+   $('visualInfluence').value='100';
+   syncQualityButtons();refreshVisualLabel();
+   $('makeSketch').click();
+   return true;
+  },
   showParts,setParts(value){showParts=value;if(modelGroup)toggleParts(value)},
   notes:$('functionalNotes').value,
   validate(list){

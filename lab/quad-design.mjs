@@ -13,7 +13,7 @@ const rules=[
  ['veins',/venation|wing veins?|branching veins?|vein network/, 'Support a membrane','Triangulated load paths','Frame arms','Branch spars around triangular voids and tie each side together','Potential mass saving at a given stiffness'],
  ['cell',/honeycomb|hexagonal cells?|hexagonal lattice/, 'Enclose space with shared walls','Cellular webs','Deck and arms','Cut a hexagonal grid and retain load paths','Potential improvement in stiffness per gram'],
  ['edge',/serrat|comb.like edge|leading.edge teeth|fringed feathers?/, 'Quiet flight','Alter edge flow','Propellers','Vary the leading edge at blade stations','Potential noise reduction'],
- ['tube',/hollow (?:stem|culm|stalk|tube)|bamboo|internod|nodal diaphragm/, 'Resist bending','Place material away from the neutral axis','Frame arms','Form hollow box sections with transverse diaphragms','Potential weight reduction'],
+ ['tube',/hollow (?:[a-z-]+ ){0,2}(?:stem|culm|stalk|tube|shaft|cylinder)|inter[- ]?nod|nodal (?:diaphragm|reinforcement|ring)|transverse diaphragm/, 'Resist bending','Place material away from the neutral axis','Frame arms','Form hollow box sections with raised nodes and internal diaphragms','Potential weight reduction'],
  ['impact',/impact attenuat|shock absor|cushion|impact dissip|energy absor/, 'Limit impact loads','Increase stopping travel','Landing gear','Bow paired landing struts and widen the stance','Potential reduction in peak landing force'],
  ['guard',/carapace|protective shell|protective cage/, 'Shield vulnerable tissue','Intercept lateral contact','Protective structure','Add perimeter rails outside blade sweep','Potential reduction in side contact'],
  ['shell',/fluted shell|radial ribs|ribbed shell|shell corrugation|spiral shell/, 'Protect soft tissue','Corrugated shell stiffness','Fuselage','Loft radial flutes into the upper casing','Potential resistance to indentation'],
@@ -31,7 +31,7 @@ export function translations(traits,key){
   const text=[v.quality,v.feature,v.description,v.relevance?.mechanism].join(' ');
   const planned={'frame/lattice':'veins','blade/serrated':'edge','panel/cellular':'cell','frame/cellular':'cell'};
   const operation=planned[v.designPlan?.target+'/'+v.designPlan?.operation];
-  const r=wedgeTrait(v)?rules.at(-1):rules.find(([,pattern])=>pattern.test(text.toLowerCase()))||
+  const r=v.relevance?.operation==="tube"?rules.find(([kind])=>kind==="tube"):wedgeTrait(v)?rules.at(-1):rules.find(([,pattern])=>pattern.test(text.toLowerCase()))||
     rules.find(([kind])=>kind===operation);
   if(!r||byType.has(r[0]))continue;
   byType.set(r[0],{key:key(v),chain:[v.feature||v.quality||v.description,v.relevance?.mechanism||r[2],...r.slice(3)]});
@@ -71,7 +71,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
     const station=params.motors[Number(p.lab.part.slice(3))];
     const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,plan?.arms?plan.width*plan.gain:0);
     p.pts=closed(outline);p.lab.section=frame;
-    if(frame==='tube')p.lab.wall=4-2*t;
+    if(frame==='tube'){p.lab.wall=4-2*t;p.lab.nodeRise=5*t}
     mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
     for(const hole of holes){
      const cut={kind:'pen',pts:closed(hole),weight:1,smooth:false,lab:{kind:'opening',trait:null,part:p.lab.part}};

@@ -80,6 +80,11 @@ export function buildAirframe(T, group, paths) {
           // Box spar with closed skins and solid transverse webs at the nodes.
           const w=Math.min(4,Math.max(2,p.lab.wall||3)),voids=sparVoids(q,w);
           slab(q,-9,w,ink,0);slab(q,-9+w,15-2*w,alu,0,voids);slab(q,6-w,w,graphite,0);
+          const rise=Math.min(5,Number(p.lab.nodeRise)||0);
+          if(rise>0)for(const i of [4,8]){
+            const band=[q[i],q[i+1],q[26-i],q[27-i]];
+            slab(band,5.9,rise+.1,alu,Math.min(.35,rise/3));
+          }
           continue;
         }
         if(influence>0&&!cuts.length&&q.length===8){
