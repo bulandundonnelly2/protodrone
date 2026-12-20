@@ -424,3 +424,28 @@ test('Manual landing selection, immersion upper bound and camera clearance',()=>
  p.find(q=>q.lab?.kind==='optic').partScale=3;
  assert(!inspectGenerated(p,'multirotor').ok);
 });
+
+import {jointStudy} from '../lab/landing.mjs';
+import {modelledTrait} from '../lab/studio-review.mjs';
+import {sweepTest} from '../lab/test-lab.mjs';
+import {planView as legPlan} from '../lab/studio-report.mjs';
+test('articulated reference produces four deployed knees and a matching review after save',()=>{
+ for(const architecture of ['X','H'])for(const ambition of [2,4]){
+  const q=jointStudy(['Broad femur and slender tibia joined at the knee']);
+  const model=quadPreview({traits:[q],key:()=>'joint',id:deps.id,settings:{architecture,ambition}});
+  const r=model.at(100);
+  assert(r.ok,r.errors.join());
+  const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+  const legs=landingFittings(paths).filter(f=>f.knees);
+  assert.equal(legs.flatMap(f=>f.knees).length,4);
+  assert.deepEqual(sweepTest(THREE,mesh(paths),paths,8).conflicts,[]);
+  const hull=paths.find(p=>p.skeleton);
+  assert.equal(modelledTrait({key:'joint',translation:'cable guides'},paths).modelTitle,'Jointed landing legs');
+  const svg=legPlan({paths,samples:paths.map(p=>sampleConceptPath(p).map(([x,y])=>[x-450,350-y]))},new Set([hull.id]),{detail:true,gear:true});
+  assert.equal(svg.match(/<circle/g)?.length,8);
+ }
+});
+test('spines alone do not justify a knee or a skid-to-propeller substitution',()=>{
+ assert(!jointStudy(['Grasshopper hind leg with tooth-like projections']));
+ assert(!translations([{feature:'Linear serrated edge',translation:'Retention notches for cable-management guides or skid edges',relevance:{operation:'edge'}}],()=>1).size);
+});

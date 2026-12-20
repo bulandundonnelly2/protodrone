@@ -92,13 +92,21 @@ export function fittings(paths){
    if(d.gear){
     const landing=d.landing||'skids';
     if(landing!=='skids'){
-     const reach={feet:10,extension:31,hinge:44,floats:58,pads:0}[landing];
-     const X=x+sign*reach*(.55+.45*s)*spread;
-     const bottom={feet:-42-5*s,extension:-65-28*s,hinge:-59-22*s,floats:-89-16*s,pads:-41-3*s}[landing];
+     const reach={feet:10,extension:31,hinge:68,floats:58,pads:0}[landing];
+     const X=x+sign*reach*(.55+.45*s)*(landing==='hinge'?1:spread);
+     const bottom={feet:-42-5*s,extension:-65-28*s,hinge:-65-36*s,floats:-89-16*s,pads:-41-3*s}[landing];
      const radius={feet:7,extension:8,hinge:9,floats:25,pads:14}[landing]*(.75+.25*s);
      const fore=y+.04*len,aft=y+.52*len;
      const halfLength=landing==='floats'?(aft-fore)/2+30:radius;
-     out.push({kind:'skid',landing,ids,s,rake,bottom,radius,halfLength,q:[[x,fore],[X,fore],[X,aft],[x,aft]]});
+     const q=[[x,fore],[X,fore],[X,aft],[x,aft]];
+     let knees;
+     if(landing==='hinge'){
+      // The seats stay on the casing, the knee sits wider than the foot.
+      const bend=14+26*s;
+      knees=[-1,1].map((end,i)=>[X+sign*bend,(i?aft:fore)+end*(12+27*s),-30-12*s]);
+      q[1][1]-=10*s;q[2][1]+=10*s;
+     }
+     out.push({kind:'skid',landing,ids,s,rake,bottom,radius,halfLength,q,knees});
      continue;
     }
     const X=x+sign*(hi-lo)*.35*spread*s;

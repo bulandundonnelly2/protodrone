@@ -1,3 +1,4 @@
+import {fittings} from './part-design.mjs';
 import {extent,footprint,pathIds} from './comparison.mjs';
 import {download} from './analysis.mjs';
 import {studies} from './studies.mjs';
@@ -13,16 +14,30 @@ export function credit(ref){
   const link=checkedLink(ref.sourceUrl);
   return [esc(ref.name),esc(ref.artist),esc(ref.license),link&&'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Original source ↗</a>'].filter(Boolean).join(' · ');
 }
-export function planView(data,selected=new Set(),{detail=false,pick=false,box,reveal=false}={}){
+export function planView(data,selected=new Set(),{detail=false,pick=false,box,reveal=false,gear=false}={}){
   const entries=data.paths.map((p,i)=>({p,q:data.samples[i],active:selected.has(p.id)}))
     .filter(v=>v.q.length>1&&(!detail||v.active));
-  const bounds=box||extent(entries.map(e=>e.q));
+  const legs=gear?fittings(data.paths).filter(f=>f.kind==='skid'):[];
+  const point=([x,y])=>[x-450,350-y];
+  const bounds=box||extent([...entries.map(e=>e.q),...legs.map(f=>[...f.q,...(f.knees||[])].map(point))]);
   if(!bounds)return '<p class="pd-noplan">No plan geometry at this setting</p>';
   const {width:w,length:h,left,top}=bounds,pad=Math.max(w,h,1)*.07;
   const view=[left-pad,-top-pad,w+2*pad,h+2*pad].join(' ');
   const d=q=>'M'+q.map(([x,y])=>x.toFixed(2)+','+(-y).toFixed(2)).join('L');
   const fills=[],outlines=[],hits=[],surfaces=new Map();
-  for(const {p,q,active} of entries){
+  const supports=[];
+  for(const f of legs){
+    const c=selected.size?'#c6ff77':'#bacac9';
+    for(const [a,b] of [[0,1],[3,2]]){
+      const knee=f.knees?.[a===0?0:1];
+      const line=f.profiles?.[a===0?0:1]||(knee?[f.q[a],knee,f.q[b]]:[f.q[a],f.q[b]]);
+      supports.push('<path fill="none" stroke="'+c+'" stroke-width="5" d="'+d(line.map(point))+'"/>');
+      for(const [x,y] of knee?[knee,f.q[b]]:[f.q[b]])supports.push('<circle cx="'+(x-450)+'" cy="'+(y-350)+'" r="7" stroke="'+c+'" fill="#203632"/>');
+    }
+    if(!f.landing||f.landing==='floats')supports.push('<path stroke="'+c+'" stroke-width="5" d="'+d(f.q.slice(1,3).map(point))+'"/>');
+  }
+  for(const {p,q,active:selectedPath} of entries){
+    const active=selectedPath&&!gear;
     if(p.surfaceGroup){
       if(!surfaces.has(p.surfaceGroup))surfaces.set(p.surfaceGroup,[]);
       surfaces.get(p.surfaceGroup).push({p,q,active});
@@ -43,7 +58,7 @@ export function planView(data,selected=new Set(),{detail=false,pick=false,box,re
     fills.unshift('<path d="'+d(q)+'Z" fill="'+(group.some(x=>x.active)?'#436134':'#24322f')+'"/>');
   }
   return '<svg class="pd-plan" viewBox="'+view+'" role="img" aria-label="Studio plan with selected curves highlighted" stroke-linecap="round" stroke-linejoin="round">'+
-    fills.join('')+outlines.sort((a,b)=>a.active-b.active).map(a=>a.markup).join('')+hits.join('')+'</svg>';
+    fills.join('')+outlines.sort((a,b)=>a.active-b.active).map(a=>a.markup).join('')+supports.join('')+hits.join('')+'</svg>';
 }
 
 export function testFor(trait){

@@ -80,7 +80,7 @@ export async function preview(canvas,onLost){
     anchors.clear();annotate=null;coords=[];
   }
   function set(paths,detail){
-    changeView(false);
+    changeView(false,false);
     isolated=detail;release();
     buildAirframe(T,model,paths);
     // Rotate an isolated part in the plane for a legible close-up.
@@ -91,24 +91,25 @@ export async function preview(canvas,onLost){
     }
     fit();
   }
-  let forward=false;
-  function changeView(next){
-    if(forward===next)return;
+  let forward=false,underneath=false;
+  function changeView(next,gear=false){
+    if(forward===next&&underneath===gear)return;
+    underneath=gear;
     forward=next;reset();
   }
-  function setStudio(group,selected,detail,tint,assembled,{shifts,warning=false,overlay,region}={}){
-    changeView(group.children.some(m=>m.name==='sculpted_body'&&m.userData.componentBody));
+  function setStudio(group,selected,detail,tint,assembled,{shifts,warning=false,overlay,region,gear=false}={}){
+    changeView(group.children.some(m=>m.name==='sculpted_body'&&m.userData.componentBody),gear);
     isolated=detail;release();
     annotate=overlay;
     group.updateMatrixWorld(true);
     for(const source of group.children){
-      const hit=source.userData.sourceIds?.some(id=>selected.has(id));
+      const hit=source.userData.sourceIds?.some(id=>selected.has(id))&&(!gear||source.name==='component_skid');
       if(!source.isMesh||!visiblePart(source,assembled)||(detail&&!hit))continue;
       const mat=source.material.clone();
       if(selected.size&&tint&&!hit&&source.name.startsWith('bio_')&&mat.emissiveIntensity===.42){
         mat.color.set(0xa6b4b6);mat.emissiveIntensity=0;
       }
-      if(hit&&tint&&source.userData.fitting){
+      if(hit&&tint&&source.userData.fitting&&!gear){
         mat.color.lerp(new T.Color(0xb6f450),.28);
         mat.emissive?.set(0x638d12);mat.emissiveIntensity=.24;
       }else if(hit&&tint){
@@ -153,7 +154,7 @@ export async function preview(canvas,onLost){
     }
     render();
   }
-  function reset(){({yaw,pitch,zoom}=forward?{yaw:2.55,pitch:.61,zoom:1}:defaults);render()}
+  function reset(){({yaw,pitch,zoom}=underneath?{yaw:1.08,pitch:-.26,zoom:1}:forward?{yaw:2.55,pitch:.61,zoom:1}:defaults);render()}
   function orbit(x,y){
     yaw+=x;pitch=Math.max(-1.53,Math.min(1.56,pitch+y));render();
   }

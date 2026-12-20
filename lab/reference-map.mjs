@@ -39,6 +39,9 @@ export function matchOperation(v,rules,wedge){
    (Array.isArray(r?.compatible)&&!r.compatible.includes('multirotor')))return;
  // A material response by itself cannot drive a static component.
  if(/shape[- ]memory|heat[- ]activated|phase (?:change|transition)|thermal actuation|thermochrom/i.test([v.feature,v.description,r?.application].join(' ')))return;
+ // Serrations on an unrelated component cannot justify changing a rotor.
+ const application=[r?.application,v.translation].join(' ');
+ if((!r?.operation||r.operation==='edge')&&/cable[- ]?(?:management|guide|retention|routing)|wire routing|skid (?:edges?|notches)|retention notches/i.test(application)&&!/propeller|rotor blade/i.test(application))return;
  if(wedge)return 'wedges';
  if(r?.operation)return readMapping(r).operation;
  const text=[v.feature,v.description,v.quality,r?.mechanism,v.why].join(' ').toLowerCase();

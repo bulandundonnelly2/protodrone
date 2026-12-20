@@ -1,3 +1,4 @@
+import {fittings} from './part-design.mjs';
 import {balance,frameStock,sweepTest} from './test-lab.mjs';
 
 const styles=`
@@ -92,6 +93,13 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
   for(const p of s.paths)if(p.lab?.kind!=='sweep'){
    const linked=p.inspirationKeys?.length||p.savedFrom||p.savedGear;
    svg.append(shape({...p,weight:linked?3:2},red.has(p.id)?'#ff746f':linked?'#beff78':'#95ada6'));
+  }
+  for(const f of fittings(s.paths))if(f.knees){
+   const stroke=red.has(s.paths.find(p=>p.skeleton)?.id)?'#ff746f':'#beff78';
+   f.knees.forEach(([cx,cy],i)=>{
+    const points=[f.q[i?3:0],[cx,cy],f.q[i?2:1]].map(q=>q.slice(0,2).join(',')).join(' ');
+    svg.append(el('polyline',{points,stroke,fill:'none','stroke-width':4}),el('circle',{cx,cy,r:6,stroke,fill:'#203632'}));
+   });
   }
   s.disks.forEach((d,i)=>{
    const alert=s.hits.some(h=>h.motor===d.key||h.other===d.key),warn=s.margin.some(h=>h.motor===d.key||h.other===d.key);

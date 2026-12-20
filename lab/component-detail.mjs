@@ -415,7 +415,7 @@ export function buildComponents(T,group,paths,parts){
     }
     if(fitted)for(const s of set)if(s.mesh)symbols.add(s.mesh);
   }
-  for(const {kind,ids,q,s,rake,profiles,landing,bottom,radius,halfLength} of fittings(paths)){
+  for(const {kind,ids,q,s,rake,profiles,knees,landing,bottom,radius,halfLength} of fittings(paths)){
     const first=out.length,tool=tools(T,out,ids,kind),xy=q.map(([x,y])=>[x-450,350-y]);
     const v=(i,z)=>new T.Vector3(...xy[i],z);
     if(kind==='mount'){
@@ -428,10 +428,21 @@ export function buildComponents(T,group,paths,parts){
         const a=v(i,-21),b=v(j,bottom+(floating?radius:4));
         tool.band(-29,8,7,graphite,9,18,.4,a.x,a.y);
         if(landing==='hinge'){
-          const hub=a.clone();hub.z=-31;
-          tool.put(new T.CylinderGeometry(7,7,18,24).translate(hub.x,hub.y,hub.z),alu);
-          tool.put(new T.CylinderGeometry(3,3,20,16).translate(hub.x,hub.y,hub.z),lime);
-          strut(hub,b,4.5,slate);
+          const [kx,ky,kz]=knees[i===0?0:1],knee=new T.Vector3(kx-450,350-ky,kz);
+          const link=(start,end,r0,r1,color)=>{
+            const axis=end.clone().sub(start),mid=start.clone().lerp(end,.5);
+            const rot=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.clone().normalize());
+            tool.put(new T.CylinderGeometry(r1,r0,start.distanceTo(end),16).applyQuaternion(rot).translate(mid.x,mid.y,mid.z),color);
+          };
+          const root=a.clone();root.z=-29;
+          const shoulder=root.clone().lerp(knee,.32);
+          link(root,shoulder,7,9+4*s,slate);
+          link(shoulder,knee,9+4*s,6,slate);
+          link(knee,b,4.4,3.1,alu);
+          const pin=root.clone().sub(knee).cross(b.clone().sub(knee)).normalize();
+          const axle=u=>knee.clone().addScaledVector(pin,u);
+          link(axle(-7),axle(7),9,9,graphite);
+          link(axle(-8),axle(8),4,4,lime);
         }else if(landing==='extension'){
           const joint=a.clone().lerp(b,.38);
           strut(a,joint,6,slate);strut(joint,b,4,alu);

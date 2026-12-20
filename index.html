@@ -1191,7 +1191,12 @@ function drawSupport(layer,f,warning=false){
   return;
  }
  for(const [a,b] of [[0,1],[3,2]]){
-  layer.append(el('line',{...style,x1:q[a][0],y1:q[a][1],x2:q[b][0],y2:q[b][1],'stroke-width':4}));
+  if(f.knees){
+   const [x,y]=f.knees[a===0?0:1];
+   layer.append(el('line',{...style,x1:q[a][0],y1:q[a][1],x2:x,y2:y,'stroke-width':10}),
+    el('line',{...style,x1:x,y1:y,x2:q[b][0],y2:q[b][1],'stroke-width':4}),
+    el('circle',{...style,cx:x,cy:y,r:9}));
+  }else layer.append(el('line',{...style,x1:q[a][0],y1:q[a][1],x2:q[b][0],y2:q[b][1],'stroke-width':4}));
   if(landing==='hinge'||landing==='extension')layer.append(el('circle',{...style,cx:q[a][0],cy:q[a][1],r:7}));
   if(landing!=='floats')layer.append(el('circle',{...style,cx:q[b][0],cy:q[b][1],r:radius}));
  }

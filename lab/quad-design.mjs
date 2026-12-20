@@ -68,7 +68,8 @@ export function quadPreview({traits,key,id,settings,style,controls}){
   if(t&&links.has('cell'))values.honeycomb=5-1.4*t;
   const frame=t&&[...links.keys()].find(k=>['tube','veins','cell','ladder','graded','arch'].includes(k))||'solid';
   const sweep=shape?.controls?.find(c=>c.target==='sweep');
-  const profile=links.get(frame)?.profile||{};
+  const profile=plan?.kind==='hinge'&&plan.arms&&frame==='solid'
+   ?{femur:plan.gain}:links.get(frame)?.profile||{};
   const bias=profile.curvature||0;
   const nativeBend=frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
   const route=plan?.arms?variant(t):"reference",width=plan?.arms?plan.width*plan.gain:0;

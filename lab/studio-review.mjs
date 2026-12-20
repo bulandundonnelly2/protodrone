@@ -28,6 +28,18 @@ export function unlinkedReference(candidates,refs){
  return source?{referenceId:source.referenceId,quality:'Baseline only',feature:'No reference geometry applied',translation:'This design has no visible parts linked to this reference. A frame-only sketch, a manual override or later edits can leave it unlinked. Preview a supported change or return to the Studio.'}:
   {quality:'Studio design',feature:'Studio design',translation:'Inspect the accepted design in the plan or 3D view.'};
 }
+// Prefer the geometry that survived generation over the earlier AI hypothesis.
+export function modelledTrait(t,paths){
+ const hull=paths.find(p=>p.skeleton);
+ const row=hull?.designRationale?.find(r=>!r.secondary&&r.key===t.key);
+ if(!row?.chain||!paths.some(p=>p.inspirationKeys?.includes(t.key)))return t;
+ const [, , ,component,change]=row.chain;
+ if(!component||!change)return t;
+ const landing=component==='Landing gear',joint=landing&&hull.partDesign?.landing==='hinge';
+ const title=joint?'Jointed landing legs':component;
+ const translation=joint?'Thick upper links taper to four knee pivots. Slender lower struts angle back to the feet. Only the deployed shape is modelled.':change+'.';
+ return {...t,modelComponent:component,modelTitle:title,translation};
+}
 export function studioReview(study,{studio,redraw,fill}){
   const source=section('pd-source pd-own-source',`
     <img id="pdOwnPhoto" alt="">
@@ -87,7 +99,7 @@ export function studioReview(study,{studio,redraw,fill}){
   const accepted=version(100);
   const gallery=library.querySelector('.pd-traits');
   // The review describes the accepted design, not the AI's candidate list.
-  const candidates=study.traits.slice();
+  const candidates=study.traits.map(t=>modelledTrait(t,accepted.paths));
   const neutral=unlinkedReference(candidates,study.refs);
   function wedgeLinked(t){
     return accepted.paths.some(p=>p.spatial?.profile==='wedge'&&p.inspirationKeys?.includes(t.key));
@@ -117,7 +129,7 @@ export function studioReview(study,{studio,redraw,fill}){
       const item=study.refs.get(t.referenceId),n=[...pathIds(t)].filter(id=>accepted.paths.some(p=>p.id===id)&&(!accepted.group?.children.length||accepted.solidIds.has(id))).length;
       const b=document.createElement('button');b.className='pd-trait';
       b.innerHTML=(item?.image?'<img src="'+esc(item.image)+'" alt="">':'')+
-        '<span><strong>'+esc(t.quality)+'</strong><small>'+esc(item?nameOf(item):'Sketch')+' · '+countPaths(n)+'</small></span>';
+        '<span><strong>'+esc(t.modelTitle||t.quality)+'</strong><small>'+esc(item?nameOf(item):'Sketch')+' · '+countPaths(n)+'</small></span>';
       b.title=[t.quality,t.feature].filter(Boolean).join(' · ');
       b.onclick=()=>{choose(t);if(matchMedia('(max-width:740px)').matches)source.scrollIntoView({block:'start'})};
       press(b,t===trait);gallery.append(b);
@@ -152,7 +164,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('OwnName').classList.toggle('long',t.key&&nameOf(ref).length>18);
     $('OwnLatin').textContent=ref?.scientific&&ref.scientific!==nameOf(ref)?ref.scientific:'';
     $('OwnPoint').lastElementChild.textContent=featureTitle(t);
-    $('OwnTitle').textContent=finishIntent(t)?t.quality:t.feature||t.quality;
+    $('OwnTitle').textContent=t.modelTitle||(finishIntent(t)?t.quality:t.feature||t.quality);
     $('OwnFeature').textContent=t.feature||t.notes?.observation||'Inspect the source before linking a feature.';
     $('OwnProposal').textContent=accepted.paths.some(p=>p.lab?.section==='tube'&&p.inspirationKeys?.includes(t.key))?'Four hollow arms with internal diaphragms. The raised bands mark the nodes. Compare mass and deflection under the same load.':wedgeLinked(t)?'Raised wedges follow the editable surfaces. Acoustic performance is unverified.':t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
     $('Connect').hidden=!t.key;
@@ -165,20 +177,21 @@ export function studioReview(study,{studio,redraw,fill}){
     const target=base?0:percent;
     const view=version(target),ids=pathIds(trait);
     activeView=view;
+    const gear=trait.modelComponent==='Landing gear';
     const matched=view.paths.filter(p=>ids.has(p.id)),solids=matched.filter(p=>view.solidIds.has(p.id));
     detail=detail&&matched.length>0;
     const canOrbit=!lost&&!!viewer&&!!view.group?.children.length;
     const two=showPlan||!canOrbit||(detail&&!solids.length);
     const finish=finishIntent(trait),highlighted=!finish&&(tint||detail);
-    partsButton.hidden=two||!hasParts(view.group);
+    partsButton.hidden=two||gear||!hasParts(view.group);
     press(partsButton,components);
     if(two){
       viewer?.release();
-      $('Blueprint').innerHTML=planView(view,highlighted?ids:new Set(),{detail});
+      $('Blueprint').innerHTML=planView(view,highlighted?ids:new Set(),{detail,gear});
     }else {
       const feature=String(trait.feature||'').toLowerCase(),end=/teardrop|torso/.test(feature)?'rear':/bill|beak|nose/.test(feature)?'nose':null;
       const regionIds=new Set(matched.filter(p=>p.lab?.kind==='hull'||p.surfaceRole==='body').map(p=>p.id));
-      viewer.setStudio(view.group,ids,detail,highlighted,components,{region:!finish&&end&&regionIds.size?{end,ids:regionIds}:null});
+      viewer.setStudio(view.group,ids,detail,highlighted,components||gear,{gear,region:!finish&&end&&regionIds.size?{end,ids:regionIds}:null});
     }
     $('Model').hidden=two;$('Blueprint').hidden=!two;
     document.querySelector('.pd-zoom').hidden=two;
@@ -194,7 +207,7 @@ export function studioReview(study,{studio,redraw,fill}){
     press($('Tint'),highlighted&&matched.length>0);
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
-    const summary=matched.length?countPaths(matched.length)+' linked'+(view.group?' · '+solids.length+' in model':''):
+    const summary=gear&&matched.length?'Landing gear · '+(base?'baseline':'inspect underneath'):matched.length?countPaths(matched.length)+' linked'+(view.group?' · '+solids.length+' in model':''):
       ids.size?'Feature absent in preview':ref?.image?'Baseline only':'Accepted design';
     $('Caption').textContent=status+' · '+summary;
     $('Influence').value=target;$('Percent').textContent=target+'%';
@@ -328,7 +341,9 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Influence').onchange=flush;
     const linked=t=>pathIds(t).size;
     const solid=t=>[...pathIds(t)].some(id=>accepted.solidIds.has(id));
-    const focus=study.traits.find(t=>t.key===study.lensKey&&linked(t))||
+    const focus=study.traits.find(t=>t.modelComponent&&t.key===study.lensKey&&solid(t))||
+      study.traits.find(t=>t.modelComponent&&solid(t))||
+      study.traits.find(t=>t.key===study.lensKey&&linked(t))||
       study.traits.find(solid)||study.traits.find(linked)||study.traits[0]||neutral;
     cards();choose(focus);
     // The Studio may still be visible during the hash change. Wait for the

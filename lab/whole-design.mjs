@@ -2,6 +2,7 @@
 // Arm bow and midspan width in mm, tail extension and shoulder change in mm,
 // lid corner setback, optional blade, mounting flange and skid profiles.
 const studies={
+ hinge:[-38,0,19,7,12,null,'faceted',null],
  graded:[-9,-1,28,-3,10,null,'broad','slender'],
  arch:[26,4,9,8,17,null,'arched','arched'],
  ladder:[-8,13,5,8,13,null,'segmented','broad'],
@@ -17,6 +18,7 @@ const studies={
  wedges:[18,-3,4,7,11,null,'faceted','rounded']
 };
 const reviews={
+ hinge:['Pivot locks and bearing strength remain unverified.','Check the loaded stance and test joint loads on an inert fixture.'],
  graded:['Narrow spans may twist under motor torque.','Compare twist and displacement at equal arm mass.'],
  arch:['Bowed members can add bending and mass.','Compare deflection under the same thrust and support conditions.'],
  ladder:['Slotted rails can twist under offset loads.','Compare torsional stiffness and material volume against the solid arm.'],
