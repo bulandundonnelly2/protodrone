@@ -39,6 +39,7 @@ export function buildAirframe(T, group, paths) {
     return put(g,c,0,0,z+b);
   }
   const reinforced=paths.some(p=>p.lab?.kind==="stiffener");
+  const motorFeet=!paths.some(p=>p.skeleton&&p.partDesign?.landing&&p.partDesign.landing!=='skids');
   const openings=paths.filter(p=>p.lab?.kind==='opening');
   const used=new Set();
   for(const p of paths){
@@ -68,7 +69,7 @@ export function buildAirframe(T, group, paths) {
     if(label==='shaft' && q.length===2){
       const s=Math.max(.1,Math.min(3,Math.abs(q[0][0]-x)/19));
       const band=(z,r,h,c,r2=r,n,metal)=>cyl(x,y,z,r*s,h,c,r2*s,n,metal);
-      motor(band,t=>cyl(x+17*s*Math.cos(t),y+17*s*Math.sin(t),17,1.3*s,10,ink,1.3*s,6));
+      motor(band,t=>cyl(x+17*s*Math.cos(t),y+17*s*Math.sin(t),17,1.3*s,10,ink,1.3*s,6),motorFeet);
     }
     if(label==='arm'||label==='deck'){
       const cuts=acceptedHoles(p,openings).map(({path,poly})=>{

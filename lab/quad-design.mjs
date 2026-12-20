@@ -9,7 +9,9 @@ import {surfaceKind} from './surface-study.mjs';
 import {skeleton,armSection} from './quad-layout.mjs';
 import {inspectGenerated} from './parametric-adaptation.mjs';
 
+import {landingRules,landingChoice} from './landing.mjs';
 const rules=[
+ ...landingRules,
  ['nose',/bill|beak|rostrum|fusiform|streamlined snout/, 'Smooth entry','Gradual area change','Fuselage','Extend and taper the nose stations','Potential reduction in pressure drag'],
  ['veins',/venation|wing veins?|branching veins?|vein network/, 'Support a membrane','Triangulated load paths','Frame arms','Branch spars around triangular voids and tie each side together','Potential mass saving at a given stiffness'],
  ['cell',/honeycomb|hexagonal cells?|hexagonal lattice/, 'Enclose space with shared walls','Cellular webs','Deck and arms','Cut a hexagonal grid and retain load paths','Potential improvement in stiffness per gram'],
@@ -39,6 +41,9 @@ export function translations(traits,key){
 }
 export function quadPreview({traits,key,id,settings,style,controls}){
  const form='multirotor',ids=new Map(),links=translations(traits,key);
+ const landing=landingChoice(links,settings.landing);
+ const manualGear=!!landingChoice(links).ref&&!landing.ref;
+ for(const [k,v] of links)if((k==='impact'||landingRules.some(([name])=>name===k))&&v!==landing.ref)links.delete(k);
  const level=()=>Math.min(4,Math.max(1,Math.round(controls?.ambition??settings.ambition??2)));
  const whole=()=>controls?.ambition!=null||settings.ambition!=null;
  const planFor=t=>whole()?programme(links,level(),t,contours.overrides||[],settings.variant):null;
@@ -98,7 +103,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
      p.morphology={kind:'arched',cue:'whorl',strength:t,depth:.7,keys:[ref.key]};mark(p,ref);
     }
     p.skeleton={...params,guard:!!(settings.guard||t&&links.has('guard'))};
-    p.partDesign={family:'slender',gear:true,amount:.55};
+    p.partDesign={family:'slender',gear:true,amount:.55,...(!landing.ref&&landing.type!=='skids'?{landing:landing.type}:{})};
    }
    if(k==='shaft'){
     p.lab.spin=params.motors[Number(p.lab.assembly.slice(5))-1].spin;
@@ -164,8 +169,8 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  }
  function realised(paths){
   return [...links.entries()].filter(([kind,v])=>paths.some(p=>
-   p.inspirationKeys?.includes(v.key)&&({arch:p.lab?.section==='arch',graded:p.lab?.section==='graded',ladder:p.lab?.section==='ladder',veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
-   shell:p.morphology?.cue==='whorl',wave:!links.has('edge')&&p.lab?.kind==='blade',impact:!!p.flexure,guard:p.lab?.guard,cell:p.lab?.kind==='opening',edge:p.lab?.kind==='blade'&&p.lab.trait==='owl',nose:p.lab?.kind==='hull'&&p.lab.trait==='kingfisher'})[kind])).map(([,v])=>v);
+   p.inspirationKeys?.includes(v.key)&&(p.partDesign?.landing===kind||({arch:p.lab?.section==='arch',graded:p.lab?.section==='graded',ladder:p.lab?.section==='ladder',veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
+   shell:p.morphology?.cue==='whorl',wave:!links.has('edge')&&p.lab?.kind==='blade',impact:!!p.flexure,guard:p.lab?.guard,cell:p.lab?.kind==='opening',edge:p.lab?.kind==='blade'&&p.lab.trait==='owl',nose:p.lab?.kind==='hull'&&p.lab.trait==='kingfisher'})[kind]))).map(([,v])=>v);
  }
  const inner={baseline,target:'quad',at(strength){
   const t=Math.max(0,Math.min(1,strength/100)),base=make(t),shape=contours.style();
@@ -189,6 +194,13 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const fitted=designParts({paths,ok:true,difference:{added:[],changed:[]}},shape,t,options,form,inspectGenerated);
    paths=fitted.paths;
   }
+  const casing=paths.find(p=>p.skeleton);
+  if(casing&&landing.type!=='skids'&&(t||!landing.ref)){
+   const amount=landing.ref?.profile?.breadth??0;
+   casing.partDesign={...casing.partDesign,landing:landing.type,gear:true,
+    ...(landing.ref?{amount:.25+t*(.6+.15*amount)}:{})};
+   if(landing.ref)mark(casing,landing.ref);
+  }
   const old=new Map(baseline.map(p=>[p.id,p])),changed=[],added=[];
   for(const p of paths){
    const origin=old.get(p.id);
@@ -206,7 +218,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
   return {...inspectGenerated(paths,form),paths,mode:meaningful?'creative':'study',label:labels.join(' · ')||(h?'H':'X')+' quadcopter',studyReason:params.corrections.join(' '),difference:{changed,added,meaningful}};
  }};
  const preview=wedgePreview(inner,eligible.filter(v=>links.get("wedges")?.key===key(v)),form,key,id,inspectGenerated);
- return {...preview,links,params,get compareFrames(){return !!planFor(1)?.gain},at(strength){
+ return {...preview,links,params,manualGear,get compareFrames(){return !!planFor(1)?.gain},at(strength){
   const result=preview.at(strength);
   const hull=result.paths.find(p=>p.skeleton);
   if(hull){

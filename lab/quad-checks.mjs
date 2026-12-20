@@ -90,14 +90,28 @@ export function quadChecks(paths,cuts,checks,input={}){
  if(skids.length!==2||skids.some(s=>[s.q[0],s.q[3]].some(([x,y])=>!inside([x-450,350-y],body))))
   fail('Both landing supports must remain on the casing.',hull);
  const stance=skids.length===2?Math.abs(skids[0].q[1][0]-skids[1].q[1][0]):null;
+ const landing=skids[0]?.landing||'skids';
+ // Allow 2 mm beneath the -30 mm housing and use the largest lens ring.
+ const optic=paths.find(p=>p.lab?.kind==='optic');
+ const lensScale=Math.min(3,Math.max(.1,Number(optic?.partScale)||1));
+ const landingDepth=skids[0]?.bottom==null?null:-skids[0].bottom;
+ const cameraMargin=landingDepth==null||!optic?null:landingDepth-Math.max(32,13+13*lensScale);
+ if(cameraMargin!=null&&cameraMargin<=0)
+  failures.push({reason:'Camera extends below the support plane.',ids:[optic.id,hull.id],fitting:'skid'});
+ // A fresh-water upper bound at full immersion (1 g/cm³), ignoring leaks.
+ const displacement=landing==='floats'?skids.reduce((n,f)=>n+4*Math.PI*f.radius**2*f.halfLength/3000,0):null;
+ if(displacement!=null&&input.mass>=displacement)
+  failures.push({reason:'Entered mass meets or exceeds full float displacement. No buoyancy reserve.',ids:[hull.id],fitting:'skid'});
+ if(landing!=='skids'&&stance!=null&&stance<=2*skids[0].radius)
+  failures.push({reason:'Landing supports overlap. Increase their spacing.',ids:[hull.id],fitting:'skid'});
  // Conservative flat-ground screen between skid supports, excluding upturned toes.
  let supportMargin=null;
- if(stance&&Number.isFinite(input.x)&&Number.isFinite(input.y)){
-  const contact=skids.map(({q})=>[.19,.8].map(t=>[q[1][0]-450,350-q[1][1]-t*(q[2][1]-q[1][1])]));
+ if(landing!=='floats'&&stance&&Number.isFinite(input.x)&&Number.isFinite(input.y)){
+  const contact=skids.map(({q})=>(landing==='skids'?[.19,.8]:[0,1]).map(t=>[q[1][0]-450,350-q[1][1]-t*(q[2][1]-q[1][1])]));
   const xs=contact.map(q=>q[0][0]);
   supportMargin=Math.min(input.x-Math.min(...xs),Math.max(...xs)-input.x,
    ...contact.flatMap(([a,b])=>[a[1]-input.y,input.y-b[1]]));
-  if(supportMargin<=0)failures.push({reason:'Loaded CG falls outside the conservative skid support region. Review landing stance or mass placement.',ids:[hull.id],fitting:'skid'});
+  if(supportMargin<=0)failures.push({reason:'Loaded CG falls outside the conservative skid support region or foot contacts. Review landing stance or mass placement.',ids:[hull.id],fitting:'skid'});
  }
  const bladeArea=paths.filter(p=>p.lab?.kind==='blade').reduce((sum,p)=>sum+area(openPoints(p)),0);
  const shellLength=Math.max(...body.map(q=>q[1]))-Math.min(...body.map(q=>q[1]));
@@ -138,5 +152,5 @@ export function quadChecks(paths,cuts,checks,input={}){
  const stock=input.density>0?volume*input.density/1000:null;
  if(stock>0&&input.mass>0&&stock>=input.mass)fail('Nominal frame stock alone meets or exceeds total mass. Review density and mass.',...arms);
  if(input.allowable>0&&stress>input.allowable)fail('Nominal arm bending stress exceeds the entered allowable.',...arms);
- checks.quad={architecture:h?'H':'X',supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
+ checks.quad={landing,cameraMargin,displacement,architecture:h?'H':'X',supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
 }

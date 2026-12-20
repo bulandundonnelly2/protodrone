@@ -1,3 +1,4 @@
+import {gearNames} from './landing.mjs';
 import {conceptSurfaces} from './physical-plausibility.mjs';
 
 // dimensionless blade sweep, chord adjustment, mount lobes, fin rake, skid spread
@@ -7,7 +8,7 @@ const profiles={
  broad:[.03,.42,5,.12,1.3],swept:[.14,-.14,3,.61,.92],
  segmented:[.08,.06,8,.39,.86]
 };
-export const validDesign=d=>!!d&&Object.hasOwn(profiles,d.family)&&(!d.mountFamily||Object.hasOwn(profiles,d.mountFamily))&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=1;
+export const validDesign=d=>!!d&&(!d.landing||Object.hasOwn(gearNames,d.landing))&&Object.hasOwn(profiles,d.family)&&(!d.mountFamily||Object.hasOwn(profiles,d.mountFamily))&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=1;
 export function bladePoint(u,v,w,d){
  if(!d?.prop||!validDesign(d))return [u,v,w];
  const [bend,width]=profiles[d.family],s=d.amount;
@@ -49,7 +50,7 @@ export function designParts(result,style,amount,options,form,inspect){
   }
   if(prop)applied.add('propellers');
   if(mount)applied.add('motor mounts');
-  if(gear)applied.add('landing skids');
+  if(gear)applied.add('landing supports');
   if(fin)applied.add('wingtip stabilisers');
   changed.add(p.id);
   return {...p,pts,partDesign:d,inspirationKeys:[...new Set([...(p.inspirationKeys||[]),style.key])],provenanceVersion:2};
@@ -89,6 +90,17 @@ export function fittings(paths){
    const len=ys[1]-ys[0],y=ys[0]+.22*len;
    if(len<10)continue;
    if(d.gear){
+    const landing=d.landing||'skids';
+    if(landing!=='skids'){
+     const reach={feet:10,extension:31,hinge:44,floats:58,pads:0}[landing];
+     const X=x+sign*reach*(.55+.45*s)*spread;
+     const bottom={feet:-42-5*s,extension:-65-28*s,hinge:-59-22*s,floats:-89-16*s,pads:-41-3*s}[landing];
+     const radius={feet:7,extension:8,hinge:9,floats:25,pads:14}[landing]*(.75+.25*s);
+     const fore=y+.04*len,aft=y+.52*len;
+     const halfLength=landing==='floats'?(aft-fore)/2+30:radius;
+     out.push({kind:'skid',landing,ids,s,rake,bottom,radius,halfLength,q:[[x,fore],[X,fore],[X,aft],[x,aft]]});
+     continue;
+    }
     const X=x+sign*(hi-lo)*.35*spread*s;
     out.push({kind:'skid',ids,s,flexure:p.flexure||0,q:[[x,y],[X,y-.16*len],[X,y+.72*len],[x,y+.56*len]],rake});
    }else{

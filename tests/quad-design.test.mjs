@@ -383,3 +383,44 @@ test('H-frame review catches a severed joint, missing bridge, reversed motor and
  assert(inspect(paths).checks.failures.some(f=>f.ids.includes(bridge.id)&&f.reason.includes('crossmember')));
  assert(!design([],{architecture:'H',batteryHeight:35}).at(0).ok);
 });
+
+import {gearNames} from '../lab/landing.mjs';
+test('Landing features drive real supports, sketch contacts and resettable geometry on X and H',()=>{
+ const features={feet:'padded toes',extension:'stilt-like legs',hinge:'folding limbs',floats:'buoyant air sacs',pads:'broad soles',skids:'impact attenuation'};
+ const draw=new Function('el',block('function drawSupport(','function drawWarnings(')+'return drawSupport')((tag,props)=>({tag,...props}));
+ for(const architecture of ['X','H'])for(const [landing,feature] of Object.entries(features)){
+  const model=design([feature],{architecture,ambition:4});
+  assert.equal(model.at(0).checks.quad.landing,'skids');
+  const r=model.at(100);
+  assert(r.ok,r.errors.join());
+  assert.equal(r.checks.quad.landing,landing);
+  const paths=validate(JSON.parse(JSON.stringify(r.paths))),hull=paths.find(p=>p.skeleton);
+  assert(hull.inspirationKeys.includes(feature));
+  assert(hull.designRationale.some(row=>row.chain[3]==='Landing gear'));
+  const supports=landingFittings(paths);
+  const marks=[];
+  supports.filter(f=>f.kind==='skid').forEach(f=>draw({append:mark=>marks.push(mark)},f));
+  assert(marks.some(m=>m.tag===(landing==='floats'?'ellipse':landing==='skids'?'polyline':'circle')));
+  const g=mesh(paths),feet=g.children.filter(m=>m.name==='component_skid');
+  assert(feet.length>=6);
+  const low=ms=>Math.min(...ms.map(m=>new THREE.Box3().setFromObject(m).min.z));
+  assert(low(feet)<low(g.children.filter(m=>!feet.includes(m))),landing);
+  const base=comparison(paths).at(0).find(p=>p.skeleton);
+  assert(!base.partDesign.landing);
+ }
+});
+import {fittings as landingFittings} from '../lab/part-design.mjs';
+test('Manual landing selection, immersion upper bound and camera clearance',()=>{
+ for(const landing of Object.keys(gearNames)){
+  const r=design(['wing veins'],{landing,ambition:4}).at(100);
+  assert(r.ok);assert.equal(r.checks.quad.landing,landing);
+ }
+ const r=design(['buoyant air sacs'],{ambition:2}).at(100);
+ assert(r.checks.quad.displacement>0);
+ const check=inspectGenerated(r.paths,'multirotor',{mass:r.checks.quad.displacement,x:0,y:0});
+ assert.equal(check.checks.quad.supportMargin,null);
+ assert(check.errors.some(e=>e.includes('buoyancy reserve')));
+ const p=design(['padded toes'],{ambition:2}).at(100).paths;
+ p.find(q=>q.lab?.kind==='optic').partScale=3;
+ assert(!inspectGenerated(p,'multirotor').ok);
+});

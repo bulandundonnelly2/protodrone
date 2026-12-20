@@ -210,6 +210,9 @@
 <option value="X">X-frame</option><option value="H">H-frame</option><option value="auto">AI recommended</option>
 </select>
 <p id="frameAdvice" class="muted" aria-live="polite"></p>
+<label for="qLanding">Landing gear</label>
+<select id="qLanding" style="width:100%" aria-describedby="gearAdvice"><option value="auto">From selected features</option></select>
+<p id="gearAdvice" class="muted" aria-live="polite">Select a landing feature or choose the support type yourself. Fixed skids are the default.</p>
 <div style="margin:12px 0;border-block:1px solid #37514c;padding:12px 0">
 <label for="ambition">Design ambition</label>
 <output id="ambitionName" for="ambition" style="display:block;color:#bcfa80;font-weight:700">Balanced</output>
@@ -304,6 +307,7 @@ import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from './lab/drone-configurations.mjs';
 import {inspectGenerated,structuralPreview,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
 import {quadPreview,translations,recommendFrame} from './lab/quad-design.mjs';
+import {gearNames,gearNotes} from './lab/landing.mjs';
 import {designParts,fittings,validDesign} from './lab/part-design.mjs';
 import {conceptSurfaces,pusherSweep,sampleMorphologyCurve} from './lab/physical-plausibility.mjs';
 import {planSketch,cancelSketchPlan} from './lab/sketch-planning.mjs';
@@ -676,7 +680,8 @@ $('pinQualities').onclick=()=>{let map=new Map(pinned.map(q=>[(q.referenceId||q.
 $('clearBank').onclick=()=>{pinned=[];pinnedVisual=[];seq++;clearAI();drawBank()};
 function resetQualities(){qualityData=[];chosenQuality.clear();visualData=[];chosenVisual.clear();referenceTopic='';referenceId='';$('visualQualityList').textContent='Analyse a photograph to discover its visual character.';$('qualityList').replaceChildren();$('sketchReason').classList.add('hidden');syncQualityButtons()}
 function currentConfiguration(){return 'multirotor'}
-const quadFields=['qDiameter','qWidth','qSpacing','qClearance','qWeb','qBW','qBL','qBH','qGuard','qFrame'];
+const quadFields=['qDiameter','qWidth','qSpacing','qClearance','qWeb','qBW','qBL','qBH','qGuard','qFrame','qLanding'];
+for(const [key,name] of Object.entries(gearNames))$('qLanding').add(new Option(name,key));
 function frameSelection(){
  const choice=$('qFrame').value;
  const suggestion=choice==='auto'?recommendFrame([...selectedQualities(),...selectedVisual()],inquiryObjective()):null;
@@ -687,10 +692,18 @@ function frameSelection(){
 }
 function quadSettings(){
  const [diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight]=quadFields.map(k=>Number($(k).value));
- return {architecture:frameSelection(),diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight,guard:$('qGuard').checked};
+ return {architecture:frameSelection(),landing:$('qLanding').value,diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight,guard:$('qGuard').checked};
 }
 function syncConfiguration(){frameSelection();for(const k of quadFields)$(k).disabled=generationRun!==null}
 for(const k of quadFields)$(k).onchange=()=>{seq++;clearAI();syncQualityButtons();$('status').textContent='Setup changed · generate a new sketch to use these dimensions.'};
+$('qLanding').onchange=()=>{
+ const landing=$('qLanding').value;
+ $('gearAdvice').textContent=gearNotes[landing]||'Select a landing feature or choose the support type yourself. Fixed skids are the default.';
+ if(visualPreview?.component?.target==='quad'){
+  visualPreview.component.landing=landing;
+  refreshVisualPreview();
+ }else $('status').textContent='Landing gear changed for the next sketch.';
+};
 $('qFrame').onchange=()=>{
  const architecture=frameSelection();
  if(visualPreview?.component?.target==='quad'){
@@ -803,7 +816,7 @@ function droneScaffold(type){
 
 
 function canAcceptPreview(v,list,comparison,allowDraft=false){
- if(!v?.physics||!list.length||comparison==='baseline'||v.creative&&!v.frameOnly&&v.physics.mode==='study')return false;
+ if(!v?.physics||!list.length||comparison==='baseline'||v.creative&&!v.frameOnly&&!v.manualGear&&v.physics.mode==='study')return false;
  try{projectGeometry(list)}catch(e){v.acceptanceError=e.message;return false}v.acceptanceError='';
  if(allowDraft&&v.creative&&!v.physics.ok&&list.some(p=>p.skeleton))return true;
  return v.physics.ok&&inspectGenerated(list,v.form,hoverInput()).ok;
@@ -839,7 +852,12 @@ function showConstraints(report,form){
  if(checks.quad){
   const {wall,yaw,area,motors}=checks.quad;
   row('Layout',checks.quad.architecture+'-frame · '+motors.length+' axes · '+Math.round(area/100)+' cm² arm plan area');
-  row('CG to skid support limit',checks.quad.supportMargin==null?'Unverified · enter CG coordinates':checks.quad.supportMargin.toFixed(1)+' mm · flat ground estimate');
+  const gear=checks.quad.landing;
+  row('Landing gear',gearNames[gear]+' · '+gearNotes[gear]);
+  if(gear!=='floats')metric('Nominal camera clearance',checks.quad.cameraMargin);
+  if(checks.quad.displacement!=null){
+   row('Full displacement',checks.quad.displacement.toFixed(0)+' g maximum in fresh water · no reserve at this mass');
+  }else row('CG to support limit',checks.quad.supportMargin==null?'Unverified · enter CG coordinates':checks.quad.supportMargin.toFixed(1)+' mm · flat ground estimate');
   if(checks.quad.originalArea>0)row('Arm plan area vs baseline',((area/checks.quad.originalArea-1)*100).toFixed(1)+'% · excludes rails and hardware');
   if(wall!==null)metric('Minimum web',wall);
   const {stock,stress,deflection}=checks.quad;
@@ -874,7 +892,7 @@ function partControls(base,form,style,key){
  box.hidden=false;targets.replaceChildren();family.value='';
  family.options[0].textContent=style?.family?'Reference · '+style.family:'Choose a shape';
  const options={},has=role=>base.some(p=>p.surfaceRole===role),drive=base.some(p=>p.visualRole==='hub'||p.partType==='pusher');
- for(const [name,label,available] of [['fuselage','Fuselage',has('body')],['frame arms','Frame arms',has('frame')],['wings','Wings',has('shell')&&form!=='enclosed'],['enclosure','Enclosure',form==='enclosed'],['prop','Propellers',drive],['mount','Motor mounts',drive],['fin','Wingtip stabilisers',form==='swept'],['gear','Landing skids',has('body')]]){
+ for(const [name,label,available] of [['fuselage','Fuselage',has('body')],['frame arms','Frame arms',has('frame')],['wings','Wings',has('shell')&&form!=='enclosed'],['enclosure','Enclosure',form==='enclosed'],['prop','Propellers',drive],['mount','Motor mounts',drive],['fin','Wingtip stabilisers',form==='swept'],['gear','Support profile',has('body')]]){
   if(!available)continue;
   const row=node('label',label),input=family.cloneNode(true);input.removeAttribute('id');input.setAttribute('aria-label',label+' shape');
   input.options[0].textContent='Use shared shape';input.add(new Option('No added shape','off'));input.value='';
@@ -956,11 +974,14 @@ $('compareFrames').onclick=async()=>{
     reading('Battery cover',q.coverArea/100,'cm²');
     reading('All blades',q.bladeArea/100,'cm²');
     reading('Motor flanges',q.mountArea/100,'cm²');
-    reading('Skid stance',q.stance,'mm');
-    reading('CG to skid limit',q.supportMargin,'mm');
+    metrics.append(node('dt','Landing gear'),node('dd',gearNames[q.landing]));
+    reading('Stance',q.stance,'mm');
+    if(q.cameraMargin!=null&&q.displacement==null)reading('Camera clearance',q.cameraMargin,'mm');
+    if(q.displacement!=null)reading('Full displacement',q.displacement,'g');
+    else reading('CG to support limit',q.supportMargin,'mm');
     reading('Arm + rail stock',volume/1000,'cm³');
     const roles=[...new Set(r.paths.flatMap(p=>p.studyRole||[]))];
-    const parts=roles.map(role=>({arms:'arms',hull:'body',deck:'cover',prop:'blades',mount:'mounts',gear:'skids'})[role]).filter(Boolean);
+    const parts=roles.map(role=>({arms:'arms',hull:'body',deck:'cover',prop:'blades',mount:'mounts',gear:'landing gear'})[role]).filter(Boolean);
     card.append(canvas,node('strong',Number.isFinite(r.checks.bodyGap)?r.checks.bodyGap.toFixed(1)+' mm rotor to body':'Clearance unverified'),
      metrics,node('small','Arm stock · '+change),node('p',parts.length?'Linked changes · '+parts.join(', '):'Primary adaptation'),node('small',note),pick);
    }catch(e){card.append(node('p','Unavailable · '+e.message))}
@@ -974,6 +995,8 @@ function refreshCreativePreview(v){
  v.base=v.scaffold=v.component.baseline;
  const checked=reviewDraft(v.component.at(visualLevel()),v.form),d=checked.difference||{changed:[],added:[]},changes=[...d.changed,...d.added];
  v.physics=checked;proposed=checked.paths;
+ const actualGear=checked.checks?.quad?.landing;
+ if(actualGear)$('gearAdvice').textContent=gearNames[actualGear]+' · '+gearNotes[actualGear];
  showRationale(proposed.find(p=>p.skeleton)?.designRationale||[],proposed);
  const applied=checked.mode!=='study'&&changes.length>0;const old=new Map(v.scaffold.map(p=>[p.id,p]));const silhouette=proposed.some(p=>{const b=old.get(p.id);return p.referenceGuard||(p.partDesign&&JSON.stringify(p.partDesign)!==JSON.stringify(b?.partDesign))||p.morphology?.strength>0||!b||p.pts.length!==b.pts.length||p.pts.some((q,i)=>Math.hypot(q.x-b.pts[i].x,q.y-b.pts[i].y)>1)});
  const linked=new Set(proposed.flatMap(p=>p.inspirationKeys||[])),unknown=[...v.qualities,...v.visuals].filter(q=>!linked.has(lensId(q))).map(q=>q.feature||q.quality),openCells=proposed.filter(p=>p.lab?.kind==='opening'&&p.inspirationKeys?.length).length;
@@ -986,7 +1009,11 @@ function refreshCreativePreview(v){
  }
  showConstraints(checked,v.form);const panel=$('physicsReview');panel.hidden=false;panel.toggleAttribute('data-blocked',!checked.ok);
  panel.replaceChildren(node('strong',applied?(silhouette?'Integrated geometry · ':'Surface study only · ')+checked.label:'Research study · no modelled adaptation'),node('span',(applied?(silhouette?'The selected components have changed. ':'Surface appearance changed; aircraft geometry is unchanged. '):((checked.studyReason||'The selected mechanism is not modelled.')+' '))+(checked.studyReason&&applied?checked.studyReason+' ':'')+(checked.ok?'':'Geometry review: '+checked.errors.join(' ')+' ')+'Concept only; performance unverified.'));
- if(!applied&&!v.frameOnly){
+ v.manualGear=!applied&&!!v.component.current?.().manualGear;
+ if(v.manualGear){
+  v.application=gearNames[actualGear]+' selected manually. The reference landing feature is overridden. Choose From selected features to restore it.';
+  panel.replaceChildren(node('strong','Manual landing gear'),node('span',v.application));
+ }else if(!applied&&!v.frameOnly){
   v.application=visualLevel()===0?'Increase reference influence above zero to preview an adaptation.':'No supported change was applied. Choose a feature marked GEOMETRY, or deselect all features to generate the frame alone.';
   panel.append(node('span',v.application));
  }
@@ -1002,10 +1029,10 @@ function refreshCreativePreview(v){
  if(applied&&comparison==='difference')for(const p of v.scaffold.filter(p=>ids.has(p.id)))$('aiGhost').append(shape({...p,weight:1.8},'#7c9cb5',true));
  $('applySketch').toggleAttribute('data-review',!!proposed.length);
  $('applySketch').disabled=!canAcceptPreview(v,proposed,applied?comparison:'adapted',true);
- $('applySketch').textContent=!checked.ok&&!$('applySketch').disabled?'Edit draft':v.frameOnly?(checked.ok?'Accept frame':'Review required'):!applied?'Select a modelled feature':checked.ok?'Accept sketch':'Review required';if(v.acceptanceError){panel.toggleAttribute('data-blocked',true);panel.append(node('span','Cannot accept sketch: '+v.acceptanceError));}
+ $('applySketch').textContent=!checked.ok&&!$('applySketch').disabled?'Edit draft':v.manualGear?'Use manual gear':v.frameOnly?(checked.ok?'Accept frame':'Review required'):!applied?'Select a modelled feature':checked.ok?'Accept sketch':'Review required';if(v.acceptanceError){panel.toggleAttribute('data-blocked',true);panel.append(node('span','Cannot accept sketch: '+v.acceptanceError));}
  $('dismissSketch').disabled=!proposed.length;
  $('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;
- $('status').textContent=v.frameOnly?'Frame preview · no reference features applied':applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
+ $('status').textContent=v.manualGear?v.application:v.frameOnly?'Frame preview · no reference features applied':applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
  render();refreshVisualLabel();
 }
 function refreshVisualPreview(){
@@ -1028,6 +1055,20 @@ function refreshVisualPreview(){
 $('adaptationPreset').onchange=()=>{$('visualInfluence').value=String(interpretationStrengths[$('adaptationPreset').value]);if(visualPreview)refreshVisualPreview();};
 $('adaptationComparison').onchange=()=>{if(visualPreview)refreshVisualPreview()};
 // Keep warnings separate from editable paths, selection handles and saved colours.
+function drawSupport(layer,f,warning=false){
+ const color=warning?'#ff5059':'#c4fa85',style={stroke:color,'stroke-width':warning?3:2,'pointer-events':'none',fill:warning?'#ff505933':'#99d86344'};
+ const {q,landing,radius,halfLength}=f;
+ if(!landing){
+  layer.append(el('polyline',{...style,points:q.join(' '),fill:'none','stroke-width':4}));
+  return;
+ }
+ for(const [a,b] of [[0,1],[3,2]]){
+  layer.append(el('line',{...style,x1:q[a][0],y1:q[a][1],x2:q[b][0],y2:q[b][1],'stroke-width':4}));
+  if(landing==='hinge'||landing==='extension')layer.append(el('circle',{...style,cx:q[a][0],cy:q[a][1],r:7}));
+  if(landing!=='floats')layer.append(el('circle',{...style,cx:q[b][0],cy:q[b][1],r:radius}));
+ }
+ if(landing==='floats')layer.append(el('ellipse',{...style,cx:q[1][0],cy:(q[1][1]+q[2][1])/2,rx:radius,ry:halfLength}));
+}
 function drawWarnings(layer,list,report){
  layer.replaceChildren();
  if(!report||report.ok)return;
@@ -1051,7 +1092,7 @@ function drawWarnings(layer,list,report){
   if(issues.some(f=>f.bay===bay.name))add(el('rect',{x:450-bay.width/2,y:350-bay.length/2,width:bay.width,height:bay.length,fill:'#ff505933','stroke-dasharray':'5 3'}));
  }
  if(issues.some(f=>f.fitting==='skid'))for(const f of fittings(list)){
-  if(f.kind==='skid')add(el('polyline',{points:f.q.join(' '),fill:'none'}));
+  if(f.kind==='skid')drawSupport(layer,f,true);
  }
 }
 const batteryKeys=['width','length','height'],batteryFields=['draftBW','draftBL','draftBH'];
@@ -1091,8 +1132,9 @@ function drawPartStudies(layer,list){
  for(const p of list.filter(p=>p.spatial?.profile==='wedge')){
   layer.append(el('polyline',{points:p.pts.map(v=>[v.x,v.y]).join(' '),fill:'none',stroke:'#8ebb80','stroke-width':2*p.spatial.thickness,opacity:.5,'pointer-events':'none'}));
  }
- for(const {q,kind} of fittings(list)){
-  layer.append(el(kind==='skid'?'polyline':'polygon',{points:q.join(' '),stroke:'#c4fa85','stroke-width':kind==='skid'?4:2,fill:kind==='skid'?'none':'#99d86355','pointer-events':'none'}));
+ for(const f of fittings(list)){
+  if(f.kind==='skid')drawSupport(layer,f);
+  else layer.append(el('polygon',{points:f.q.join(' '),stroke:'#c4fa85','stroke-width':2,fill:'#99d86355','pointer-events':'none'}));
  }
  if(!list.some(p=>p.finishAdaptations?.some(s=>s.kind==='rosettes')))return;
  const id=layer.id+'-rosettes',g=el('g',{'pointer-events':'none'}),defs=el('defs',{}),tile=el('pattern',{id,patternUnits:'userSpaceOnUse',width:32,height:32});
@@ -1123,13 +1165,13 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  let tempId=0;const model=quadPreview({traits:[],key:lensId,id:()=>++tempId,settings,style});
  const controls=partControls(model.baseline,form,style,traits.length?lensId(traits[0]):'');
  const variants=new Map();
- const component={target:'quad',architecture:settings.architecture,option:'reference',get baseline(){return this.current().baseline},current(option=this.option){
+ const component={target:'quad',architecture:settings.architecture,landing:settings.landing,option:'reference',get baseline(){return this.current().baseline},current(option=this.option){
   const ambition=Number($('ambition').value);
   const variant=ambition===1?'reference':option;
-  const cacheKey=this.architecture+'/'+ambition+'/'+variant;
+  const cacheKey=this.architecture+'/'+this.landing+'/'+ambition+'/'+variant;
   if(!variants.has(cacheKey)){
    const selected=ambition===1?traits.slice(0,1):traits;
-   variants.set(cacheKey,quadPreview({traits:selected,key:lensId,id,settings:{...settings,architecture:this.architecture,ambition,variant},style,controls}));
+   variants.set(cacheKey,quadPreview({traits:selected,key:lensId,id,settings:{...settings,architecture:this.architecture,landing:this.landing,ambition,variant},style,controls}));
   }
   return variants.get(cacheKey);
  },at(strength){return this.current().at(strength)}};
@@ -2608,7 +2650,7 @@ async function saveProjectFile(){
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(p.title.replace(/[^a-zA-Z0-9 _-]/g,'').trim().replace(/\s+/g,'-')||'untitled-study')+'.protodrone';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);projectMessage('Project file created · '+(blob.size/1024/1024).toFixed(2)+' MB. Keep the file to reopen your design.');
  }catch(e){projectMessage('Save failed: '+e.message)}finally{projectSetBusy(false)}
 }
-function restoreProjectSettings(settings){$('qFrame').value='X';$('ambition').value='2';for(const key of hoverFields)$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
+function restoreProjectSettings(settings){$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';for(const key of hoverFields)$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
  updateAmbition();
  for(const k of ['organic','detail','freedom'])$(k+'Val').textContent=$(k).value+'%';for(const [k,suffix] of [['smooth','%'],['weight',' px'],['opacity','%']])$(k+'Val').textContent=$(k).value+suffix;
  $('trace').setAttribute('opacity',+$('opacity').value/100);$('showGuides').onchange();$('showGrid').onchange();updateAssist();$('evoStrengthValue').textContent=$('evoStrength').value+'%';$('surfaceRefineValue').textContent=$('surfaceRefine').value+'%';surfaceRefinement=+$('surfaceRefine').value/100;refreshVisualLabel()

@@ -12,12 +12,17 @@ export const operations={
  guard:'protective enclosure to perimeter guards',
  edge:'comb-like edge to leading-edge teeth',
  wave:'rounded edge lobes to undulating blades',
+ feet:'short padded toes to integrated feet',
+ extension:'stilt-like wading legs to elevated sleeve extensions',
+ hinge:'folding joints to pivoted landing legs in deployed pose',
+ floats:'buoyant air sacs to twin flotation volumes',
+ pads:'broad load-spreading soles to underside pads',
  impact:'impact compliance to bowed landing supports',
  research:'no defensible geometric analogy, colour alone, unsupported or uncertain'
 };
 export const guidance='For each opportunity, map the observed feature to one existing quadcopter operation. Set frameChoice to H for a visible parallel beam or longitudinal reinforcement analogy, X for radial or direct load paths, and either if the evidence is neutral. '+
  Object.entries(operations).map(([k,v])=>k+' = '+v).join('. ')+
- '. Use research if there is no fit. Describe the specific supporting shape in feature. Use internal for structural members, fuselage for casing, acoustic for sound, attachment for landing, and review for research. Use multirotor in compatible for applicable concepts. Describe the visible load path or outline with curvature (-1 to 1, reverse to forward bow), breadth (-1 to 1, narrow to broad) and repetition (0 to 1, sparse to dense). These are relative visual estimates. Use 0, 0, 0.5 when unknown.';
+ '. When evidence supports a landing adaptation, use attachment and describe the contact or support mechanism. Never infer powered retraction, adhesion or water safety. Use research if there is no fit. Describe the specific supporting shape in feature. Use internal for structural members, fuselage for casing, acoustic for sound, attachment for landing, and review for research. Use multirotor in compatible for applicable concepts. Describe the visible load path or outline with curvature (-1 to 1, reverse to forward bow), breadth (-1 to 1, narrow to broad) and repetition (0 to 1, sparse to dense). These are relative visual estimates. Use 0, 0, 0.5 when unknown.';
 const bounded=(n,min,max,fallback)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
 export function readMapping(raw){
  if(!raw||typeof raw.operation!=='string')return {};

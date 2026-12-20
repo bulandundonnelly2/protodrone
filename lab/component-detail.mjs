@@ -415,12 +415,37 @@ export function buildComponents(T,group,paths,parts){
     }
     if(fitted)for(const s of set)if(s.mesh)symbols.add(s.mesh);
   }
-  for(const {kind,ids,q,s,rake,flexure} of fittings(paths)){
+  for(const {kind,ids,q,s,rake,flexure,landing,bottom,radius,halfLength} of fittings(paths)){
     const first=out.length,tool=tools(T,out,ids,kind),xy=q.map(([x,y])=>[x-450,350-y]);
     const v=(i,z)=>new T.Vector3(...xy[i],z);
     if(kind==='mount'){
       tool.plate(xy,-6,7,graphite);
       tool.plate(xy,-7,1.2,alu);
+    }else if(kind==='skid'&&landing){
+      const floating=landing==='floats';
+      const strut=(a,b,r,c)=>tool.put(new T.TubeGeometry(new T.LineCurve3(a,b),1,r,12,false),c);
+      for(const [i,j] of [[0,1],[3,2]]){
+        const a=v(i,-21),b=v(j,bottom+(floating?radius:4));
+        tool.band(-29,8,7,graphite,9,18,.4,a.x,a.y);
+        if(landing==='hinge'){
+          const hub=a.clone();hub.z=-31;
+          tool.put(new T.CylinderGeometry(7,7,18,24).translate(hub.x,hub.y,hub.z),alu);
+          tool.put(new T.CylinderGeometry(3,3,20,16).translate(hub.x,hub.y,hub.z),lime);
+          strut(hub,b,4.5,slate);
+        }else if(landing==='extension'){
+          const joint=a.clone().lerp(b,.38);
+          strut(a,joint,6,slate);strut(joint,b,4,alu);
+          strut(a.clone().lerp(b,.32),a.clone().lerp(b,.44),7,graphite);
+        }else strut(a,b,landing==='pads'?8:5,slate);
+        if(!floating){
+          tool.band(bottom,radius,4,ink,radius,28,.15,b.x,b.y);
+          tool.band(bottom+4,radius,4,graphite,radius*.65,28,.3,b.x,b.y);
+        }
+      }
+      if(floating){
+        const c=v(1,bottom+radius).lerp(v(2,bottom+radius),.5);
+        tool.put(new T.SphereGeometry(1,40,24).scale(radius,halfLength,radius).translate(c.x,c.y,c.z),ivory);
+      }
     }else if(kind==='skid'){
       const floor=skidFloor(s);
       const tube=(points,r,c)=>tool.put(new T.TubeGeometry(new T.CatmullRomCurve3(points),18,r,8,false),c);

@@ -37,11 +37,11 @@ const checks={
  deck:['Reprofile the battery access cover around the reserved bay','Explore removable cover mass and access','Corner removal reduces fastening space.','Check the pack removal path, fasteners and cover stiffness.'],
  prop:['Redistribute blade chord and sweep within the disc','Explore radial loading','Blade changes can alter thrust and vibration.','Balance the rotor and compare power at matched thrust on a guarded rig.'],
  mount:['Change the motor flange perimeter and support lobes','Explore load spreading around the hub','More support adds rotating-station mass.','Check bolt access and measure flange strain.'],
- gear:['Change skid stance and rake','Explore touchdown stability','Wider skids add drag.','Measure tip angle with the loaded battery.']
+ gear:['Adjust support stance and profile','Explore touchdown stability','Larger supports can increase drag.','Measure tip angle with the loaded battery.']
 };
 const components={arms:'Frame arms',hull:'Fuselage',deck:'Battery cover',prop:'Propellers',mount:'Motor mounts',gear:'Landing gear'};
 export function programme(links,level,t,excluded=[],variant){
- const [kind,source]=[...links][0]||[];
+ const [kind,source]=[...links].find(([k])=>studies[k])||[];
  if(!source||!studies[kind]||!t)return null;
  const [bow,width,tail,shoulder,corner,prop,mount,gear]=studies[kind];
  const compact=variant==='direct',wide=variant==='braced';
@@ -59,6 +59,7 @@ export function programme(links,level,t,excluded=[],variant){
    options.prop=compact?(prop||'segmented'):(mount==='faceted'?'faceted':mount==='segmented'?'arched':'rounded');
   if(!excluded.includes('gear')&&!links.has('impact'))options.gear=compact?(gear==='broad'?'slender':gear||'swept'):(mount==='segmented'?'faceted':gear==='swept'?'arched':'broad');
  }
+ if(['feet','extension','hinge','floats','pads'].some(k=>links.has(k)))delete options.gear;
  const {curvature=0,breadth=0}=source.profile||{};
  return {kind,source,options,gain,bow:Math.max(-43,Math.min(43,bow+curvature*14)),tail:alternative&&compact?-Math.min(10,3+tail*.14):tail*(1+.28*curvature)*(alternative?1.25:1),
   shoulder:shoulder+4*breadth+(alternative?(compact?-6:7):0),
