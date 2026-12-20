@@ -25,7 +25,7 @@ function sourcePoint(trait){
 
 export function unlinkedReference(candidates,refs){
  const source=candidates.find(t=>refs.get(t.referenceId)?.image);
- return source?{referenceId:source.referenceId,quality:'Baseline only',feature:'No reference geometry applied',translation:'The selected features were not modelled. Return to the studio to choose another trait or regenerate the sketch.'}:
+ return source?{referenceId:source.referenceId,quality:'Baseline only',feature:'No reference geometry applied',translation:'This design has no visible parts linked to this reference. A frame-only sketch, a manual override or later edits can leave it unlinked. Preview a supported change or return to the Studio.'}:
   {quality:'Studio design',feature:'Studio design',translation:'Inspect the accepted design in the plan or 3D view.'};
 }
 export function studioReview(study,{studio,redraw,fill}){

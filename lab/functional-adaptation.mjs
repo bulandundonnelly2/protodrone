@@ -108,3 +108,20 @@ export function adaptComponent(base,trait,form,strength,variant={}){
  }
  return {ok:false,paths:base.map(copy),errors:['No compatible component geometry passed the checks.'],factor:0,mode:'blocked'};
 }
+
+// A coil is observable. Phase changes, actuation and damping cannot be
+// inferred from its appearance. Offer only a static flexure analogy.
+export function springStudy(subject,observations){
+ const spring=observations.find(text=>typeof text==='string'&&
+  /\b(?:coil(?:s|ed|ing)?|helical|helix|spring[- ]shaped)\b/i.test(text)&&
+  !/\b(?:no|without|absent|unclear|not)\b/i.test(text));
+ if(!spring||!/(?:shape[- ]memory|nitinol|\bspring\b|coiled wire)/i.test(subject+' '+spring))return;
+ return {quality:'Environmental resilience',feature:'Coiled spring profile',why:'Curved wire provides a longer path for elastic deformation.',
+  translation:'Bow the paired landing struts and widen their stance.',relevance:{
+   operation:'impact',mode:'attachment',classification:'exploratory',compatible:['multirotor'],
+   mechanism:'A curved member can flex under load. This static analogy does not simulate heat-driven shape recovery.',
+   application:'Bow the paired landing struts and widen their stance. Only the support geometry is modelled.',
+   benefit:'A longer deflection path could reduce peak landing loads.',
+   tradeoffs:'Extra travel could reduce ground clearance or increase rebound.',
+   validation:'Compare peak acceleration and clearance against straight supports at equal mass and drop height.'}};
+}

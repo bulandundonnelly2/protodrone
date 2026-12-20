@@ -127,7 +127,7 @@ import {assessTraits} from '../lab/functional-adaptation.mjs';
 import {pathIds} from '../lab/comparison.mjs';
 test('Bamboo analysis, accepted project and Lab solid links',()=>{
  const lensId=new Function(html.split('\n').find(l=>l.startsWith('const lensId='))+'return lensId')();
- const pick=new Function('referenceTopic',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('Bamboo');
+ const pick=new Function('referenceTopic','translations',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('Bamboo',translations);
  for(const data of [[],[{quality:'Lightweight design',feature:'Nodal reinforcement'}],[{quality:'Surface finish',feature:'Green colour'}]]){
   const choices=assessTraits(data,'Bamboo');
   const selected={...choices[pick(choices,'')],source:'Bamboo',referenceId:'photo-1'};

@@ -102,7 +102,16 @@ export function fittings(paths){
      continue;
     }
     const X=x+sign*(hi-lo)*.35*spread*s;
-    out.push({kind:'skid',ids,s,flexure:p.flexure||0,q:[[x,y],[X,y-.16*len],[X,y+.72*len],[x,y+.56*len]],rake});
+    const flexure=p.flexure||0;
+    const q=[[x,y],[X,y-.16*len],[X,y+.72*len],[x,y+.56*len]];
+    // Shared sketch and solid control points in canvas coordinates plus elevation.
+    const profiles=flexure?[[0,1],[3,2]].map(([i,j])=>{
+     const [ax,ay]=q[i],by=q[j][1]*.81+q[3-j][1]*.19;
+     const bend=(i===0?-1:1)*16*flexure;
+     const point=(t,delta)=>[ax+(X-ax)*t,ay+(by-ay)*t+delta,skidFloor(s)*t];
+     return [point(0,0),point(.32,bend),point(.7,-bend),point(1,0)];
+    }):null;
+    out.push({kind:'skid',ids,s,flexure,q,rake,profiles});
    }else{
     out.push({kind:'stabiliser',ids,s,q:[[x,y],[x+sign*len*.22*s,y+len*rake],[x+sign*len*.22*s,y+len*(rake+.24)],[x,y+.61*len]],rake});
    }

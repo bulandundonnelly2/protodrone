@@ -50,7 +50,7 @@ test('Discovery sends the original image, exclusions and frame and filters retur
 });
 
 import {readFileSync} from 'node:fs';
-test('Studio appends cards without replacing selections and recovers from errors',async()=>{
+test('Studio shows only modelled cards, preserves selections and recovers from errors',async()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const node=(tag,textContent)=>({tag,textContent,children:[],style:{},append(...items){this.children.push(...items)},scrollIntoView(){}});
  const els={findApplication:node('button'),qualityList:node('div'),applicationStatus:node('p')};
@@ -67,13 +67,65 @@ test('Studio appends cards without replacing selections and recovers from errors
  new Function(...Object.keys(context),html.slice(html.indexOf('let discoveryRun=null;'),html.indexOf('function showQualities(data)')))(...Object.values(context));
  await els.findApplication.onclick();
  const cards=els.qualityList.children;
- assert.equal(cards.length,2);
+ assert.equal(cards.length,1);
  const checkbox=card=>card.children.find(c=>c.tag==='label').children[0];
  assert.equal(checkbox(cards[0]).disabled,false);
- assert.equal(checkbox(cards[1]).disabled,true);
+ assert.equal(qualityData[1].relevance.operation,"pads");
  await els.findApplication.onclick();
  assert.match(els.applicationStatus.textContent,/Offline/);
  assert.equal(els.findApplication.disabled,false);
- assert.equal(qualityData.length,3);
+ assert.equal(qualityData.length,2);
  assert.deepEqual([...chosenQuality],[0]);
+});
+
+import {primaryModelled} from '../lab/quad-design.mjs';
+import {fittings} from '../lab/part-design.mjs';
+import {springStudy} from '../lab/functional-adaptation.mjs';
+test('A visible spring produces linked flexures on both frames, while a material name alone does not',async t=>{
+ assert.equal(springStudy('Shape memory alloy',['Heat changes its shape']),undefined);
+ const saved=process.env.GEMINI_API_KEY;
+ process.env.GEMINI_API_KEY='fixture';
+ t.after(()=>{if(saved===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=saved});
+ const fixture={observation:'A helical wire spring beside another bent wire',qualities:[],visualQualities:[]};
+ t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fixture)}]}}]})}));
+ const res={setHeader(){},status(code){this.code=code;return this},json(value){this.value=value}};
+ await analyse({method:'POST',headers:{},body:{mode:'qualities',topic:'Shape memory alloy',image:'data:image/png;base64,AAAA'}},res);
+ const traits=assessTraits(res.value.qualities,'Shape memory alloy');
+ assert.equal(traits[0].relevance.operation,'impact');
+ for(const architecture of ['X','H']){
+  let uid=0;
+  const preview=landing=>quadPreview({traits,key:()=> 'spring',id:()=>++uid,settings:{architecture,landing,ambition:2}});
+  const model=preview('auto'),result=model.at(100);
+  assert(result.ok,result.errors.join());
+  assert(primaryModelled(result.paths,'spring'));
+  assert(!primaryModelled(model.at(0).paths,'spring'));
+  assert(!primaryModelled(preview('feet').at(100).paths,'spring'));
+  const profiles=fittings(result.paths).flatMap(f=>f.profiles||[]);
+  assert.equal(profiles.length,4);
+  assert(profiles.every(p=>p.length===4&&p[3][2]<0&&p.flat().every(Number.isFinite)));
+ }
+});
+test('Suggested start requires a matching operation even when an unsupported trait matches the objective',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const pick=new Function('translations','referenceTopic',html.slice(html.indexOf('function suggestedPrinciple('),html.indexOf('function updateSketchGuide('))+'return suggestedPrinciple')(translations,'Alloy');
+ const unsupported={feature:'Heat-activated shape memory',quality:'Adaptability',relevance:{operation:'hinge',classification:'exploratory'}};
+ assert.equal(pick([unsupported],'Adaptability'),-1);
+ assert.equal(pick([unsupported,...newIdeas([pads],[])],'Adaptability'),1);
+});
+
+test('Every starting reference has a working primary operation on X and H',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const groups=JSON.parse(html.split('const objectiveStarters=')[1].split('\n')[0].slice(0,-1));
+ const operations=new Set();
+ for(const [name,,,operation] of Object.values(groups).flat()){
+  assert(!/shape memory alloy/i.test(name));
+  assert(operation,name);
+  operations.add(operation);
+ }
+ for(const architecture of ['X','H'])for(const operation of operations){
+  let uid=0;
+  const trait=operation==='wedges'?{feature:'Repeated acoustic wedges'}:{feature:operation,relevance:{operation}};
+  const model=quadPreview({traits:[trait],key:()=>operation,id:()=>++uid,settings:{architecture,ambition:2}});
+  assert(primaryModelled(model.at(100).paths,operation),architecture+' '+operation);
+ }
 });

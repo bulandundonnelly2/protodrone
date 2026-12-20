@@ -29,6 +29,10 @@ const rules=[
 const curve={slender:-9,arched:21,faceted:-15,segmented:12,broad:6,rounded:23,swept:-28};
 const pt=([x,y])=>({x:450+x,y:350-y});
 const closed=q=>[...q,q[0]].map(pt);
+export function primaryModelled(paths,key){
+ return !!paths.find(p=>p.skeleton)?.designRationale?.some(row=>!row.secondary&&row.key===key)
+  &&paths.some(p=>p.inspirationKeys?.includes(key));
+}
 export function translations(traits,key){
  const byType=new Map();
  for(const v of traits){

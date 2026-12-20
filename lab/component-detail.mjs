@@ -415,7 +415,7 @@ export function buildComponents(T,group,paths,parts){
     }
     if(fitted)for(const s of set)if(s.mesh)symbols.add(s.mesh);
   }
-  for(const {kind,ids,q,s,rake,flexure,landing,bottom,radius,halfLength} of fittings(paths)){
+  for(const {kind,ids,q,s,rake,profiles,landing,bottom,radius,halfLength} of fittings(paths)){
     const first=out.length,tool=tools(T,out,ids,kind),xy=q.map(([x,y])=>[x-450,350-y]);
     const v=(i,z)=>new T.Vector3(...xy[i],z);
     if(kind==='mount'){
@@ -451,8 +451,7 @@ export function buildComponents(T,group,paths,parts){
       const tube=(points,r,c)=>tool.put(new T.TubeGeometry(new T.CatmullRomCurve3(points),18,r,8,false),c);
       for(const [i,j] of [[0,1],[3,2]]){
         const a=v(i,0),b=v(j,floor).lerp(v(3-j,floor),.19);
-        const offset=new T.Vector3(0,(i===0?1:-1)*16*flexure,0);
-        const profile=flexure?[a,a.clone().lerp(b,.32).add(offset),a.clone().lerp(b,.7).sub(offset),b]:[a,a.clone().lerp(b,.55).add(new T.Vector3(0,18*rake*s,0)),b];
+        const profile=profiles?profiles[i===0?0:1].map(([x,y,z])=>new T.Vector3(x-450,350-y,z)):[a,a.clone().lerp(b,.55).add(new T.Vector3(0,18*rake*s,0)),b];
         tube(profile,3.6,slate);
       }
       const a=v(1,floor),b=v(2,floor);

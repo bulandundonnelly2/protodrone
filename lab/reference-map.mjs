@@ -37,6 +37,8 @@ export function matchOperation(v,rules,wedge){
  const r=v.relevance,plan=v.designPlan;
  if(r?.classification==='unsuitable'||r?.mode==='review'||r?.operation==='research'||
    (Array.isArray(r?.compatible)&&!r.compatible.includes('multirotor')))return;
+ // A material response by itself cannot drive a static component.
+ if(/shape[- ]memory|heat[- ]activated|phase (?:change|transition)|thermal actuation|thermochrom/i.test([v.feature,v.description,r?.application].join(' ')))return;
  if(wedge)return 'wedges';
  if(r?.operation)return readMapping(r).operation;
  const text=[v.feature,v.description,v.quality,r?.mechanism,v.why].join(' ').toLowerCase();
