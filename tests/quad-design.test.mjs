@@ -449,3 +449,24 @@ test('spines alone do not justify a knee or a skid-to-propeller substitution',()
  assert(!jointStudy(['Grasshopper hind leg with tooth-like projections']));
  assert(!translations([{feature:'Linear serrated edge',translation:'Retention notches for cable-management guides or skid edges',relevance:{operation:'edge'}}],()=>1).size);
 });
+
+import {choices as editChoices,controls as editControls,editComponent} from '../lab/component-editor.mjs';
+test('component profiles survive save, preserve motor stations and keep the base immutable',()=>{
+ for(const architecture of ['X','H']){
+  const base=design([],{architecture}).at(0).paths,before=JSON.stringify(base);
+  const seats=list=>list.filter(p=>p.lab?.kind==='shaft').map(p=>p.pts);
+  for(const [kind,profiles] of Object.entries(editChoices))for(const op of [...Object.keys(profiles),'resize']){
+   const values=Object.fromEntries(editControls[kind].map(([k,,,,v])=>[k,v+3]));
+   const result=editComponent(base,kind,op,values,{id:deps.id,validate});
+   const paths=validate(JSON.parse(JSON.stringify(result.paths)));
+   assert.deepEqual(seats(paths),seats(base));
+   assert(result.ids.length);
+   const checks=inspectGenerated(paths,'multirotor',{});
+   assert(checks.ok,architecture+' '+kind+' '+op+' '+checks.errors.join());
+   assert.deepEqual(sweepTest(THREE,mesh(paths),paths,8).conflicts,[]);
+   assert.equal(JSON.stringify(base),before);
+  }
+  assert.throws(()=>editComponent(base,'prop','hinge',{},{id:deps.id,validate}));
+  assert.throws(()=>editComponent(base,'arms','resize',{width:300,bow:0},{id:deps.id,validate}));
+ }
+});
