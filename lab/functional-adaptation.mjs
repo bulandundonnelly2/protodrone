@@ -1,3 +1,4 @@
+import {readMapping} from './reference-map.mjs';
 import {inspectConcept} from './physical-plausibility.mjs';
 const forms=['multirotor','swept','single','hybrid','enclosed','flapping'];
 const all=forms.slice();
@@ -32,18 +33,18 @@ const catalogue=[
 ];
 export function assessTrait(q,subject){
  const known=catalogue.find(c=>c.subject.test(subject)&&c.feature.test(featureText(q)));
- if(known&&!(known.operation&&q.relevance?.classification==="unsuitable")){const {subject:_,feature:__,featureName,quality,...r}=known;return {...q,relevance:{...r,component:labels[r.mode],alternative:'Consider another mechanism if this component is not relevant to the mission.'}};}
+ if(known&&q.relevance?.classification!=='unsuitable'&&!q.relevance?.operation){const {subject:_,feature:__,featureName,quality,...r}=known;return {...q,relevance:{...r,component:labels[r.mode],alternative:'Consider another mechanism if this component is not relevant to the mission.'}};}
  const raw=q.relevance||{},mode=modes.includes(raw.mode)?raw.mode:'review';
  const compatible=Array.isArray(raw.compatible)?[...new Set(raw.compatible.filter(v=>(componentForms[mode]||[]).includes(v)))]:[];
  const preferred=(Array.isArray(raw.preferred)?raw.preferred:compatible).filter(form=>compatible.includes(form));const localShark=sharkFuselageStudy(q,subject);if(localShark&&!compatible.includes('multirotor'))compatible.push('multirotor');
  const mechanism=clean(raw.mechanism),application=clean(raw.application),validation=clean(raw.validation);
  const usable=raw.classification!=='unsuitable'&&mode!=='review'&&mechanism&&application&&validation&&compatible.length;
- return {...q,relevance:{classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:localShark?'Explore a gradual taper of the existing fuselage on a compatible aircraft. On a multi-rotor, investigate this only for forward-flight conditions; hover benefit is not established.':application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],preferred:usable?preferred:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
+ return {...q,relevance:{...readMapping(raw),classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:localShark?'Explore a gradual taper of the existing fuselage on a compatible aircraft. On a multi-rotor, investigate this only for forward-flight conditions; hover benefit is not established.':application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],preferred:usable?preferred:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
 }
 export function assessTraits(list,subject){
  const out=list.map(q=>assessTrait(q,subject));
  for(const c of catalogue){
-  if(!c.subject.test(subject)||out.some(q=>q.relevance.sourceUrl===c.sourceUrl))continue;
+  if(!c.subject.test(subject)||out.some(q=>q.relevance.sourceUrl===c.sourceUrl||c.operation&&q.relevance.operation===c.operation&&q.relevance.classification!=='unsuitable'))continue;
   out.unshift(assessTrait({quality:c.quality,feature:c.featureName,why:c.mechanism,translation:c.application,caveat:'Mechanism from literature; it may not be visible in the study image.',traceLabel:'',traceRule:''},subject));
  }
  // Keep the well-defined contour research option discoverable even when

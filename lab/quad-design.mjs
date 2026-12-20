@@ -1,3 +1,4 @@
+import {matchOperation,readMapping} from './reference-map.mjs';
 import {programme,profilePart,rationale,coverRibs} from './whole-design.mjs';
 import {aircraft} from './geometry.mjs';
 import {groupLabParts} from './component-paths.mjs';
@@ -19,6 +20,8 @@ const rules=[
  ['shell',/fluted shell|radial ribs|ribbed shell|shell corrugation|spiral shell/, 'Protect soft tissue','Corrugated shell stiffness','Fuselage','Loft radial flutes into the upper casing','Potential resistance to indentation'],
  ['wave',/tubercle|scalloped leading edge|undulating leading edge/, 'Manage flow over a flipper','Spanwise flow redistribution','Propellers','Form shallow rounded leading-edge waves','Explore sensitivity to flow separation'],
  ['ladder',/transverse ribs|ladder.like|parallel veins|cross.ribbed/, 'Keep parallel supports connected','Transverse load transfer','Frame arms','Space transverse ribs between continuous rails','Potential mass saving with retained lateral support'],
+ ['graded',/graded (?:cross.section|thickness|density)|tapered (?:spar|stem|trunk|branch)|thick(?:er|ened) (?:base|root)/,'Support a distributed load','Vary section with bending demand','Frame arms','Widen the roots and narrow the distal spans','Explore redistribution of arm stock'],
+ ['arch',/arched (?:support|rib|spar|load path)|curved buttress|vaulted rib/,'Carry loads around an opening','Curved load paths','Frame arms','Bow the spars between motor and body seats','Explore space around the centreline'],
  ['wedges',/a^/,'Expose absorbing surfaces','Vary surface orientation','Deck','Alternate wedge directions','Acoustic behaviour requires testing']
 ];
 const curve={slender:-9,arched:21,faceted:-15,segmented:12,broad:6,rounded:23,swept:-28};
@@ -27,14 +30,10 @@ const closed=q=>[...q,q[0]].map(pt);
 export function translations(traits,key){
  const byType=new Map();
  for(const v of traits){
-  if(v.relevance?.classification==='unsuitable')continue;
-  const text=[v.quality,v.feature,v.description,v.relevance?.mechanism].join(' ');
-  const planned={'frame/lattice':'veins','blade/serrated':'edge','panel/cellular':'cell','frame/cellular':'cell'};
-  const operation=planned[v.designPlan?.target+'/'+v.designPlan?.operation];
-  const r=v.relevance?.operation==="tube"?rules.find(([kind])=>kind==="tube"):wedgeTrait(v)?rules.at(-1):rules.find(([,pattern])=>pattern.test(text.toLowerCase()))||
-    rules.find(([kind])=>kind===operation);
+  const operation=matchOperation(v,rules,wedgeTrait(v));
+  const r=rules.find(([kind])=>kind===operation);
   if(!r||byType.has(r[0]))continue;
-  byType.set(r[0],{key:key(v),chain:[v.feature||v.quality||v.description,v.relevance?.mechanism||r[2],...r.slice(3)]});
+  byType.set(r[0],{key:key(v),profile:readMapping(v.relevance),chain:[v.feature||v.quality||v.description,v.relevance?.mechanism||r[2],...r.slice(3)]});
  }
  return byType;
 }
@@ -46,18 +45,21 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  const params=skeleton({...settings,guard:!!(settings.guard||links.has('guard'))});
  const contours=controls||{style:()=>style,options:{}};
  const mark=(p,ref)=>{if(ref){p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),ref.key])];p.provenanceVersion=2}};
- const finishes=traits.filter(v=>v.relevance?.classification!=='unsuitable').map(v=>({kind:surfaceKind(v,v.designPlan),keys:[key(v)]})).filter(v=>v.kind);
+ const eligible=traits.filter(v=>v.relevance?.classification!=='unsuitable'&&v.relevance?.operation!=='research'&&v.relevance?.mode!=='review'&&(!Array.isArray(v.relevance?.compatible)||v.relevance.compatible.includes(form)));
+ const finishes=eligible.map(v=>({kind:surfaceKind(v,v.designPlan),keys:[key(v)]})).filter(v=>v.kind);
  function make(t){
   const plan=planFor(t);
   const extra=(p,role)=>{if(role){p.studyRole=[role];mark(p,plan.source)}};
   const shape=contours.style(),values={};
   if(links.has('wave')&&!links.has('edge')){values.undulations=true;values.owl=t?2.4*t:1e-10}
-  if(links.has('edge'))values.owl=t?2*t:1e-10;
-  if(t&&links.has('nose'))values.kingfisher=36+84*t;
+  if(links.has('edge'))values.owl=t?(1.4+1.2*(links.get('edge').profile.repetition??.5))*t:1e-10;
+  if(t&&links.has('nose'))values.kingfisher=36+t*(84+15*(links.get('nose').profile.breadth||0));
   if(t&&links.has('cell'))values.honeycomb=5-1.4*t;
-  const frame=t&&['tube','veins','cell','ladder'].find(k=>links.has(k))||'solid';
+  const frame=t&&[...links.keys()].find(k=>['tube','veins','cell','ladder','graded','arch'].includes(k))||'solid';
   const sweep=shape?.controls?.find(c=>c.target==='sweep');
-  const bend=plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const profile=links.get(frame)?.profile||{};
+  const bias=profile.curvature||0;
+  const bend=frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
   const out=[],counts=new Map();
   function add(p){
    const token=[p.lab.kind,p.lab.assembly||p.lab.part].join('/'),n=counts.get(token)||0;
@@ -69,7 +71,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const k=p.lab.kind;
    if(k==='arm'){
     const station=params.motors[Number(p.lab.part.slice(3))];
-    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,plan?.arms?plan.width*plan.gain:0);
+    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,plan?.arms?plan.width*plan.gain:0,profile);
     p.pts=closed(outline);p.lab.section=frame;
     if(frame==='tube'){p.lab.wall=4-2*t;p.lab.nodeRise=5*t}
     mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
@@ -139,7 +141,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  const baseline=make(0);
  function realised(paths){
   return [...links.entries()].filter(([kind,v])=>paths.some(p=>
-   p.inspirationKeys?.includes(v.key)&&({ladder:p.lab?.section==='ladder',veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
+   p.inspirationKeys?.includes(v.key)&&({arch:p.lab?.section==='arch',graded:p.lab?.section==='graded',ladder:p.lab?.section==='ladder',veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
    shell:p.morphology?.cue==='whorl',wave:!links.has('edge')&&p.lab?.kind==='blade',impact:!!p.flexure,guard:p.lab?.guard,cell:p.lab?.kind==='opening',edge:p.lab?.kind==='blade'&&p.lab.trait==='owl',nose:p.lab?.kind==='hull'&&p.lab.trait==='kingfisher'})[kind])).map(([,v])=>v);
  }
  const inner={baseline,target:'quad',at(strength){
@@ -180,7 +182,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
   const labels=realised(paths).map(v=>v.chain[4]);
   return {...inspectGenerated(paths,form),paths,mode:meaningful?'creative':'study',label:labels.join(' · ')||'X quadcopter',studyReason:params.corrections.join(' '),difference:{changed,added,meaningful}};
  }};
- const preview=wedgePreview(inner,traits,form,key,id,inspectGenerated);
+ const preview=wedgePreview(inner,eligible.filter(v=>links.get("wedges")?.key===key(v)),form,key,id,inspectGenerated);
  return {...preview,links,params,at(strength){
   const result=preview.at(strength);
   const hull=result.paths.find(p=>p.skeleton);

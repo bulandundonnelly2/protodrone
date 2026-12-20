@@ -2,6 +2,8 @@
 // Arm bow and midspan width in mm, tail extension and shoulder change in mm,
 // lid corner setback, optional blade, mounting flange and skid profiles.
 const studies={
+ graded:[-9,-1,28,-3,10,null,'broad','slender'],
+ arch:[26,4,9,8,17,null,'arched','arched'],
  ladder:[-8,13,5,8,13,null,'segmented','broad'],
  veins:[32,2,52,-4,18,'slender','faceted','slender'],
  edge:[-29,-7,14,9,16,null,'rounded','broad'],
@@ -15,6 +17,8 @@ const studies={
  wedges:[18,-3,4,7,11,null,'faceted','rounded']
 };
 const reviews={
+ graded:['Narrow spans may twist under motor torque.','Compare twist and displacement at equal arm mass.'],
+ arch:['Bowed members can add bending and mass.','Compare deflection under the same thrust and support conditions.'],
  ladder:['Slotted rails can twist under offset loads.','Compare torsional stiffness and material volume against the solid arm.'],
  veins:['Diagonal webs may concentrate stress at their joints.','Compare deflection and mass under the same tip load.'],
  edge:['Teeth may reduce thrust or raise fatigue stress.','Measure sound spectra, power and vibration at matched thrust.'],
@@ -45,7 +49,8 @@ export function programme(links,level,t,excluded=[]){
  if(level>=3&&mount&&!excluded.includes('mount'))options.mount=mount;
  if(level===4&&prop&&!links.has('edge')&&!links.has('wave')&&!excluded.includes('prop'))options.prop=prop;
  if(level===4&&gear&&!links.has('impact')&&!excluded.includes('gear'))options.gear=gear;
- return {kind,source,options,gain,bow,tail,shoulder,corner,width,
+ const {curvature=0,breadth=0}=source.profile||{};
+ return {kind,source,options,gain,bow:Math.max(-43,Math.min(43,bow+curvature*14)),tail:tail*(1+.28*curvature),shoulder:shoulder+4*breadth,corner,width,
   arms:gain>0&&!excluded.includes('frame arms'),
   hull:level>=3&&!excluded.includes('fuselage'),
   lid:gain>0&&!links.has('cell')&&!links.has('wedges')&&!excluded.includes('deck')};

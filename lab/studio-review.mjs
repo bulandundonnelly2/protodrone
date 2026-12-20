@@ -48,7 +48,7 @@ export function studioReview(study,{studio,redraw,fill}){
         <label for="pdInfluence"><span id="pdInfluenceLabel"></span><output id="pdPercent" for="pdInfluence"></output></label>
         <input type="range" id="pdInfluence" min="0" max="100" step="1" value="100">
       </div>
-      <button id="pdRecoverTube" hidden>Preview bamboo arms</button>
+      <button id="pdRecoverReference" hidden>Preview bamboo arms</button>
       <button id="pdReturn" class="pd-primary">Return to studio ${icon('arrow')}</button>
     </div>
     <div id="pdOwnMessage" role="status"></div>`);
@@ -98,7 +98,7 @@ export function studioReview(study,{studio,redraw,fill}){
     return view.paths.flatMap(p=>(p.finishAdaptations||[p.finishAdaptation]).filter(s=>s?.keys?.includes(t.key)&&Number(s.strength)>0).map(s=>({id:p.id,s})));
   }
   function finishIntent(t){
-    if(wedgeLinked(t)||accepted.paths.some(p=>p.lab?.section==='tube'&&p.inspirationKeys?.includes(t.key)))return false;
+    if(wedgeLinked(t)||accepted.paths.some(p=>p.skeleton&&p.designRationale?.some?.(row=>row?.key===t.key&&!row.secondary)))return false;
     return finishSpecs(t).length>0||!!surfaceKind(t)||/surface relief|surface texture|topography|phyllotaxis/i.test([t.quality,t.feature].join(' '));
   }
   function renderedFinish(t){
@@ -309,9 +309,11 @@ export function studioReview(study,{studio,redraw,fill}){
     }
     $('OwnFull').onclick=$('OwnPoint').onclick=$('Connect').onclick=()=>inspect('links');
     $('OwnReview').onclick=()=>inspect('engineering');
-    const recover=$('RecoverTube');
-    recover.hidden=!!study.traits.length||!study.previewTube?.(neutral.referenceId,true);
-    recover.onclick=()=>{studio.openStudio(false);study.previewTube(neutral.referenceId,false)};
+    const recover=$('RecoverReference');
+    const recovery=!study.traits.length&&study.previewReference?.(neutral.referenceId,true);
+    recover.hidden=!recovery;
+    if(recovery)recover.textContent=recovery;
+    recover.onclick=()=>{studio.openStudio(false);study.previewReference(neutral.referenceId,false)};
     $('Return').onclick=()=>studio.openStudio(false);
     $('Examples').onclick=()=>location.hash='lab';
     $('Tint').onclick=()=>{tint=!tint;redraw()};

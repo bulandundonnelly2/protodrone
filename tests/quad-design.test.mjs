@@ -153,3 +153,77 @@ test('Bamboo analysis, accepted project and Lab solid links',()=>{
  const unrelated=assessTraits([{feature:'Green colour',quality:'Colour'}],'Bamboo');
  assert(!unrelated.find(t=>t.feature==='Green colour').relevance.operation);
 });
+
+import analyseUpload from '../api/analyse.js';
+import {translations} from '../lab/quad-design.mjs';
+import {operations} from '../lab/reference-map.mjs';
+
+test('Uploaded reference API to model with unfamiliar subjects and no name-based matching',async t=>{
+ const saved=process.env.GEMINI_API_KEY;
+ process.env.GEMINI_API_KEY='fixture';
+ t.after(()=>{if(saved===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=saved});
+ let fixture;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  const body=JSON.parse(options.body);
+  const schema=body.generationConfig.responseSchema.properties.qualities.items.properties.relevance;
+  assert.deepEqual(schema.properties.operation.enum,Object.keys(operations));
+  assert(body.contents[0].parts.some(p=>p.inline_data?.mime_type==='image/png'));
+  return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fixture)}]}}]})};
+ });
+ const lensId=new Function(html.split('\n').find(l=>l.startsWith('const lensId='))+'return lensId')();
+ const pick=new Function('referenceTopic','translations',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('IMG_42.png',translations);
+ for(const [name,feature,operation] of [
+  ['Stag antler','Diameter decreases from pedicle to tine','graded'],
+  ['Mangrove','Prop roots curve away from the trunk','arch'],
+  ['Palm frond','Longitudinal strands linked across the blade','ladder'],
+  ['Sea fan','Anastomosing skeleton','veins'],
+  ['Horsetail','Jointed central cavity','tube'],
+  ['Diatom','Polygonal pores in a silica wall','cell']
+ ]){
+  const row={quality:'Structural strength',feature,relevance:{classification:'exploratory',mode:'internal',mechanism:'Distribute loads through the observed structure',application:'Study the frame under bending',validation:'Compare deflection under matched loading',compatible:['multirotor'],operation,curvature:.7,breadth:.4,repetition:.8}};
+  fixture={subjectEnglish:name,qualities:[{...row,feature:'Other characteristic',relevance:{...row.relevance,operation:'research'}},row]};
+  const result=await analyseUpload({method:'POST',headers:{},body:{topic:'IMG_42.png',mode:'qualities',image:'data:image/png;base64,AAAA'}},{setHeader(){},json:x=>x});
+  const list=assessTraits(result.qualities,'IMG_42.png');
+  assert.equal(pick(list,''),1);
+  const q={...list[1],referenceId:'upload',source:'IMG_42.png'};
+  assert.equal(q.relevance.operation,operation);
+  for(const ambition of [1,2,3,4]){
+   const preview=quadPreview({traits:[q],key:lensId,id:deps.id,settings:{ambition}});
+   const r=preview.at(90);
+   assert(r.ok,name+JSON.stringify(r.errors));
+   const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+   const arms=paths.filter(p=>p.lab?.kind==='arm');
+   assert.equal(arms.length,4);
+   assert(arms.every(p=>p.lab.section===operation&&p.inspirationKeys.includes(lensId(q))));
+   assert(paths.find(p=>p.skeleton).designRationale.some(v=>v.chain[0]===feature));
+   assert(mesh(paths).children.some(m=>m.name==='bio_arm'&&m.userData.sourceIds.includes(arms[0].id)));
+  }
+ }
+});
+test('Mapped inputs vary the actual mesh and reject unsuitable operations',()=>{
+ const run=(operation,profile={})=>quadPreview({traits:[{feature:'Observed member',relevance:{operation,...profile}}],key:q=>q.feature,id:deps.id,settings:{ambition:4}}).at(100);
+ const fine=run('ladder',{repetition:4}),sparse=run('ladder',{repetition:-3});
+ assert.equal(fine.paths.length-sparse.paths.length,16);
+ assert.notDeepEqual(run('arch',{curvature:-1}).paths[0].pts,run('arch',{curvature:1}).paths[0].pts);
+ for(const raw of [{operation:'unknown'},{operation:'research'},{operation:'tube',classification:'unsuitable'},{operation:'veins',compatible:['swept']}]){
+  assert.equal(translations([{feature:'wing veins',relevance:raw}],q=>q.feature).size,0);
+ }
+});
+
+test('An unmodelled upload cannot be accepted as an adaptation, but frame-only stays available',()=>{
+ const accept=new Function('projectGeometry','inspectGenerated','hoverInput',block('function canAcceptPreview(','const hoverFields=')+'return canAcceptPreview')(validate,inspectGenerated,()=>({}));
+ const result=design([],{ambition:2}).at(100);
+ const v={creative:true,physics:result,form:'multirotor'};
+ assert.equal(accept(v,result.paths,'adapted'),false);
+ assert.equal(accept({...v,frameOnly:true},result.paths,'adapted'),true);
+ assert.equal(accept({...v,frameOnly:true},result.paths,'baseline'),false);
+});
+test('Bounded observation extremes keep default equipment and rotor checks intact',()=>{
+ for(const operation of Object.keys(operations).filter(o=>o!=='research')){
+  for(const curvature of [-1,1])for(const breadth of [-1,1])for(const repetition of [0,1])for(const ambition of [2,4]){
+   const r=quadPreview({traits:[{feature:'observed shape',relevance:{operation,curvature,breadth,repetition}}],key:q=>q.feature,id:deps.id,settings:{ambition}}).at(100);
+   assert(r.ok,operation+' '+JSON.stringify(r.errors));
+   assert(r.difference.meaningful,operation);
+  }
+ }
+});

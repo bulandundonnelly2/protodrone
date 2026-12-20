@@ -22,10 +22,12 @@ export function skeleton(raw={}){
  ]};
 }
 // Skin boundaries and every internal void share the same curvilinear coordinates.
-export function armSection(motor,mode,t,bend,extraWidth=0){
+export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
  const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign(dx*dy);
  // Flare stations either side of each solid diaphragm between the three cavities.
- const half=u=>18-4*u+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
+ const breadth=profile.breadth||0;
+ const grade=u=>mode==='graded'?t*(14*(1-u)**3-7*Math.sin(Math.PI*u)**2):0;
+ const half=u=>18-4*u+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
  function point(u,v){
   const lateral=side*Math.sin(Math.PI*u)*bend+v*half(u);
   return [x+dx*u-dy/L*lateral,y+dy*u+dx/L*lateral];
@@ -36,22 +38,25 @@ export function armSection(motor,mode,t,bend,extraWidth=0){
  const holes=[];
  if(mode==='veins'&&t>0){
   // Alternating triangular voids leave two perimeter spars joined by diagonal webs.
-  for(let i=0;i<6;i++){
-   const a=.115+i*.098,b=a+.16,k=(i%2?1:-1)*(.36+.35*t);
+  const count=Math.round(4+4*(profile.repetition??.5)),pitch=.588/count;
+  for(let i=0;i<count;i++){
+   const a=.115+i*pitch,b=a+pitch*1.6,k=(i%2?1:-1)*(.36+.35*t);
    holes.push([point(a,k),point(b,k),point((a+b)/2,-k*.71)]);
   }
  }
  if(mode==='ladder'&&t>0){
   // Paired rails joined by transverse ribs. The outer seats remain solid.
-  for(let i=0;i<5;i++){
-   const a=.13+i*.133,b=a+.092,k=.26+.39*t;
+  const count=Math.round(3+4*(profile.repetition??.5)),pitch=.665/count;
+  for(let i=0;i<count;i++){
+   const a=.13+i*pitch,b=a+.69*pitch,k=.26+.39*t;
    holes.push([point(a,-k),point(b,-k),point(b,k),point(a,k)]);
   }
  }
  if(mode==='cell'&&t>0){
-  for(let i=0;i<5;i++){
-   const u=.175+i*.134;
-   holes.push(Array.from({length:6},(_,j)=>point(u+.055*Math.cos(j*Math.PI/3),(.36+.35*t)*Math.sin(j*Math.PI/3))));
+  const count=Math.round(3+4*(profile.repetition??.5)),pitch=.67/count;
+  for(let i=0;i<count;i++){
+   const u=.108+(i+.5)*pitch;
+   holes.push(Array.from({length:6},(_,j)=>point(u+pitch*.40*Math.cos(j*Math.PI/3),(.36+.35*t)*Math.sin(j*Math.PI/3))));
   }
  }
  return {outline,holes};
