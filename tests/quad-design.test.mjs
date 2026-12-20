@@ -227,3 +227,70 @@ test('Bounded observation extremes keep default equipment and rotor checks intac
   }
  }
 });
+
+import {frames,renderFrame} from '../lab/quad-options.mjs';
+test('Compare frames retains the rig, editable geometry and reference across a project round trip',()=>{
+ for(const feature of examples){
+  const models=frames.map(([variant])=>design([feature],{ambition:4,variant}));
+  const arms=r=>r.paths.filter(p=>p.lab?.kind==='arm').map(p=>p.pts);
+  const baseline=arms(models[1].at(0));
+  const volumes=models.map((model,i)=>{
+   assert(model.compareFrames);
+   assert.deepEqual(arms(model.at(0)),baseline);
+   for(const strength of [50,100]){
+    const r=model.at(strength);
+    assert(r.ok,feature+' '+model.params.variant+' '+r.errors.join(' '));
+    const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+    const rig=paths.find(p=>p.skeleton).skeleton;
+    assert.deepEqual(rig.motors,models[1].params.motors);
+    assert.deepEqual(rig.bays,models[1].params.bays);
+    assert.equal(rig.variant,frames[i][0]);
+    assert(paths.some(p=>p.inspirationKeys?.includes(feature)));
+    assert.equal(paths.filter(p=>p.lab?.kind==='brace').length,i===2||i===1&&feature==='wing veins'?2:0);
+    const group=new THREE.Group();
+    const result=buildStudioParts(group,paths,paths.map(p=>sampleConceptPath(p).map(([x,y])=>[x-450,350-y])),[],[]);
+    assert.equal(result.skippedOpenings.length,0);
+    if(strength===100&&feature==='wing veins'){
+     let pixels;
+     const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:image=>pixels=image.data})};
+     renderFrame(THREE,canvas,group,rig);
+     const rgba=new Uint32Array(pixels.buffer);assert(rgba.some(pixel=>pixel!==rgba[0]));
+    }
+   }
+   return model.at(100).checks.quad.volume;
+  });
+  assert(volumes[0]<volumes[1]&&volumes[1]<volumes[2],feature);
+ }
+});
+test('Comparison respects unsupported traits, limited ambition and manufacturing limits',()=>{
+ assert(!design([],{ambition:4}).compareFrames);
+ assert(!design(['wing veins'],{ambition:1}).compareFrames);
+ for(const [variant] of frames)assert(!design(['hollow stem'],{ambition:4,variant,minimumWeb:5}).at(100).ok);
+});
+
+test('Whole-aircraft alternatives change measured parts and respect the selected mechanism',()=>{
+ for(const feature of ['wing veins','hollow stem','long beak']){
+  const [small,wide]=['direct','braced'].map(variant=>design([feature],{ambition:2,variant}).at(100));
+  for(const r of [small,wide]){
+   assert(r.ok,r.errors.join(' '));
+   assert.deepEqual(new Set(r.paths.flatMap(p=>p.studyRole||[])),new Set(['hull','deck','arms','gear','mount','prop']));
+  }
+  for(const key of ['shellLength','bladeArea','coverArea','mountArea','stance'])
+   assert(small.checks.quad[key]<wide.checks.quad[key],feature+' '+key);
+ }
+ for(const variant of ['direct','braced']){
+  const r=design(['serrated feathers','impact attenuation'],{ambition:2,variant}).at(100);
+  assert(r.ok);
+  assert(r.paths.filter(p=>p.lab?.kind==='blade').every(p=>p.lab.edgeCount===205&&!p.partDesign?.prop));
+  assert(r.paths.some(p=>p.flexure===1));
+ }
+});
+test('Skid support and opposing blade outlines are checked after edits',()=>{
+ const {paths}=design(['hollow stem'],{ambition:2,variant:'direct'}).at(100);
+ const check=input=>inspectGenerated(paths,'multirotor',input);
+ assert.equal(check({}).checks.quad.supportMargin,null);
+ assert(check({x:0,y:0}).checks.quad.supportMargin>0);
+ assert(check({x:70,y:0}).errors.some(e=>e.includes('skid support')));
+ paths.find(p=>p.lab?.kind==='blade').pts[6].x+=1;
+ assert(check({}).errors.some(e=>e.includes('opposing blade')));
+});

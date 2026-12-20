@@ -29,6 +29,12 @@ export function quadChecks(paths,cuts,checks,input={}){
   const [[a,b],[c,d]]=openPoints(shaft),x=(a+c)/2,y=(b+d)/2;
   const spin=Math.sign(x*y),sector=Math.sign(x)+','+Math.sign(y);
   if(!spin||occupied.has(sector)||shaft.lab.spin!==spin)fail('Keep one motor per quadrant and opposite motors rotating together.',shaft);
+  // Test dynamic symmetry geometrically. Equal mass and pitch still need bench checks.
+  const pair=paths.filter(p=>p.lab?.kind==='blade'&&p.lab.assembly===shaft.lab.assembly);
+  if(pair.length!==2||pair[0].pts.length!==pair[1].pts.length||pair[0].pts.some((pt,i)=>{
+   const other=pair[1].pts[i];
+   return Math.hypot(pt.x+other.x-900-2*x,pt.y+other.y-700+2*y)>.01;
+  }))fail('Match opposing blade outlines about their shaft before checking balance.',shaft,...pair);
   occupied.add(sector);motors.push({x,y,spin});
   const arm=arms.find(p=>p.lab.part==='arm'+(Number(shaft.lab.assembly?.slice(5))-1));
   if(!arm||!inside([x,y],openPoints(arm))||!openPoints(arm).some(pt=>inside(pt,body)))fail('Restore a continuous arm from the body to each motor centre.',shaft,arm);
@@ -63,7 +69,24 @@ export function quadChecks(paths,cuts,checks,input={}){
   fail('Required rotor safety margin is missing. Increase spacing or narrow the casing.',...shafts,hull);
  if(cuts.wall!=null&&cuts.wall<s.minimumWeb)fail('Remaining web is below the selected manufacturing limit.',...paths.filter(p=>cuts.wallIds.includes(p.id)));
  if(arms.some(p=>p.lab.section==='tube'&&(p.lab.wall<s.minimumWeb||p.pts.length!==29)))fail('Tube walls or section stations need review.',...arms);
- if(fittings(paths).filter(f=>f.kind==='skid').length!==2)fail('Both landing supports must remain on the casing.',hull);
+ const hardware=fittings(paths),skids=hardware.filter(f=>f.kind==='skid');
+ if(skids.length!==2||skids.some(s=>[s.q[0],s.q[3]].some(([x,y])=>!inside([x-450,350-y],body))))
+  fail('Both landing supports must remain on the casing.',hull);
+ const stance=skids.length===2?Math.abs(skids[0].q[1][0]-skids[1].q[1][0]):null;
+ // Conservative flat-ground screen between skid supports, excluding upturned toes.
+ let supportMargin=null;
+ if(stance&&Number.isFinite(input.x)&&Number.isFinite(input.y)){
+  const contact=skids.map(({q})=>[.19,.8].map(t=>[q[1][0]-450,350-q[1][1]-t*(q[2][1]-q[1][1])]));
+  const xs=contact.map(q=>q[0][0]);
+  supportMargin=Math.min(input.x-Math.min(...xs),Math.max(...xs)-input.x,
+   ...contact.flatMap(([a,b])=>[a[1]-input.y,input.y-b[1]]));
+  if(supportMargin<=0)fail('Loaded CG falls outside the conservative skid support region. Review landing stance or mass placement.',hull);
+ }
+ const bladeArea=paths.filter(p=>p.lab?.kind==='blade').reduce((sum,p)=>sum+area(openPoints(p)),0);
+ const shellLength=Math.max(...body.map(q=>q[1]))-Math.min(...body.map(q=>q[1]));
+ const mountArea=hardware.filter(f=>f.kind==='mount').reduce((sum,f)=>sum+area(f.q),0);
+ const coverArea=area(cover);
+
  const yaw=trim(motors,input);
  if(yaw&&(yaw.reserve< -1e-6||yaw.minimum< -1e-6))fail('Static yaw trim needs unavailable motor thrust under the equal torque-ratio assumption.',...shafts);
  const openings=paths.filter(p=>p.lab?.kind==='opening'&&p.lab.part!=='deck');
@@ -98,5 +121,5 @@ export function quadChecks(paths,cuts,checks,input={}){
  const stock=input.density>0?volume*input.density/1000:null;
  if(stock>0&&input.mass>0&&stock>=input.mass)fail('Nominal frame stock alone meets or exceeds total mass. Review density and mass.',...arms);
  if(input.allowable>0&&stress>input.allowable)fail('Nominal arm bending stress exceeds the entered allowable.',...arms);
- checks.quad={motors,yaw,wall:cuts.wall,area:plan,bays:s.bays,stock,stress,deflection};
+ checks.quad={supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
 }

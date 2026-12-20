@@ -40,19 +40,32 @@ const checks={
  gear:['Change skid stance and rake','Explore touchdown stability','Wider skids add drag.','Measure tip angle with the loaded battery.']
 };
 const components={arms:'Frame arms',hull:'Fuselage',deck:'Battery cover',prop:'Propellers',mount:'Motor mounts',gear:'Landing gear'};
-export function programme(links,level,t,excluded=[]){
+export function programme(links,level,t,excluded=[],variant){
  const [kind,source]=[...links][0]||[];
  if(!source||!studies[kind]||!t)return null;
  const [bow,width,tail,shoulder,corner,prop,mount,gear]=studies[kind];
- const gain=[0,0,.48,.8,1][level]*t;
+ const compact=variant==='direct',wide=variant==='braced';
+ const alternative=level>=2&&(compact||wide);
+ const gain=(alternative?[0,0,.72,.88,1]:[0,0,.48,.8,1])[level]*t;
  const options={};
  if(level>=3&&mount&&!excluded.includes('mount'))options.mount=mount;
  if(level===4&&prop&&!links.has('edge')&&!links.has('wave')&&!excluded.includes('prop'))options.prop=prop;
  if(level===4&&gear&&!links.has('impact')&&!excluded.includes('gear'))options.gear=gear;
+ // Use the selected mechanism's dimensions. Keep dedicated blade and impact
+ // studies intact and leave user-specified component profiles alone.
+ if(alternative){
+  if(!excluded.includes('mount'))options.mount=compact?(mount==='segmented'?'rounded':'slender'):(mount==='slender'?'arched':mount);
+  if(!excluded.includes('prop')&&!links.has('edge')&&!links.has('wave'))
+   options.prop=compact?(prop||'segmented'):(mount==='faceted'?'faceted':mount==='segmented'?'arched':'rounded');
+  if(!excluded.includes('gear')&&!links.has('impact'))options.gear=compact?(gear==='broad'?'slender':gear||'swept'):(mount==='segmented'?'faceted':gear==='swept'?'arched':'broad');
+ }
  const {curvature=0,breadth=0}=source.profile||{};
- return {kind,source,options,gain,bow:Math.max(-43,Math.min(43,bow+curvature*14)),tail:tail*(1+.28*curvature),shoulder:shoulder+4*breadth,corner,width,
+ return {kind,source,options,gain,bow:Math.max(-43,Math.min(43,bow+curvature*14)),tail:alternative&&compact?-Math.min(10,3+tail*.14):tail*(1+.28*curvature)*(alternative?1.25:1),
+  shoulder:shoulder+4*breadth+(alternative?(compact?-6:7):0),
+  corner:alternative?(compact?corner+5:Math.max(4,corner-5)):corner,width,
+  lidOffset:alternative?(compact?-2:4):0,
   arms:gain>0&&!excluded.includes('frame arms'),
-  hull:level>=3&&!excluded.includes('fuselage'),
+  hull:(level>=3||alternative)&&!excluded.includes('fuselage'),
   lid:gain>0&&!links.has('cell')&&!links.has('wedges')&&!excluded.includes('deck')};
 }
 export function profilePart(p,plan){
@@ -67,7 +80,7 @@ export function profilePart(p,plan){
  }
  if(p.lab.kind==='deck'&&plan.lid){
   // Keep all corners outside the standard pack outline and the lid centred.
-  const c=9+(corner-9)*gain,w=39-5*gain,l=60-6*gain;
+  const c=9+(corner-9)*gain,w=39+(plan.lidOffset-5)*gain,l=60+(plan.lidOffset-6)*gain;
   const q=[[-w+c,-l],[w-c,-l],[w,-l+c],[w,l-c],[w-c,l],[-w+c,l],[-w,l-c],[-w,-l+c]];
   p.pts=[...q,q[0]].map(([x,y])=>({x:450+x,y:337-y}));
   return 'deck';
@@ -93,7 +106,8 @@ export function rationale(links,primary,paths,plan){
 export function coverRibs(plan,minimum){
  if(!plan?.lid)return [];
  const lines=[];
- const line=(a,b,c,d)=>lines.push([a,b,c,d]);
+ const scale=plan.lidOffset<0?1-.16*plan.gain:1+plan.lidOffset*.02*plan.gain;
+ const line=(a,b,c,d)=>lines.push([a*scale,b*scale,c*scale,d*scale]);
  const pair=(x,y,u,v)=>{for(const s of [-1,1])line(s*x,y,s*u,v)};
  switch(plan.kind){
  case 'veins':

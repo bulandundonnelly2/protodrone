@@ -41,7 +41,8 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  const form='multirotor',ids=new Map(),links=translations(traits,key);
  const level=()=>Math.min(4,Math.max(1,Math.round(controls?.ambition??settings.ambition??2)));
  const whole=()=>controls?.ambition!=null||settings.ambition!=null;
- const planFor=t=>whole()?programme(links,level(),t,contours.overrides||[]):null;
+ const planFor=t=>whole()?programme(links,level(),t,contours.overrides||[],settings.variant):null;
+ const variant=t=>planFor(t)?.gain?settings.variant:"reference";
  const params=skeleton({...settings,guard:!!(settings.guard||links.has('guard'))});
  const contours=controls||{style:()=>style,options:{}};
  const mark=(p,ref)=>{if(ref){p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),ref.key])];p.provenanceVersion=2}};
@@ -59,7 +60,10 @@ export function quadPreview({traits,key,id,settings,style,controls}){
   const sweep=shape?.controls?.find(c=>c.target==='sweep');
   const profile=links.get(frame)?.profile||{};
   const bias=profile.curvature||0;
-  const bend=frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const nativeBend=frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const route=plan?.arms?variant(t):"reference",width=plan?.arms?plan.width*plan.gain:0;
+  const bend=route==='direct'?nativeBend*.18:route==='braced'?(nativeBend>=0?-36:36)*t:nativeBend;
+  const sectionWidth=route==='direct'?Math.max(-10*t,width-6*t):route==='braced'?width+6*t:width;
   const out=[],counts=new Map();
   function add(p){
    const token=[p.lab.kind,p.lab.assembly||p.lab.part].join('/'),n=counts.get(token)||0;
@@ -71,7 +75,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const k=p.lab.kind;
    if(k==='arm'){
     const station=params.motors[Number(p.lab.part.slice(3))];
-    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,plan?.arms?plan.width*plan.gain:0,profile);
+    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,sectionWidth,profile);
     p.pts=closed(outline);p.lab.section=frame;
     if(frame==='tube'){p.lab.wall=4-2*t;p.lab.nodeRise=5*t}
     mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
@@ -122,7 +126,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    }
   }
   // A closed load path down each side. Land beyond the last triangular opening.
-  if(frame==='veins')for(const side of [0,1]){
+  if(route==='braced'||(frame==='veins'&&route!=='direct'))for(const side of [0,1]){
    const anchor=i=>{
     const q=out.find(p=>p.lab.part==='arm'+i&&p.lab.kind==='arm').pts;
     return [(q[10].x+q[17].x)/2-450,350-(q[10].y+q[17].y)/2];
@@ -134,11 +138,15 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    });
    const rail={kind:'pen',weight:1.2,smooth:false,pts:closed([...edge(-1),...edge(1).reverse()]),
     lab:{kind:'brace',trait:null,part:'brace'+side},surfaceRole:'frame',bioLayer:true};
+   if(route==='braced')extra(rail,'arms');
    mark(rail,links.get('veins'));add(rail);
   }
   return groupLabParts(out);
  }
  const baseline=make(0);
+ function description(v,t){
+  return variant(t)==='direct'&&v===links.get('veins')?v.chain[4].replace(' and tie each side together',''):v.chain[4];
+ }
  function realised(paths){
   return [...links.entries()].filter(([kind,v])=>paths.some(p=>
    p.inspirationKeys?.includes(v.key)&&({arch:p.lab?.section==='arch',graded:p.lab?.section==='graded',ladder:p.lab?.section==='ladder',veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
@@ -179,16 +187,24 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    if(p.inspirationKeys?.length)changed.push(p.id);
   }
   const meaningful=!!(changed.length+added.length);
-  const labels=realised(paths).map(v=>v.chain[4]);
+  const labels=realised(paths).map(v=>description(v,t));
   return {...inspectGenerated(paths,form),paths,mode:meaningful?'creative':'study',label:labels.join(' · ')||'X quadcopter',studyReason:params.corrections.join(' '),difference:{changed,added,meaningful}};
  }};
  const preview=wedgePreview(inner,eligible.filter(v=>links.get("wedges")?.key===key(v)),form,key,id,inspectGenerated);
- return {...preview,links,params,at(strength){
+ return {...preview,links,params,get compareFrames(){return !!planFor(1)?.gain},at(strength){
   const result=preview.at(strength);
   const hull=result.paths.find(p=>p.skeleton);
   if(hull){
    const rows=realised(result.paths);
    hull.designRationale=whole()?rationale(links,rows,result.paths,planFor(Math.min(1,strength/100))):rows;
+   const route=variant(strength/100);
+   if(planFor(strength/100)?.arms&&(route==='direct'||route==='braced')){
+    for(const row of hull.designRationale){
+     if(row.chain[3]!=='Frame arms')continue;
+     if(row.secondary)row.chain[4]=route==='direct'?'Straighten and narrow the middle of each arm':'Widen and bow the arms and connect each pair with a side rail';
+     else if(row.key===links.get('veins')?.key)row.chain[4]=description(links.get('veins'),strength/100);
+    }
+   }
    if(whole())hull.ambition=level();
   }
   return result;
