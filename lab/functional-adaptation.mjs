@@ -42,7 +42,7 @@ export function assessTrait(q,subject){
  return {...q,relevance:{...readMapping(raw),classification:usable?'exploratory':'unsuitable',mode:usable?mode:'review',component:labels[usable?mode:'review'],mechanism:mechanism||clean(q.why)||'No supported mechanism established.',application:localShark?'Explore a gradual taper of the existing fuselage on a compatible aircraft. On a multi-rotor, investigate this only for forward-flight conditions; hover benefit is not established.':application||'No component adaptation proposed.',benefit:clean(raw.benefit)||'No performance benefit established.',compatible:usable?compatible:[],preferred:usable?preferred:[],tradeoffs:clean(raw.tradeoffs)||'Trade-offs require investigation.',evidence:'AI-suggested hypothesis; no independently checked source attached.',sourceTitle:'',sourceUrl:'',validation:validation||'Identify a mechanism and supporting research before applying.',alternative:clean(raw.alternative)||'Explore a different characteristic or natural reference.'}};
 }
 export function assessTraits(list,subject){
- const out=list.map(q=>assessTrait(q,subject));
+ const out=list.filter(q=>!q.discovery).map(q=>assessTrait(q,subject));
  for(const c of catalogue){
   if(!c.subject.test(subject)||out.some(q=>q.relevance.sourceUrl===c.sourceUrl||c.operation&&q.relevance.operation===c.operation&&q.relevance.classification!=='unsuitable'))continue;
   out.unshift(assessTrait({quality:c.quality,feature:c.featureName,why:c.mechanism,translation:c.application,caveat:'Mechanism from literature; it may not be visible in the study image.',traceLabel:'',traceRule:''},subject));
@@ -52,7 +52,7 @@ export function assessTraits(list,subject){
  if(/\bshark\b/i.test(subject)&&!out.some(q=>q.relevance.mode==='fuselage'&&q.relevance.classification!=='unsuitable')&&!list.some(q=>q.relevance?.classification==='unsuitable'&&/fusiform|taper|streamlin/i.test(q.feature||''))){
   out.unshift(assessTrait({quality:'Aerodynamics',feature:'Streamlined fusiform body contour',why:'Shark body shape is a biological reference for gradual contour transitions in water, not proof of aircraft performance.',translation:'Investigate the external body contour only.',caveat:'A water-to-air analogy; image and proposed geometry do not establish a benefit.',relevance:{classification:'exploratory',mode:'fuselage',mechanism:'Fusiform body with gradual taper',application:'Compare a body contour concept with the neutral enclosure',compatible:['swept','hybrid','multirotor'],benefit:'Investigate forward-flight drag; no benefit established.',tradeoffs:'Packaging, mass and fluid regimes differ.',validation:'Compare the baseline and adapted enclosure through appropriate engineering review.',alternative:'Keep the neutral enclosure if no benefit can be established.'}},subject));
  }
- return out.slice(0,6);
+ return [...out.slice(0,6),...list.filter(q=>q.discovery).slice(0,4).map(q=>assessTrait(q,subject))];
 }
 export function canApply(q,form){return compatibleForms(q).includes(form)}
 export function preferredForm(q,fallback){const allowed=compatibleForms(q);return allowed.includes(fallback)?fallback:allowed[0]||fallback}
