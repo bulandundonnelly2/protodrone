@@ -3,13 +3,15 @@ import {capturePart,fitPart,familyOf} from './saved-parts.mjs';
 
 import {choices} from './editor-options.mjs';
 export {choices};
+// Size controls use absolute section dimensions. Plan edits stay relative.
+const sectionKinds={body:'hull',deck:'deck',arms:'arm',prop:'blade',mount:'shaft'};
 export const controls={
- body:[['width','Width',75,135,100,'%'],['length','Length',85,125,100,'%'],['crown','Nose depth · 3D',-50,70,0,'%']],
- deck:[['width','Width',75,120,100,'%'],['length','Length',75,120,100,'%'],['y','Forward',-20,20,0,' mm']],
- arms:[['width','Spar breadth',75,140,100,'%'],['bow','Bow',-24,24,0,' mm']],
- prop:[['width','Blade chord',80,120,100,'%']],
- mount:[['amount','Flange depth',10,100,60,'%']],
- gear:[['amount','Support profile',10,100,55,'%']]
+ body:[['width','Width',75,135,100,'%'],['length','Length',85,125,100,'%'],['crown','Nose depth · 3D',-50,70,0,'%'],['sectionSize','Shoulder fullness',55,145,100,'%']],
+ deck:[['width','Width',75,120,100,'%'],['length','Length',75,120,100,'%'],['y','Forward',-20,20,0,' mm'],['sectionSize','Lid thickness',3,9,4,' mm']],
+ arms:[['width','Spar breadth',75,140,100,'%'],['bow','Bow',-24,24,0,' mm'],['sectionSize','Spar depth',11,23,15,' mm']],
+ prop:[['width','Blade chord',80,120,100,'%'],['sectionSize','Blade thickness',80,135,100,'%']],
+ mount:[['amount','Flange spread',10,100,60,'%'],['sectionSize','Flange thickness',4,14,7,' mm']],
+ gear:[['amount','Support profile',10,100,55,'%'],['extension','Extra leg length',0,35,0,' mm']]
 };
 function resize(paths,kind,values){
  const {width=100,length=100,y=0,bow=0,amount}=values;
@@ -20,6 +22,15 @@ function resize(paths,kind,values){
   if(p.skeleton&&kind==='body')p.lab.crown=values.crown/100;
   if(p.lab.kind==='bridge')continue;
   ids.push(p.id);
+  if(p.lab.kind===sectionKinds[kind]){
+   const initial=controls[kind].find(([key])=>key==='sectionSize')[4];
+   if(values.sectionSize===initial)delete p.lab.sectionSize;
+   else p.lab.sectionSize=values.sectionSize;
+  }
+  if(kind==='gear'&&p.partDesign){
+   if(values.extension)p.partDesign.extension=values.extension;
+   else delete p.partDesign.extension;
+  }
   if(kind==='mount'||kind==='gear'){
    if(!p.partDesign)throw Error('Choose a new profile for this component first.');
    p.partDesign.amount=amount/100;continue;

@@ -564,3 +564,41 @@ test('the same hollow-stem observation changes wall stock with the selected obje
   }
  }
 });
+
+import {capturePart as saveSection,fitPart as reuseSection} from '../lab/saved-parts.mjs';
+test('3D section limits change mesh elevations, transfer with parts and clear swept disks',()=>{
+ function elevations(paths){
+  const z=[];
+  const group=mesh(paths);group.updateMatrixWorld();
+  group.traverse(m=>{
+   if(!m.isMesh)return;
+   const pos=m.geometry.attributes.position;
+   let total=0;
+   for(let i=0;i<pos.count;i++)total+=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld).z**2;
+   z.push(Math.round(total));
+  });
+  return z.sort((a,b)=>a-b);
+ }
+ for(const architecture of ['X','H']){
+  const base=design([],{architecture}).at(0).paths;
+  for(const [kind,fields] of Object.entries(editControls)){
+   const [key,,min,max]=fields.at(-1);
+   const values=Object.fromEntries(fields.map(([k,,,,initial])=>[k,initial]));
+   const resize=v=>editComponent(base,kind,'resize',{...values,[key]:v},{id:deps.id,validate}).paths;
+   const signatures=[];
+   for(const v of [min,max]){
+    const paths=validate(JSON.parse(JSON.stringify(resize(v))));
+    const result=inspectGenerated(paths,'multirotor',{});
+    assert.ok(result.ok,kind+result.errors.join());
+    assert.deepEqual(sweepTest(THREE,mesh(paths),paths,8).conflicts,[],kind);
+    const saved=saveSection(paths,kind,kind);
+    const reused=reuseSection(base,saved,deps.id,validate).paths;
+    assert.deepEqual(elevations(reused),elevations(paths),kind);
+    signatures.push(elevations(paths));
+    if(kind==='arms')assert(Math.abs(goalStock(paths,1).volume-result.checks.quad.volume)<1e-5);
+   }
+   assert.notDeepEqual(signatures[0],signatures[1],kind);
+   assert.throws(()=>resize(max+1));
+  }
+ }
+});

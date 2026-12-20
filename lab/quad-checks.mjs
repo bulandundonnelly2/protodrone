@@ -129,7 +129,13 @@ export function quadChecks(paths,cuts,checks,input={}){
  const openings=paths.filter(p=>p.lab?.kind==='opening'&&p.lab.part!=='deck');
  const plan=bridges.reduce((n,p)=>n+area(openPoints(p)),0)+arms.reduce((n,p)=>n+area(openPoints(p)),0)-openings.reduce((n,p)=>n+area(openPoints(p)),0);
  // Nominal extrusions in mm³. Excludes bevels, hardware and joint overlaps.
- let volume=plan*15;
+ const depth=arms[0]?.lab.sectionSize??15;
+ if(arms.some(p=>(p.lab.sectionSize??15)!==depth))fail('Use matching spar depths.',...arms);
+ const blades=paths.filter(p=>p.lab?.kind==='blade');
+ for(const group of [blades,shafts])if(group.some(p=>p.lab.sectionSize!==group[0].lab.sectionSize))
+  fail('Use matched sections on all four drives.',...group);
+ if(deck&&(deck.lab.sectionSize??4)<s.minimumWeb)fail('Lid thickness is below the minimum web.',deck);
+ let volume=plan*depth+bridges.reduce((n,p)=>n+area(openPoints(p))*(15-depth),0);
  for(const rail of paths.filter(p=>p.lab?.kind==='brace'))volume+=10*area(openPoints(rail));
  let stress=0,deflection=0;
  for(const arm of arms){
@@ -141,7 +147,7 @@ export function quadChecks(paths,cuts,checks,input={}){
    const rise=arm.lab.nodeRise??0;
    if(!Number.isFinite(rise)||rise<0||rise>5)fail('Check spar node height.',arm);
    else for(const i of [4,8])volume+=rise*area([q[i],q[i+1],q[26-i],q[27-i]]);
-   for(const hole of sparVoids(q,w))volume-=area(hole)*(15-2*w);
+   for(const hole of sparVoids(q,w))volume-=area(hole)*(depth-2*w);
   }
   // Straight cantilever equivalent, minimum station width. Do not extrapolate to lattices.
 
@@ -158,8 +164,8 @@ export function quadChecks(paths,cuts,checks,input={}){
   if(b<s.minimumWeb)fail('Spar width normal to its path falls below the minimum web.',arm);
   if(h||openings.length||!(input.thrust>0))continue;
   if(b<=2*w||!L){fail('Collapsed arm section.',arm);continue}
-  const I=(b*15**3-(w?(b-2*w)*(15-2*w)**3:0))/12;
-  stress=Math.max(stress,input.thrust*L*7.5/I);
+  const I=(b*depth**3-(w?(b-2*w)*(depth-2*w)**3:0))/12;
+  stress=Math.max(stress,input.thrust*L*depth/(2*I));
   if(input.modulus>0)deflection=Math.max(deflection,input.thrust*L**3/(3000*input.modulus*I));
  }
  const stock=input.density>0?volume*input.density/1000:null;

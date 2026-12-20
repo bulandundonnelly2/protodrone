@@ -415,12 +415,12 @@ export function buildComponents(T,group,paths,parts){
     }
     if(fitted)for(const s of set)if(s.mesh)symbols.add(s.mesh);
   }
-  for(const {kind,ids,q,s,rake,profiles,knees,landing,bottom,radius,halfLength} of fittings(paths)){
+  for(const {kind,ids,q,s,rake,profiles,knees,landing,bottom,thickness,radius,halfLength} of fittings(paths)){
     const first=out.length,tool=tools(T,out,ids,kind),xy=q.map(([x,y])=>[x-450,350-y]);
     const v=(i,z)=>new T.Vector3(...xy[i],z);
     if(kind==='mount'){
-      tool.plate(xy,-6,7,graphite);
-      tool.plate(xy,-7,1.2,alu);
+      tool.plate(xy,1-thickness,thickness,graphite);
+      tool.plate(xy,-thickness,1.2,alu);
     }else if(kind==='skid'&&landing){
       const floating=landing==='floats';
       const strut=(a,b,r,c)=>tool.put(new T.TubeGeometry(new T.LineCurve3(a,b),1,r,12,false),c);
@@ -458,7 +458,7 @@ export function buildComponents(T,group,paths,parts){
         tool.put(new T.SphereGeometry(1,40,24).scale(radius,halfLength,radius).translate(c.x,c.y,c.z),ivory);
       }
     }else if(kind==='skid'){
-      const floor=skidFloor(s);
+      const floor=bottom??skidFloor(s);
       const tube=(points,r,c)=>tool.put(new T.TubeGeometry(new T.CatmullRomCurve3(points),18,r,8,false),c);
       for(const [i,j] of [[0,1],[3,2]]){
         const a=v(i,0),b=v(j,floor).lerp(v(3-j,floor),.19);

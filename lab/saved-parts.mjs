@@ -79,6 +79,7 @@ export function fitPart(target,part,id,validate){
     old.forEach((p,i)=>{
      if(kind==='mount'){
       transfer(p,group[i],['partDesign','baseFitting']);
+      transfer(p.lab,group[i].lab,['sectionSize']);
       delete p.inspirationKeys;delete p.bioOffset;
      }else{
       const q=clean(group[i]),[x,y,spin]=anchors[key],[a,b,original]=part.seats[key];

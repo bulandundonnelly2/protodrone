@@ -8,7 +8,7 @@ const profiles={
  broad:[.03,.42,5,.12,1.3],swept:[.14,-.14,3,.61,.92],
  segmented:[.08,.06,8,.39,.86]
 };
-export const validDesign=d=>!!d&&(d.splay===undefined||(Number.isFinite(d.splay)&&d.splay>=0&&d.splay<=1))&&(!d.landing||Object.hasOwn(gearNames,d.landing))&&Object.hasOwn(profiles,d.family)&&(!d.mountFamily||Object.hasOwn(profiles,d.mountFamily))&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=1;
+export const validDesign=d=>!!d&&(d.extension===undefined||(d.gear&&Number.isFinite(d.extension)&&d.extension>=0&&d.extension<=35))&&(d.splay===undefined||(Number.isFinite(d.splay)&&d.splay>=0&&d.splay<=1))&&(!d.landing||Object.hasOwn(gearNames,d.landing))&&Object.hasOwn(profiles,d.family)&&(!d.mountFamily||Object.hasOwn(profiles,d.mountFamily))&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=1;
 export function bladePoint(u,v,w,d){
  if(!d?.prop||!validDesign(d))return [u,v,w];
  const [bend,width]=profiles[d.family],s=d.amount;
@@ -75,7 +75,7 @@ export function fittings(paths){
     const a=i*Math.PI/lobes,R=r*((pod?1:1.05)+(i%2?.03:.6)*s);
     return [x+R*Math.cos(a),y+R*Math.sin(a)];
    });
-   out.push({kind:'mount',q,ids:[p.id],s});
+   out.push({kind:'mount',q,ids:[p.id],s,thickness:p.lab?.sectionSize??7});
   }
   if(!d.gear&&!d.fin)continue;
   const surface=surfaces.find(v=>v.group[0]===p);
@@ -95,7 +95,7 @@ export function fittings(paths){
      const reach={feet:10,extension:31,hinge:68,floats:58,pads:0}[landing];
      const splay=(d.splay||0)*({feet:21,extension:27,hinge:12,pads:16}[landing]||0);
      const X=x+sign*(reach*(.55+.45*s)*(landing==='hinge'?1:spread)+splay);
-     const bottom={feet:-42-5*s,extension:-65-28*s,hinge:-65-36*s,floats:-89-16*s,pads:-41-3*s}[landing];
+     const bottom={feet:-42-5*s,extension:-65-28*s,hinge:-65-36*s,floats:-89-16*s,pads:-41-3*s}[landing]-(d.extension??0);
      const radius={feet:7,extension:8,hinge:9,floats:25,pads:14}[landing]*(.75+.25*s);
      const fore=y+.04*len,aft=y+.52*len;
      const halfLength=landing==='floats'?(aft-fore)/2+30:radius;
@@ -111,16 +111,16 @@ export function fittings(paths){
      continue;
     }
     const X=x+sign*(hi-lo)*.35*spread*s;
-    const flexure=p.flexure||0;
+    const flexure=p.flexure||0,bottom=skidFloor(s)-(d.extension??0);
     const q=[[x,y],[X,y-.16*len],[X,y+.72*len],[x,y+.56*len]];
     // Shared sketch and solid control points in canvas coordinates plus elevation.
     const profiles=flexure?[[0,1],[3,2]].map(([i,j])=>{
      const [ax,ay]=q[i],by=q[j][1]*.81+q[3-j][1]*.19;
      const bend=(i===0?-1:1)*16*flexure;
-     const point=(t,delta)=>[ax+(X-ax)*t,ay+(by-ay)*t+delta,skidFloor(s)*t];
+     const point=(t,delta)=>[ax+(X-ax)*t,ay+(by-ay)*t+delta,bottom*t];
      return [point(0,0),point(.32,bend),point(.7,-bend),point(1,0)];
     }):null;
-    out.push({kind:'skid',ids,s,flexure,q,rake,profiles});
+    out.push({kind:'skid',ids,s,bottom,flexure,q,rake,profiles});
    }else{
     out.push({kind:'stabiliser',ids,s,q:[[x,y],[x+sign*len*.22*s,y+len*rake],[x+sign*len*.22*s,y+len*(rake+.24)],[x,y+.61*len]],rake});
    }

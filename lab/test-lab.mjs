@@ -21,17 +21,18 @@ export function frameStock(paths,density){
   polar+=factor*jz/12;
   volume+=factor*a/2;mx+=factor*b/6;my+=factor*c/6;
  }
+ const depth=paths.find(p=>p.lab?.kind==='arm')?.lab.sectionSize??15;
  for(const p of paths){
   const k=p.lab?.kind;
   if(!['arm','bridge','brace','opening'].includes(k)||p.lab.part==='deck')continue;
   const q=openPoints(p);
   const before=volume;
-  prism(q,k==='opening'?-15:k==='brace'?10:15);
+  prism(q,k==='opening'?-depth:k==='brace'?10:k==='arm'?depth:15);
   if(k==='brace')rails+=volume-before;
   if(k==='arm'&&p.lab.section==='tube'){
    if(q.length!==28||!(p.lab.wall>=2&&p.lab.wall<=4))throw Error('Restore hollow arm stations and wall thickness.');
    for(const i of [4,8])prism([q[i],q[i+1],q[26-i],q[27-i]],p.lab.nodeRise??0);
-   for(const hole of sparVoids(q,p.lab.wall))prism(hole,2*p.lab.wall-15);
+   for(const hole of sparVoids(q,p.lab.wall))prism(hole,2*p.lab.wall-depth);
   }
  }
  if(!(volume>0&&[volume,mx,my].every(Number.isFinite)))throw Error('Frame volume unavailable.');

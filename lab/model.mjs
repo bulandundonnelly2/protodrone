@@ -38,6 +38,7 @@ export function buildAirframe(T, group, paths) {
     const g=new T.ExtrudeGeometry(shape,{depth:h-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelSegments:2,steps:1});
     return put(g,c,0,0,z+b);
   }
+  const lid=paths.find(p=>p.lab?.kind==='deck')?.lab.sectionSize??4;
   const reinforced=paths.some(p=>p.lab?.kind==="stiffener");
   const motorFeet=!paths.some(p=>p.skeleton&&p.partDesign?.landing&&p.partDesign.landing!=='skids');
   const openings=paths.filter(p=>p.lab?.kind==='opening');
@@ -63,7 +64,7 @@ export function buildAirframe(T, group, paths) {
         const [px,py]=pt(R,0);cyl(px,py,14.5,2,39,graphite);
       }
     }
-    if(label==='stiffener')slab(q,33.8,p.lab.height,graphite,.18);
+    if(label==='stiffener')slab(q,29.8+lid,p.lab.height,graphite,.18);
     if(label==='bridge')slab(q,-9,15,alu,.3);
     if(label==='brace')slab(q,-8,10,alu,.3);
     if(label==='shaft' && q.length===2){
@@ -78,10 +79,12 @@ export function buildAirframe(T, group, paths) {
       });
       if(q.length<3)continue;
       if(label==='arm'){
+        // Keep the top seat fixed at +6 mm, including hollow spar bands.
+        const depthMM=p.lab.sectionSize??15,base=6-depthMM;
         if(p.lab.section==='tube'&&q.length===28){
           // Box spar with closed skins and solid transverse webs at the nodes.
           const w=Math.min(4,Math.max(2,p.lab.wall||3)),voids=sparVoids(q,w);
-          slab(q,-9,w,ink,0);slab(q,-9+w,15-2*w,alu,0,voids);slab(q,6-w,w,graphite,0);
+          slab(q,base,w,ink,0);slab(q,base+w,depthMM-2*w,alu,0,voids);slab(q,6-w,w,graphite,0);
           const rise=Math.min(5,Number(p.lab.nodeRise)||0);
           if(rise>0)for(const i of [4,8]){
             const band=[q[i],q[i+1],q[26-i],q[27-i]];
@@ -97,19 +100,19 @@ export function buildAirframe(T, group, paths) {
           for(let j=0;j<3;j++)for(let k=0;k<5;k++){const a=j*5+k,b=j*5+(k+1)%5,c=b+5,d=a+5;indices.push(a,b,c,a,c,d);}
           for(let k=1;k<4;k++)indices.push(0,k+1,k,15,15+k,16+k);
           const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();put(g,active?lime:alu);
-        }else slab(q,-6,12,active ? lime : alu,.6,cuts);
-        slab(q,-9,3,ink,.18,cuts);
+        }else slab(q,base+3,depthMM-3,active ? lime : alu,.6,cuts);
+        slab(q,base,3,ink,.18,cuts);
       }else{
         slab(shift(q,1.06),26,4,ink);
-        slab(q,30,4,active ? lime : graphite,.15,cuts);
+        slab(q,30,lid,active ? lime : graphite,.15,cuts);
         if(!active&&!reinforced){
           const a=rotation, k=scale;
           const local=(u,v)=>[x+k*(u*Math.cos(a)-v*Math.sin(a)),y+k*(u*Math.sin(a)+v*Math.cos(a))];
           for(let j=0;j<6;j++) for(const sign of [-1,1]){
             const y0=10+j*6;
-            slab([[5,0],[27,4],[27,6],[5,2]].map(([u,v])=>local(sign*u,y0+v)),34,.8,ink,.1);
+            slab([[5,0],[27,4],[27,6],[5,2]].map(([u,v])=>local(sign*u,y0+v)),30+lid,.8,ink,.1);
           }
-          slab([[-3,-38],[3,-38],[3,-19],[-3,-19]].map(([u,v])=>local(u,v)),34,.85,lime,.1);
+          slab([[-3,-38],[3,-38],[3,-19],[-3,-19]].map(([u,v])=>local(u,v)),30+lid,.85,lime,.1);
         }
       }
     }
@@ -133,7 +136,7 @@ export function buildAirframe(T, group, paths) {
         for(let k=0;k<sides;k++){
           const t=2*k*Math.PI/sides,alpha=.5-.5*Math.cos(t);
           vertices.push(a[0]+alpha*(u-a[0]),a[1]+alpha*(v-a[1]),
-            40+(1-alpha)*rise-.5*nominal*Math.tan(beta)+.055*nominal*Math.sin(t));
+            40+(1-alpha)*rise-.5*nominal*Math.tan(beta)+.055*nominal*Math.sin(t)*(p.lab.sectionSize??100)/100);
           if(i){
             const s=(i-1)*sides+k,d=(i-1)*sides+(k+1)%sides;
             indices.push(s,d,s+sides,d,d+sides,s+sides);
@@ -175,6 +178,13 @@ export function buildAirframe(T, group, paths) {
               const exposed=Math.max(0,Math.min(1,(-((ay+by)/2)-47)/26));
               const rise=Math.exp(-((i-7.15)**2)/1.65);
               high*=1+crown*exposed*rise*(1-.55*edgeValue**2);
+            }
+            // Change the side shoulders outside the equipment seat. Blend
+            // out at both ends and leave the belly and centreline untouched.
+            if(z1>z0&&p.lab.sectionSize!==undefined){
+              const side=Math.max(0,Math.min(1,(edgeValue-.55)/.45));
+              const gain=side*side*(3-2*side)*Math.sin(Math.PI*i/9);
+              high+=gain*(p.lab.sectionSize/100-1)*Math.min(high,24);
             }
             if(whorl&&z1>z0){
               const seat=Math.max(0,Math.min(1,(edgeValue-.44)*5,(i-1)*2,(7.5-i)*2));

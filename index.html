@@ -1628,7 +1628,7 @@ initSavedParts();
    group=new THREE.Group();
    const built=buildStudioParts(group,list,list.map(samplePath),[],[]);
    if(built.skippedOpenings.length)throw Error('An opening could not be built.');
-   renderFrame(THREE,groupCanvas,group,list.find(p=>p.skeleton).skeleton,kind.value==='gear');
+   renderFrame(THREE,groupCanvas,group,list.find(p=>p.skeleton).skeleton,kind.value==='gear',mode==='resize'?kind.value:null);
    groupCanvas.hidden=false;pic.style.display='none';
   }catch(e){
    if(token===revision){solid=false;$('edView').textContent='3D';$('edTip').textContent='Plan only · '+e.message}
@@ -1659,7 +1659,7 @@ initSavedParts();
   }
   apply.disabled=original||!result?.checks.ok||!result.changed;
  }
- const geometry=(list,k)=>JSON.stringify(list.filter(p=>matches(p,k)).map(p=>[p.pts,p.partDesign,p.morphology,p.flexure,p.spatial,p.lab?.crown||0]));
+ const geometry=(list,k)=>JSON.stringify(list.filter(p=>matches(p,k)).map(p=>[p.pts,p.partDesign,p.morphology,p.flexure,p.spatial,p.lab?.crown||0,p.lab?.sectionSize]));
  function preview(op){
   result=null;operation=op;original=false;counter=seed;
   for(const b of options.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.op===op);
@@ -1696,15 +1696,21 @@ initSavedParts();
   }
   if(mode==='resize'){
    const current=base.find(p=>matches(p,k));
+   const sized=base.find(p=>matches(p,k)&&p.lab?.sectionSize!==undefined);
    for(const [key,title,min,max,initial,unit] of controls[k]){
     const label=node('label',title),output=node('output'),input=node('input');
     input.type='range';input.min=min;input.max=max;input.step=1;
-    input.value=key==='crown'?Math.round(100*(base.find(p=>p.skeleton).lab.crown||0)):key==='amount'?Math.round(100*(current.partDesign?.amount??initial/100)):initial;
+    input.value=key==='sectionSize'?(sized?.lab.sectionSize??initial):key==='extension'?(current.partDesign?.extension??0):key==='crown'?Math.round(100*(base.find(p=>p.skeleton).lab.crown||0)):key==='amount'?Math.round(100*(current.partDesign?.amount??initial/100)):initial;
     values[key]=+input.value;output.textContent=input.value+unit;
-    input.oninput=()=>{if(key==='crown')solid=true;output.textContent=input.value+unit;values[key]=+input.value;preview('resize')};
+    input.oninput=()=>{if(['crown','extension','sectionSize'].includes(key))solid=true;output.textContent=input.value+unit;values[key]=+input.value;preview('resize')};
     label.append(output,input);options.append(label);
    }
-   $('edTip').textContent='Drag the green control below the plan to change '+controls[k][0][1].toLowerCase()+'. Matching parts change together.';
+   $('edTip').textContent='Section changes open in 3D. Matching parts change together. '+({
+    arms:'The upper motor seat stays fixed. Depth changes the frame stock estimate.',
+    body:'Fullness shapes the shoulders around the centre deck.',
+    prop:'Thickness is relative to the reference section. Recheck blade strength, balance and thrust before use.',
+    deck:'Ribs move with the lid.',mount:'The motor axis and seat stay fixed.',gear:'Check ground clearance and tipping with the loaded aircraft.'
+   })[k];
    preview('resize');return;
   }
   for(const [op,title] of Object.entries(choices[k])){
@@ -1748,8 +1754,26 @@ initSavedParts();
  dialog.onclose=()=>{revision++;cancelRequest()};
  $('edPrompt').oninput=()=>{cancelRequest();$('edReply').textContent=''};
  $('editCancel').onclick=()=>dialog.close();
- apply.onclick=()=>{
+ apply.onclick=async()=>{
   if(apply.disabled||!result)return;
+  if(mode==='resize'){
+   const token=revision;
+   let group;
+   apply.disabled=true;message.textContent='Checking full propeller sweeps…';
+   try{
+    const [{sweepTest}]=await Promise.all([import('./lab/test-lab.mjs'),loadGeometryTools()]);
+    if(token!==revision||!dialog.open)return;
+    const list=result.paths,margin=list.find(p=>p.skeleton).skeleton.clearance;
+    group=new THREE.Group();
+    const built=buildStudioParts(group,list,list.map(samplePath),[],[]);
+    if(built.skippedOpenings.length)throw Error('Could not build every opening. Review your dimensions.');
+    const hit=sweepTest(THREE,group,list,margin).conflicts[0];
+    if(hit)throw Error('Rotor clearance below '+margin+' mm near '+hit.other+'. Adjust dimensions or spacing.');
+   }catch(e){
+    if(token===revision){message.textContent=e.message;message.dataset.error='true';apply.disabled=false}
+    return;
+   }finally{if(group)disposeGroup(group)}
+  }
   if(signature!==JSON.stringify(paths)||generationRun!==null||proposed.length||projectBusy){dialog.close();$('status').textContent='Design changed. Reopen the component editor.';return}
   const checks=inspectGenerated(result.paths,'multirotor',hoverInput());
   if(!checks.ok){message.textContent=checks.errors.join(' ');apply.disabled=true;return}
@@ -3104,6 +3128,10 @@ function projectGeometry(list){
     p.bioOffset.some(v=>!Array.isArray(v)||v.length!==2||!v.every(x=>Number.isFinite(x)&&Math.abs(x)<=1000))))throw Error('Invalid reference displacement.');
  if(p.lab!==undefined){
    const spec=p.lab;
+   if(spec?.sectionSize!==undefined){
+    const range=({hull:[55,145],blade:[80,135],arm:[11,23],deck:[3,9],shaft:[4,14]})[spec.kind];
+    if(!range||!Number.isFinite(spec.sectionSize)||spec.sectionSize<range[0]||spec.sectionSize>range[1])throw Error('Invalid 3D section dimension.');
+   }
    if(!projectPlain(spec)||!['stiffener','bridge','brace','arm','shaft','sweep','hull','opening','deck','blade','optic'].includes(spec.kind)||
       ![null,'dragonfly','owl','kingfisher','honeycomb'].includes(spec.trait)||
       (spec.kind==='bridge'&&(p.pts.length!==19||!['bridge0','bridge1'].includes(spec.part)))||
