@@ -4,7 +4,7 @@ import {capturePart,fitPart,familyOf} from './saved-parts.mjs';
 import {choices} from './editor-options.mjs';
 export {choices};
 export const controls={
- body:[['width','Width',75,135,100,'%'],['length','Length',85,125,100,'%']],
+ body:[['width','Width',75,135,100,'%'],['length','Length',85,125,100,'%'],['crown','Nose depth · 3D',-50,70,0,'%']],
  deck:[['width','Width',75,120,100,'%'],['length','Length',75,120,100,'%'],['y','Forward',-20,20,0,' mm']],
  arms:[['width','Spar breadth',75,140,100,'%'],['bow','Bow',-24,24,0,' mm']],
  prop:[['width','Blade chord',80,120,100,'%']],
@@ -17,6 +17,7 @@ function resize(paths,kind,values){
  const ids=[];
  for(const p of paths){
   if(kind==='gear'?!p.skeleton:familyOf(p)!==kind)continue;
+  if(p.skeleton&&kind==='body')p.lab.crown=values.crown/100;
   if(p.lab.kind==='bridge')continue;
   ids.push(p.id);
   if(kind==='mount'||kind==='gear'){
@@ -62,7 +63,7 @@ export function editComponent(base,kind,op,values,{id,validate}){
   source=structuredClone(base);
   for(const p of source)if(familyOf(p)==='mount')p.partDesign={family:op,mount:true,amount:.85};
  }else{
-  const traits=op==='plain'?[]:[{feature:name,relevance:{operation:op}}];
+  const traits=op==='plain'?[]:[{feature:name,relevance:{operation:['round','spindle'].includes(op)?'nose':op}}];
   let local=0;
   const model=quadPreview({traits,key:()=>op,id:()=>++local,settings:{...spec,landing:'auto',architecture:base.some(p=>p.lab?.kind==='bridge')?'H':'X',ambition:1}});
   source=model.at(100).paths;

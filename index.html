@@ -1011,6 +1011,11 @@ function showConstraints(report,form){
  if(checks.quad){
   const {wall,yaw,area,motors}=checks.quad;
   row('Layout',checks.quad.architecture+'-frame · '+motors.length+' axes · '+Math.round(area/100)+' cm² arm plan area');
+  const f=checks.quad.fairing;
+  if(f){
+   row('Solid arms vs straight',f.stockDelta.toFixed(1)+'% nominal stock · '+f.projectionDelta.toFixed(1)+'% arm area under rotors. Excludes rails and hardware.');
+   row('Plan taper',f.front.toFixed(1)+'° nose · '+f.rear.toFixed(1)+'° tail. Test drag at equal speed and attitude. Check arm flex and thrust before inferring a benefit.');
+  }
   const gear=checks.quad.landing;
   row('Landing gear',gearNames[gear]+' · '+gearNotes[gear]);
   if(gear!=='floats')metric('Nominal camera clearance',checks.quad.cameraMargin);
@@ -1649,7 +1654,7 @@ initSavedParts();
   }
   apply.disabled=original||!result?.checks.ok||!result.changed;
  }
- const geometry=(list,k)=>JSON.stringify(list.filter(p=>matches(p,k)).map(p=>[p.pts,p.partDesign,p.morphology,p.flexure,p.spatial]));
+ const geometry=(list,k)=>JSON.stringify(list.filter(p=>matches(p,k)).map(p=>[p.pts,p.partDesign,p.morphology,p.flexure,p.spatial,p.lab?.crown||0]));
  function preview(op){
   result=null;operation=op;original=false;counter=seed;
   for(const b of options.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.op===op);
@@ -1677,9 +1682,9 @@ initSavedParts();
    for(const [key,title,min,max,initial,unit] of controls[k]){
     const label=node('label',title),output=node('output'),input=node('input');
     input.type='range';input.min=min;input.max=max;input.step=1;
-    input.value=key==='amount'?Math.round(100*(current.partDesign?.amount??initial/100)):initial;
+    input.value=key==='crown'?Math.round(100*(base.find(p=>p.skeleton).lab.crown||0)):key==='amount'?Math.round(100*(current.partDesign?.amount??initial/100)):initial;
     values[key]=+input.value;output.textContent=input.value+unit;
-    input.oninput=()=>{output.textContent=input.value+unit;values[key]=+input.value;preview('resize')};
+    input.oninput=()=>{if(key==='crown')solid=true;output.textContent=input.value+unit;values[key]=+input.value;preview('resize')};
     label.append(output,input);options.append(label);
    }
    $('edTip').textContent='Drag the green control below the plan to change '+controls[k][0][1].toLowerCase()+'. Matching parts change together.';
@@ -3084,6 +3089,7 @@ function projectGeometry(list){
       (spec.kind==='bridge'&&(p.pts.length!==19||!['bridge0','bridge1'].includes(spec.part)))||
       (spec.kind==='blade'&&(![18,205].includes(spec.edgeCount)||![9,10].includes(spec.diameter)))||
       (spec.kind==='stiffener'&&(!Number.isFinite(spec.height)||spec.height<.5||spec.height>6||p.pts.length!==5))||
+      (spec.crown!==undefined&&(spec.kind!=='hull'||!Number.isFinite(spec.crown)||spec.crown<-.5||spec.crown>.7))||
       (spec.kind==='hull'&&p.pts.length!==21)||p.pts.length>230)throw Error('Invalid biomimicry curve.');
  }
  ids.add(p.id);if((p.kind==='bezier'&&p.pts.length!==4)||(['ellipse','rect'].includes(p.kind)&&p.pts.length!==2)||p.pts.some(q=>!projectPlain(q)||!Number.isFinite(q.x)||!Number.isFinite(q.y)||Math.abs(q.x)>100000||Math.abs(q.y)>100000))throw Error('Invalid sketch coordinates.');

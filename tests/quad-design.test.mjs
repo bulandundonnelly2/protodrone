@@ -470,3 +470,48 @@ test('component profiles survive save, preserve motor stations and keep the base
   assert.throws(()=>editComponent(base,'arms','resize',{width:300,bow:0},{id:deps.id,validate}));
  }
 });
+
+test('streamlined references vary body stations, dorsal depth and arms at fixed motor seats',()=>{
+ const features=['Convex rostrum with rounded tip','Fusiform body with a long rear taper','Straight spear-like pointed bill'];
+ for(const architecture of ['X','H']){
+  const designs=features.map(feature=>quadPreview({traits:[{feature,relevance:{operation:'nose'}}],key:()=> 'shape',id:deps.id,settings:{architecture,ambition:2}}));
+  const outlines=new Set(),arms=new Set(),heights=[];
+  const motors=designs[0].at(0).paths.find(p=>p.skeleton).skeleton.motors;
+  for(const model of designs)for(const strength of [0,25,50,75,100]){
+   const r=model.at(strength);
+   assert(r.ok,r.errors.join());
+   const paths=validate(JSON.parse(JSON.stringify(r.paths))),hull=paths.find(p=>p.skeleton);
+   assert.deepEqual(hull.skeleton.motors,motors);
+   const g=mesh(paths);
+   assert.deepEqual(sweepTest(THREE,g,paths,8).conflicts,[]);
+   if(!strength)assert(!hull.lab.crown);
+   if(strength!==100)continue;
+   outlines.add(JSON.stringify(hull.pts));
+   arms.add(JSON.stringify(paths.find(p=>p.lab?.kind==='arm').pts));
+   let peak=0;
+   for(const m of g.children.filter(m=>m.name==='bio_hull')){
+    const a=m.geometry.attributes.position;
+    for(let i=0;i<a.count;i++)if(a.getY(i)<-76)peak=Math.max(peak,a.getZ(i));
+   }
+   heights.push(peak);
+  }
+  assert.equal(outlines.size,3);assert.equal(arms.size,3);
+  assert(heights[0]>heights[1]&&heights[1]>heights[2],JSON.stringify(heights));
+ }
+});
+
+test('fairing studies reduce nominal stock and projected overlap while rejecting a detached camera and pinched spar',()=>{
+ for(const feature of ['rounded snout','fusiform','pointed bill'])for(const architecture of ['H','X']){
+  const r=quadPreview({traits:[{feature,relevance:{operation:'nose'}}],key:()=>feature,id:deps.id,settings:{ambition:2,architecture}}).at(100);
+  const {stockDelta,projectionDelta}=r.checks.quad.fairing;
+  assert(stockDelta<0&&projectionDelta<0);
+  const cam=r.paths.find(p=>p.lab?.kind==='optic');
+  cam.pts.forEach(v=>v.y+=250);
+  const arm=r.paths.find(p=>p.lab?.kind==='arm');
+  arm.pts[6]={...arm.pts[21]};
+  const bad=inspectGenerated(r.paths,'multirotor',{});
+  assert(!bad.ok);
+  assert(bad.errors.some(e=>e.includes('mounting centre')));
+  assert(bad.errors.some(e=>e.includes('Spar width')));
+ }
+});

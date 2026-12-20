@@ -1,5 +1,6 @@
 import {inside,intersects,openPoints} from './outlines.mjs';
-import {sparVoids} from './quad-layout.mjs';
+import {fairingScreen} from './fairing.mjs';
+import {armSection,sparVoids} from './quad-layout.mjs';
 import {gravity} from './engineering.mjs';
 import {area} from './geometry.mjs';
 import {fittings} from './part-design.mjs';
@@ -93,6 +94,11 @@ export function quadChecks(paths,cuts,checks,input={}){
  const landing=skids[0]?.landing||'skids';
  // Allow 2 mm beneath the -30 mm housing and use the largest lens ring.
  const optic=paths.find(p=>p.lab?.kind==='optic');
+ if(Number.isFinite(hull.lab.crown)&&optic){
+  const lens=openPoints(optic);
+  const centre=[0,1].map(k=>lens.reduce((sum,p)=>sum+p[k],0)/lens.length);
+  if(!inside(centre,body))fail('Keep the camera mounting centre inside the fairing.',optic,hull);
+ }
  const lensScale=Math.min(3,Math.max(.1,Number(optic?.partScale)||1));
  const landingDepth=skids[0]?.bottom==null?null:-skids[0].bottom;
  const cameraMargin=landingDepth==null||!optic?null:landingDepth-Math.max(32,13+13*lensScale);
@@ -138,12 +144,19 @@ export function quadChecks(paths,cuts,checks,input={}){
    for(const hole of sparVoids(q,w))volume-=area(hole)*(15-2*w);
   }
   // Straight cantilever equivalent, minimum station width. Do not extrapolate to lattices.
-  if(h||openings.length||!(input.thrust>0))continue;
+
   const stations=q.slice(0,13).map(([x,y],i)=>{
    const [u,v]=q[27-i];return {x:(x+u)/2,y:(y+v)/2,b:Math.hypot(x-u,y-v)};
   });
   const L=stations.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-stations[i].x,p.y-stations[i].y),0);
-  const b=Math.min(...stations.map(p=>p.b));
+  // A station cut oblique to the local centreline overstates usable width.
+  const b=Math.min(...stations.map((p,i)=>{
+   const a=stations[Math.max(0,i-1)],z=stations[Math.min(12,i+1)];
+   const dx=z.x-a.x,dy=z.y-a.y,len=Math.hypot(dx,dy);
+   return len?Math.abs((q[i][0]-q[27-i][0])*dy-(q[i][1]-q[27-i][1])*dx)/len:0;
+  }));
+  if(b<s.minimumWeb)fail('Spar width normal to its path falls below the minimum web.',arm);
+  if(h||openings.length||!(input.thrust>0))continue;
   if(b<=2*w||!L){fail('Collapsed arm section.',arm);continue}
   const I=(b*15**3-(w?(b-2*w)*(15-2*w)**3:0))/12;
   stress=Math.max(stress,input.thrust*L*7.5/I);
@@ -152,5 +165,10 @@ export function quadChecks(paths,cuts,checks,input={}){
  const stock=input.density>0?volume*input.density/1000:null;
  if(stock>0&&input.mass>0&&stock>=input.mass)fail('Nominal frame stock alone meets or exceeds total mass. Review density and mass.',...arms);
  if(input.allowable>0&&stress>input.allowable)fail('Nominal arm bending stress exceeds the entered allowable.',...arms);
- checks.quad={landing,cameraMargin,displacement,architecture:h?'H':'X',supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
+ let fairing;
+ if(Number.isFinite(hull.lab.crown)&&motors.length===4&&arms.every(p=>p.lab.section==='solid')&&!openings.length){
+  const disks=motors.map(m=>({...m,radius:s.diameter*12.7,root:h?[m.x,0]:[Math.sign(m.x)*35,Math.sign(m.y)*36]}));
+  fairing=fairingScreen(body,arms.map(p=>openPoints(p)),disks.map(m=>armSection(m,'solid',0,0).outline),disks,area);
+ }
+ checks.quad={fairing,landing,cameraMargin,displacement,architecture:h?'H':'X',supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
 }

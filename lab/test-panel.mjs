@@ -122,6 +122,11 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    $('Title').textContent=s.quad.architecture+' / '+(which?'Current design':'Plain frame');
    $('Compare').textContent=which?'Show plain frame':'Show design';$('Compare').setAttribute('aria-pressed',String(!which));
    paint(s);
+   const aero=s.quad.fairing;
+   if(aero){
+    row('Arms vs straight spars',fmt(aero.stockDelta,1)+'% nominal stock · '+fmt(aero.projectionDelta,1)+'% arm area under rotor discs. Same motor positions. Excludes rails, hardware and joints.');
+    row('Aerodynamics unverified','Plan half-angles of '+fmt(aero.front,1)+'° at the nose and '+fmt(aero.rear,1)+'° at the tail. Compare drag at equal speed and attitude, power at equal thrust, and spar deflection under matched loads.','warn');
+   }
    const issues=s.hits.length?s.hits:s.margin;
    const info=[...new Set(issues.map(v=>v.motor.replace('motor','M')+' · '+v.other))].join(', ');
    row(s.hits.length?'Possible rotor interference':s.margin.length?'Rotor margin entered':'Rotor sweep clear in model',info||'No intersections found within the selected margin.',s.hits.length?'fail':s.margin.length?'warn':'');

@@ -153,7 +153,7 @@ export function buildAirframe(T, group, paths) {
       function shell(z0,z1,k,color){
         const whorl=p.morphology?.cue==='whorl'&&influence>0;
         const vertices=[],indices=[], N=whorl?48:faceted>=.65?4:14;
-        const divisions=whorl?6:1;
+        const divisions=whorl?6:p.lab.crown?4:1;
         for(let row=0;row<=9*divisions;row++){
           const i=row/divisions,lo=Math.min(8,Math.floor(i)),t=i-lo;
           const station=(a,b)=>q[a].map((v,k)=>v+(q[b][k]-v)*t);
@@ -168,6 +168,14 @@ export function buildAirframe(T, group, paths) {
             const angle=Math.atan2(i-4.5,(f-.5)*9),radius=Math.hypot((i-4.5)/5,2*f-1);
             const flute=whorl?(z1-z0)*(.28+.24*Math.cos(angle*5-radius*13))*Math.sin(Math.PI*f):0;
             let high=(neutral*(1-blend)+(shape+flute)*blend)*(i<1?.66+.34*i:i>6 ? 1-(i-6)*.235:1);
+            // Vary the dorsal profile beyond the cover. Keep the central
+            // equipment volume, deck seat and underside mounts unchanged.
+            if(z1>z0&&Number.isFinite(p.lab.crown)){
+              const crown=Math.max(-.5,Math.min(.7,p.lab.crown));
+              const exposed=Math.max(0,Math.min(1,(-((ay+by)/2)-47)/26));
+              const rise=Math.exp(-((i-7.15)**2)/1.65);
+              high*=1+crown*exposed*rise*(1-.55*edgeValue**2);
+            }
             if(whorl&&z1>z0){
               const seat=Math.max(0,Math.min(1,(edgeValue-.44)*5,(i-1)*2,(7.5-i)*2));
               high=Math.min(high,32+seat*28);

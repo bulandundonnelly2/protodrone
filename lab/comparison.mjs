@@ -93,6 +93,7 @@ export function comparison(paths,records=[]){
             return {x:x-shift(0),y:y-shift(1)};
           })};
         }
+        if(Number.isFinite(p.lab?.crown))p={...p,lab:{...p.lab,crown:p.lab.crown*t}};
         if(p.referenceGuard&&!t)p={...p,lab:{...p.lab,guard:false}};
         if(p.lab?.section==='tube')p={...p,lab:{...p.lab,section:t?'tube':'solid',nodeRise:(p.lab.nodeRise||0)*t,wall:4+(p.lab.wall-4)*t}};
         if(p.flexure)p={...p,flexure:p.flexure*t};

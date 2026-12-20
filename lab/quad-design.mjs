@@ -1,4 +1,5 @@
 import {matchOperation,readMapping} from './reference-map.mjs';
+import {fairing,section} from './fairing.mjs';
 import {programme,profilePart,rationale,coverRibs} from './whole-design.mjs';
 import {aircraft} from './geometry.mjs';
 import {groupLabParts} from './component-paths.mjs';
@@ -39,7 +40,9 @@ export function translations(traits,key){
   const operation=matchOperation(v,rules,wedgeTrait(v));
   const r=rules.find(([kind])=>kind===operation);
   if(!r||byType.has(r[0]))continue;
-  byType.set(r[0],{key:key(v),profile:readMapping(v.relevance),chain:[v.feature||v.quality||v.description,v.relevance?.mechanism||r[2],...r.slice(3)]});
+  const form=operation==='nose'?fairing(v,readMapping(v.relevance)):null;
+  byType.set(r[0],{key:key(v),...(form?{form}:{}),profile:readMapping(v.relevance),chain:[v.feature||v.quality||v.description,v.relevance?.mechanism||r[2],...r.slice(3)]});
+  if(form)byType.get(operation).chain[4]=form.label;
  }
  return byType;
 }
@@ -60,19 +63,21 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  const finishes=eligible.map(v=>({kind:surfaceKind(v,v.designPlan),keys:[key(v)]})).filter(v=>v.kind);
  function make(t){
   const plan=planFor(t);
+  const aero=links.get('nose')?.form;
+  const gain=plan?.kind==='nose'&&plan.arms?Math.min(t,plan.gain*1.8):0;
   const extra=(p,role)=>{if(role){p.studyRole=[role];mark(p,plan.source)}};
   const shape=contours.style(),values={};
   if(links.has('wave')&&!links.has('edge')){values.undulations=true;values.owl=t?2.4*t:1e-10}
   if(links.has('edge'))values.owl=t?(1.4+1.2*(links.get('edge').profile.repetition??.5))*t:1e-10;
-  if(t&&links.has('nose'))values.kingfisher=36+t*(84+15*(links.get('nose').profile.breadth||0));
+  if(t&&links.has('nose'))values.kingfisher=36+t*(aero?aero.reach-36:84+15*(links.get('nose').profile.breadth||0));
   if(t&&links.has('cell'))values.honeycomb=5-1.4*t;
   const frame=t&&[...links.keys()].find(k=>['tube','veins','cell','ladder','graded','arch'].includes(k))||'solid';
   const sweep=shape?.controls?.find(c=>c.target==='sweep');
   const profile=plan?.kind==='hinge'&&plan.arms&&frame==='solid'
    ?{femur:plan.gain}:links.get(frame)?.profile||{};
   const bias=profile.curvature||0;
-  const nativeBend=frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
-  const route=plan?.arms?variant(t):"reference",width=plan?.arms?plan.width*plan.gain:0;
+  const nativeBend=aero&&gain&&frame==='solid'?aero.bow*gain:frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const route=plan?.arms?variant(t):"reference",width=aero&&gain&&frame==='solid'?aero.width*gain:plan?.arms?plan.width*plan.gain:0;
   const bend=route==='direct'?nativeBend*.18:route==='braced'?(nativeBend>=0?-36:36)*t:nativeBend;
   const sectionWidth=route==='direct'?Math.max(-10*t,width-6*t):route==='braced'?width+6*t:width;
   const out=[],counts=new Map();
@@ -86,7 +91,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const k=p.lab.kind;
    if(k==='arm'){
     const station=params.motors[Number(p.lab.part.slice(3))];
-    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,h?bend*.53:bend,sectionWidth,profile);
+    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,h?bend*.53:bend,sectionWidth,aero&&gain&&frame==='solid'?{...profile,stream:aero.type,gain}:profile);
     p.pts=closed(outline);p.lab.section=frame;
     if(frame==='tube'){p.lab.wall=4-2*t;p.lab.nodeRise=5*t}
     mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
@@ -101,7 +106,12 @@ export function quadPreview({traits,key,id,settings,style,controls}){
     }
     continue;
    }
-   if(plan)extra(p,profilePart(p,plan));
+   if(k==='hull'&&t&&aero){
+    const variation=plan?.hull?(variant(t)==='direct'?-1:variant(t)==='braced'?1:0):0;
+    const body=variation?{...aero,tail:aero.tail*(1+.26*variation)+12*variation,shoulder:aero.shoulder+3*variation}:aero;
+    section(p,body,t,contours.overrides?.includes('fuselage')?0:t);
+    if(plan?.hull&&plan.kind==='nose')extra(p,'hull');
+   }else if(plan)extra(p,profilePart(p,plan));
    if(k==='hull'){
     if(t&&links.has('shell')){
      const ref=links.get('shell');
