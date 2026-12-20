@@ -53,7 +53,7 @@ export function quadChecks(paths,cuts,checks,input={}){
  for(const bay of s.bays){
   const w=bay.width/2+2,l=bay.length/2+2,box=[[-w,-l],[w,-l],[w,l],[-w,l]];
   if(!(bay.width>0&&bay.height>0&&bay.length>0)||!box.every(pt=>inside(pt,body))||intersects(box,body)||bay.z< -23||bay.z+bay.height>(bay.name==='Battery'?-5:21))
-   fail('The '+bay.name+' envelope exceeds the reserved bay. Resize the equipment or casing.',hull);
+   failures.push({bay:bay.name,ids:[hull.id],reason:bay.name+' exceeds the reserved bay. '+(bay.name==='Battery'&&bay.height>16?'Battery height is '+bay.height+' mm. Maximum height is 16 mm.':'Resize the equipment or casing.')});
  }
  const deck=paths.find(p=>p.lab?.kind==='deck');
  const cover=deck?openPoints(deck):[];
@@ -66,7 +66,8 @@ export function quadChecks(paths,cuts,checks,input={}){
  }
  const margin=s.clearance+(paths.some(p=>p.lab?.guard)?10:0);
  if(checks.rotorGap!=null&&checks.rotorGap<2*margin||checks.bodyGap!=null&&checks.bodyGap<margin)
-  fail('Required rotor safety margin is missing. Increase spacing or narrow the casing.',...shafts,hull);
+  failures.push({reason:'Required rotor safety margin is missing. Increase spacing or narrow the casing.',
+   ids:[...new Set((checks.clearances||[]).filter(g=>g.gap<margin*g.factor).flatMap(g=>g.ids))]});
  if(cuts.wall!=null&&cuts.wall<s.minimumWeb)fail('Remaining web is below the selected manufacturing limit.',...paths.filter(p=>cuts.wallIds.includes(p.id)));
  if(arms.some(p=>p.lab.section==='tube'&&(p.lab.wall<s.minimumWeb||p.pts.length!==29)))fail('Tube walls or section stations need review.',...arms);
  const hardware=fittings(paths),skids=hardware.filter(f=>f.kind==='skid');
@@ -80,7 +81,7 @@ export function quadChecks(paths,cuts,checks,input={}){
   const xs=contact.map(q=>q[0][0]);
   supportMargin=Math.min(input.x-Math.min(...xs),Math.max(...xs)-input.x,
    ...contact.flatMap(([a,b])=>[a[1]-input.y,input.y-b[1]]));
-  if(supportMargin<=0)fail('Loaded CG falls outside the conservative skid support region. Review landing stance or mass placement.',hull);
+  if(supportMargin<=0)failures.push({reason:'Loaded CG falls outside the conservative skid support region. Review landing stance or mass placement.',ids:[hull.id],fitting:'skid'});
  }
  const bladeArea=paths.filter(p=>p.lab?.kind==='blade').reduce((sum,p)=>sum+area(openPoints(p)),0);
  const shellLength=Math.max(...body.map(q=>q[1]))-Math.min(...body.map(q=>q[1]));

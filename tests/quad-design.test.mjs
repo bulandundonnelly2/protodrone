@@ -294,3 +294,35 @@ test('Skid support and opposing blade outlines are checked after edits',()=>{
  paths.find(p=>p.lab?.kind==='blade').pts[6].x+=1;
  assert(check({}).errors.some(e=>e.includes('opposing blade')));
 });
+
+test('An oversized pack opens as a draft with only the casing and battery red until corrected',()=>{
+ const r=design(['hollow stem'],{ambition:2,batteryHeight:35}).at(100);
+ const v={creative:true,physics:r,form:'multirotor'};
+ const accept=new Function('projectGeometry','inspectGenerated','hoverInput',block('function canAcceptPreview(','const hoverFields=')+'return canAcceptPreview')(validate,inspectGenerated,()=>({}));
+ const gate=new Function(block('function canInspectConcept','function syncProcess()')+'return canInspectConcept')();
+ assert(!accept(v,r.paths,'adapted'));
+ assert(!accept(v,r.paths,'baseline',true));
+ assert(accept(v,r.paths,'adapted',true));
+ assert(!accept(v,[...r.paths,r.paths[0]],'adapted',true));
+ assert(!gate(r));
+ const el=(tag,attrs)=>({tag,...attrs,setAttribute(k,x){this[k]=x}});
+ const draw=new Function('el','shape',block('function drawWarnings(','const batteryKeys=')+'return drawWarnings')(el,p=>el('path',{id:p.id}));
+ const layer={append(item){this.items.push(item)},replaceChildren(){this.items=[]}};
+ draw(layer,r.paths,r);
+ const hull=r.paths.find(p=>p.skeleton);
+ assert.deepEqual(layer.items.map(m=>m.tag),['path','rect']);
+ assert.equal(layer.items[0].id,hull.id);
+ assert.equal(layer.items[1].width,42);
+ assert(layer.items.every(m=>m.stroke==='#ff5059'));
+ const fields={updateBattery:{},draftBW:{valueAsNumber:42},draftBL:{valueAsNumber:78},draftBH:{valueAsNumber:16},status:{}};
+ const inspect=()=>inspectGenerated(r.paths,v.form);
+ let commits=0;
+ new Function('$','paths','clone','commit','currentPhysics','const creativeStage=2,proposed=[];'+block('const batteryKeys=','function drawPartStudies('))(
+  k=>({...fields}[k] && Object.assign(fields[k],{reportValidity:()=>true})),r.paths,structuredClone,()=>commits++,inspect);
+ fields.updateBattery.onclick();
+ assert.equal(commits,1);
+ assert.equal(hull.skeleton.batteryHeight,16);
+ assert(gate(inspect()));
+ draw(layer,r.paths,inspect());
+ assert.equal(layer.items.length,0);
+});

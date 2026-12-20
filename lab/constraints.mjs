@@ -43,7 +43,7 @@ function separation({x,y,r},poly){
  return gap;
 }
 export function constraints(paths,form,input={}){
- const failures=[],fail=(reason,ids)=>failures.push({reason,ids});
+ const clearances=[],failures=[],fail=(reason,ids)=>failures.push({reason,ids});
  const drives=new Map(),skids=fittings(paths).filter(f=>f.kind==='skid');
  let rotorGap=Infinity,bodyGap=Infinity,groundGap=Infinity;
  const quad=form==='multirotor'||form==='enclosed';
@@ -85,11 +85,13 @@ export function constraints(paths,form,input={}){
  for(const [i,a] of discs.entries()){
   for(const b of discs.slice(i+1)){
    const gap=Math.hypot(a.x-b.x,a.y-b.y)-a.r-b.r;
+   clearances.push({gap,factor:2,ids:[...a.ids,...b.ids]});
    rotorGap=Math.min(rotorGap,gap);
    if(gap<=0)fail('Rotor sweeps touch or overlap. Increase spacing.',[...a.ids,...b.ids]);
   }
   for(const body of bodies){
    const gap=separation(a,body.poly);
+   clearances.push({gap,factor:1,ids:[...a.ids,...body.ids]});
    bodyGap=Math.min(bodyGap,gap);
    if(gap<=0)fail('Rotor envelope crosses the fuselage in plan. Narrow the body or move the motor.',[...a.ids,...body.ids]);
   }
@@ -106,5 +108,5 @@ export function constraints(paths,form,input={}){
  const balance=hoverBalance(discs.map(d=>[d.x-450,350-d.y]),input);
  if(balance.state==='fail')fail(balance.reason,discs.flatMap(d=>d.ids));
  const measured=n=>Number.isFinite(n)?n:null;
- return {failures,rotorGap:measured(rotorGap),bodyGap:measured(bodyGap),groundGap:measured(groundGap),balance};
+ return {failures,clearances,rotorGap:measured(rotorGap),bodyGap:measured(bodyGap),groundGap:measured(groundGap),balance};
 }
