@@ -78,7 +78,21 @@ export function comparison(paths,records=[]){
       return paths.filter(p=>fraction(p)||!layers.has(p.id)).map(p=>{
         const t=fraction(p);
         if(t===1)return p;
-        if(p.lab?.kind==='brace')return p;
+        if(p.lab?.kind==='stiffener')return {...p,lab:{...p.lab,height:Math.max(.5,p.lab.height*t)}};
+        if(p.lab?.kind==='brace'){
+          // Keep both ends tied to the moving arm stations in the preview.
+          const side=Number(p.lab.part.slice(5));
+          const shifts=[side,side+2].map(i=>{
+            const arm=paths.find(a=>a.lab?.kind==='arm'&&a.lab.part==='arm'+i);
+            const d=deltas.get(arm?.id);
+            return [0,1].map(k=>((d?.[10]?.[k]||0)+(d?.[17]?.[k]||0))*.5*(1-fraction(arm||p)));
+          });
+          return {...p,pts:p.pts.map(({x,y},i)=>{
+            const u=(i<17?i:i===34?0:33-i)/16;
+            const shift=k=>shifts[0][k]*(1-u)+shifts[1][k]*u;
+            return {x:x-shift(0),y:y-shift(1)};
+          })};
+        }
         if(p.referenceGuard&&!t)p={...p,lab:{...p.lab,guard:false}};
         if(p.lab?.section==='tube')p={...p,lab:{...p.lab,section:t?'tube':'solid',wall:4+(p.lab.wall-4)*t}};
         if(p.flexure)p={...p,flexure:p.flexure*t};

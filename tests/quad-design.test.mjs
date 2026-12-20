@@ -89,3 +89,36 @@ test('Structured AI operation can drive geometry without a species match',()=>{
  assert.equal(r.paths.filter(p=>p.lab?.kind==='brace').length,2);
  assert.equal(r.paths.find(p=>p.skeleton).designRationale[0].chain.length,6);
 });
+test('Ten reference mechanisms, four ambition settings, one motor layout',()=>{
+ const profiles=new Set();
+ for(const feature of [...examples.slice(0,7),'fluted shell','tubercles','parallel veins']){
+  for(const ambition of [1,2,3,4]){
+   const p=design([feature],{ambition});
+   const axes=paths=>paths.filter(p=>p.lab?.kind==='shaft').map(p=>p.pts);
+   for(const strength of [0,65,100]){
+    const r=p.at(strength);
+    assert(r.ok,feature+' '+ambition+' '+JSON.stringify(r.errors));
+    const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+    assert.deepEqual(axes(paths),axes(p.baseline));
+    const rows=paths.find(p=>p.skeleton).designRationale;
+    if(!strength){assert.equal(rows.length,0);continue}
+    assert(rows.length>0&&rows.every(v=>v.chain.length===8&&v.chain.every(Boolean)),feature);
+    assert.equal(rows.some(v=>v.secondary),ambition>1);
+    if(ambition===4&&strength===100){
+     const g=mesh(paths);
+     profiles.add(JSON.stringify(paths.filter(p=>p.lab?.kind==='arm').map(p=>p.pts)));
+     assert(g.children.every(m=>m.geometry.attributes.position.array.every(Number.isFinite)));
+     if(paths.some(p=>p.lab?.kind==='stiffener'))assert(g.children.some(m=>m.name==='bio_stiffener'));
+     for(const amount of [0,50])assert(inspectGenerated(comparison(paths).at(amount),'multirotor').ok,feature+' baseline '+amount);
+    }
+   }
+  }
+ }
+ assert.equal(profiles.size,10);
+});
+test('Cover support and reserved space are still required at full ambition',()=>{
+ const paths=design(['wing veins'],{ambition:4}).at(100).paths;
+ paths.find(p=>p.lab?.kind==='stiffener').pts.forEach(p=>p.x+=55);
+ assert(!inspectGenerated(paths,'multirotor').ok);
+ assert(!design(['long beak'],{ambition:4,batteryHeight:35}).at(100).ok);
+});

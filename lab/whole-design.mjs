@@ -1,0 +1,119 @@
+// Secondary studies are keyed to the selected mechanism, never to a species name.
+// Arm bow and midspan width in mm, tail extension and shoulder change in mm,
+// lid corner setback, optional blade, mounting flange and skid profiles.
+const studies={
+ ladder:[-8,13,5,8,13,null,'segmented','broad'],
+ veins:[32,2,52,-4,18,'slender','faceted','slender'],
+ edge:[-29,-7,14,9,16,null,'rounded','broad'],
+ nose:[-39,-9,31,-3,20,'swept','slender','swept'],
+ cell:[-15,7,0,11,14,null,'faceted','broad'],
+ tube:[4,-4,45,-4,6,null,'segmented','slender'],
+ impact:[35,9,0,12,12,null,'broad',null],
+ guard:[-22,6,7,14,17,null,'rounded','broad'],
+ shell:[43,3,20,10,21,null,'arched','arched'],
+ wave:[-36,4,33,4,12,null,'swept','swept'],
+ wedges:[18,-3,4,7,11,null,'faceted','rounded']
+};
+const reviews={
+ ladder:['Slotted rails can twist under offset loads.','Compare torsional stiffness and material volume against the solid arm.'],
+ veins:['Diagonal webs may concentrate stress at their joints.','Compare deflection and mass under the same tip load.'],
+ edge:['Teeth may reduce thrust or raise fatigue stress.','Measure sound spectra, power and vibration at matched thrust.'],
+ nose:['Extra wetted area and forward mass can offset gains.','Compare drag at matched airspeed and check the loaded CG.'],
+ cell:['Openings can weaken edge ligaments.','Weigh panel coupons and bend them to the same load.'],
+ tube:['Thin skins can buckle at a joint.','Test bending and torsion with the same motor load.'],
+ impact:['Longer travel can reduce ground clearance.','Drop-test an inert payload and measure peak acceleration.'],
+ guard:['Guards add mass and can disturb inflow.','Check tip clearance under load and measure static thrust.'],
+ shell:['Flutes may introduce stress concentrations.','Compare indentation under a uniform load.'],
+ wave:['Edge undulations can increase drag at some operating points.','Compare power and vibration at the same thrust.'],
+ wedges:['Extra surface adds mass and drag.','Measure frequency response against a flat coupon.']
+};
+const checks={
+ arms:['Redirect the arm centreline and redistribute section width','Explore alternative load paths between fixed seats','Curvature can increase bending moments.','Compare torsional deflection at equal motor load.'],
+ hull:['Change tail length and shoulder sections around fixed bays','Explore fairing drag and usable packaging space','A larger casing adds area and shifts mass.','Check equipment fit and measure forward drag.'],
+ deck:['Reprofile the battery access cover around the reserved bay','Explore removable cover mass and access','Corner removal reduces fastening space.','Check the pack removal path, fasteners and cover stiffness.'],
+ prop:['Redistribute blade chord and sweep within the disc','Explore radial loading','Blade changes can alter thrust and vibration.','Balance the rotor and compare power at matched thrust on a guarded rig.'],
+ mount:['Change the motor flange perimeter and support lobes','Explore load spreading around the hub','More support adds rotating-station mass.','Check bolt access and measure flange strain.'],
+ gear:['Change skid stance and rake','Explore touchdown stability','Wider skids add drag.','Measure tip angle with the loaded battery.']
+};
+const components={arms:'Frame arms',hull:'Fuselage',deck:'Battery cover',prop:'Propellers',mount:'Motor mounts',gear:'Landing gear'};
+export function programme(links,level,t,excluded=[]){
+ const [kind,source]=[...links][0]||[];
+ if(!source||!studies[kind]||!t)return null;
+ const [bow,width,tail,shoulder,corner,prop,mount,gear]=studies[kind];
+ const gain=[0,0,.48,.8,1][level]*t;
+ const options={};
+ if(level>=3&&mount&&!excluded.includes('mount'))options.mount=mount;
+ if(level===4&&prop&&!links.has('edge')&&!links.has('wave')&&!excluded.includes('prop'))options.prop=prop;
+ if(level===4&&gear&&!links.has('impact')&&!excluded.includes('gear'))options.gear=gear;
+ return {kind,source,options,gain,bow,tail,shoulder,corner,width,
+  arms:gain>0&&!excluded.includes('frame arms'),
+  hull:level>=3&&!excluded.includes('fuselage'),
+  lid:gain>0&&!links.has('cell')&&!links.has('wedges')&&!excluded.includes('deck')};
+}
+export function profilePart(p,plan){
+ const {gain,tail,shoulder,corner}=plan;
+ if(p.lab.kind==='hull'&&plan.hull){
+  p.pts=p.pts.map(({x,y},i)=>{
+   const j=i===20?0:Math.min(i,19-i);
+   return {x:x+Math.sign(x-450)*gain*shoulder*[.4,.9,1,.8,.7,.4,0,0,0,0][j],
+    y:y-gain*tail*[1,.68,.27,0,0,0,0,0,0,0][j]};
+  });
+  return 'hull';
+ }
+ if(p.lab.kind==='deck'&&plan.lid){
+  // Keep all corners outside the standard pack outline and the lid centred.
+  const c=9+(corner-9)*gain,w=39-5*gain,l=60-6*gain;
+  const q=[[-w+c,-l],[w-c,-l],[w,-l+c],[w,l-c],[w-c,l],[-w+c,l],[-w,l-c],[-w,-l+c]];
+  p.pts=[...q,q[0]].map(([x,y])=>({x:450+x,y:337-y}));
+  return 'deck';
+ }
+}
+export function rationale(links,primary,paths,plan){
+ const rows=primary.map(v=>{
+  const kind=[...links].find(([,r])=>r===v)?.[0];
+  return {...v,chain:[...v.chain,...(reviews[kind]||[])]};
+ });
+ if(!plan)return rows;
+ for(const role of Object.keys(checks)){
+  const parts=paths.filter(p=>p.studyRole?.includes(role));
+  if(!parts.length)continue;
+  const {source}=plan;
+  rows.push({key:source.key,secondary:true,ids:parts.map(p=>p.id),
+   chain:[...source.chain.slice(0,3),components[role],...checks[role]]});
+ }
+ return rows;
+}
+
+// Raised stiffeners in the deck coordinate system. Each strip is editable.
+export function coverRibs(plan,minimum){
+ if(!plan?.lid)return [];
+ const lines=[];
+ const line=(a,b,c,d)=>lines.push([a,b,c,d]);
+ const pair=(x,y,u,v)=>{for(const s of [-1,1])line(s*x,y,s*u,v)};
+ switch(plan.kind){
+ case 'veins':
+  line(0,-43,0,43);
+  for(const y of [-32,-12,8,28])pair(0,y,24,y+12);
+  break;
+ case 'tube':case 'ladder':
+  pair(19,-40,19,40);
+  for(const y of [-31,0,31])line(-19,y,19,y);
+  break;
+ case 'nose':case 'wave':
+  pair(0,-41,22,25);pair(0,-41,8,38);break;
+ case 'shell':case 'guard':
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4;
+   line(0,0,25*Math.sin(a),42*Math.cos(a));
+  }
+  break;
+ case 'impact':
+  pair(23,-32,0,0);pair(0,0,23,32);pair(0,-38,23,-32);pair(23,32,0,38);break;
+ default:
+  for(const y of [-33,-17,-1,15,31])pair(0,y+9,23,y);
+ }
+ return lines.map(([a,b,c,d])=>{
+  const k=Math.max(1.5+plan.gain,minimum/2)/Math.hypot(c-a,d-b),x=(b-d)*k,y=(c-a)*k;
+  return [[a+x,b+y],[c+x,d+y],[c-x,d-y],[a-x,b-y]].map(([u,v])=>[u,v+13]);
+ });
+}

@@ -1,3 +1,4 @@
+import {programme,profilePart,rationale,coverRibs} from './whole-design.mjs';
 import {aircraft} from './geometry.mjs';
 import {groupLabParts} from './component-paths.mjs';
 import {airframeLanguagePreview} from './airframe-language.mjs';
@@ -15,6 +16,9 @@ const rules=[
  ['tube',/hollow (?:stem|culm|stalk|tube)|bamboo|internod|nodal diaphragm/, 'Resist bending','Place material away from the neutral axis','Frame arms','Form hollow box sections with transverse diaphragms','Potential weight reduction'],
  ['impact',/impact attenuat|shock absor|cushion|impact dissip|energy absor/, 'Limit impact loads','Increase stopping travel','Landing gear','Bow paired landing struts and widen the stance','Potential reduction in peak landing force'],
  ['guard',/carapace|protective shell|protective cage/, 'Shield vulnerable tissue','Intercept lateral contact','Protective structure','Add perimeter rails outside blade sweep','Potential reduction in side contact'],
+ ['shell',/fluted shell|radial ribs|ribbed shell|shell corrugation|spiral shell/, 'Protect soft tissue','Corrugated shell stiffness','Fuselage','Loft radial flutes into the upper casing','Potential resistance to indentation'],
+ ['wave',/tubercle|scalloped leading edge|undulating leading edge/, 'Manage flow over a flipper','Spanwise flow redistribution','Propellers','Form shallow rounded leading-edge waves','Explore sensitivity to flow separation'],
+ ['ladder',/transverse ribs|ladder.like|parallel veins|cross.ribbed/, 'Keep parallel supports connected','Transverse load transfer','Frame arms','Space transverse ribs between continuous rails','Potential mass saving with retained lateral support'],
  ['wedges',/a^/,'Expose absorbing surfaces','Vary surface orientation','Deck','Alternate wedge directions','Acoustic behaviour requires testing']
 ];
 const curve={slender:-9,arched:21,faceted:-15,segmented:12,broad:6,rounded:23,swept:-28};
@@ -36,18 +40,24 @@ export function translations(traits,key){
 }
 export function quadPreview({traits,key,id,settings,style,controls}){
  const form='multirotor',ids=new Map(),links=translations(traits,key);
+ const level=()=>Math.min(4,Math.max(1,Math.round(controls?.ambition??settings.ambition??2)));
+ const whole=()=>controls?.ambition!=null||settings.ambition!=null;
+ const planFor=t=>whole()?programme(links,level(),t,contours.overrides||[]):null;
  const params=skeleton({...settings,guard:!!(settings.guard||links.has('guard'))});
  const contours=controls||{style:()=>style,options:{}};
  const mark=(p,ref)=>{if(ref){p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),ref.key])];p.provenanceVersion=2}};
  const finishes=traits.filter(v=>v.relevance?.classification!=='unsuitable').map(v=>({kind:surfaceKind(v,v.designPlan),keys:[key(v)]})).filter(v=>v.kind);
  function make(t){
+  const plan=planFor(t);
+  const extra=(p,role)=>{if(role){p.studyRole=[role];mark(p,plan.source)}};
   const shape=contours.style(),values={};
+  if(links.has('wave')&&!links.has('edge')){values.undulations=true;values.owl=t?2.4*t:1e-10}
   if(links.has('edge'))values.owl=t?2*t:1e-10;
   if(t&&links.has('nose'))values.kingfisher=36+84*t;
   if(t&&links.has('cell'))values.honeycomb=5-1.4*t;
-  const frame=t&&['tube','veins','cell'].find(k=>links.has(k))||'solid';
+  const frame=t&&['tube','veins','cell','ladder'].find(k=>links.has(k))||'solid';
   const sweep=shape?.controls?.find(c=>c.target==='sweep');
-  const bend=t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const bend=plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
   const out=[],counts=new Map();
   function add(p){
    const token=[p.lab.kind,p.lab.assembly||p.lab.part].join('/'),n=counts.get(token)||0;
@@ -59,17 +69,27 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const k=p.lab.kind;
    if(k==='arm'){
     const station=params.motors[Number(p.lab.part.slice(3))];
-    const {outline,holes}=armSection(station,frame,t,bend);
+    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,plan?.arms?plan.width*plan.gain:0);
     p.pts=closed(outline);p.lab.section=frame;
     if(frame==='tube')p.lab.wall=4-2*t;
-    mark(p,links.get(frame));if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
+    mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
     for(const hole of holes){
      const cut={kind:'pen',pts:closed(hole),weight:1,smooth:false,lab:{kind:'opening',trait:null,part:p.lab.part}};
+     // Collapse each opening towards its station on the straight baseline spar.
+     const [a,b]=station.root,dx=station.x-a,dy=station.y-b;
+     const u=hole.reduce((n,[x,y])=>n+((x-a)*dx+(y-b)*dy),0)/(hole.length*(dx*dx+dy*dy));
+     const centre=pt([a+u*dx,b+u*dy]);
+     cut.bioOffset=cut.pts.map(q=>[q.x-centre.x,q.y-centre.y]);
      mark(cut,links.get(frame));add(cut);
     }
     continue;
    }
+   if(plan)extra(p,profilePart(p,plan));
    if(k==='hull'){
+    if(t&&links.has('shell')){
+     const ref=links.get('shell');
+     p.morphology={kind:'arched',cue:'whorl',strength:t,depth:.7,keys:[ref.key]};mark(p,ref);
+    }
     p.skeleton={...params,guard:!!(settings.guard||t&&links.has('guard'))};
     p.partDesign={family:'slender',gear:true,amount:.55};
    }
@@ -86,13 +106,18 @@ export function quadPreview({traits,key,id,settings,style,controls}){
      p.partDesign={family:'broad',gear:true,amount:.55+.45*t};p.flexure=t;mark(p,links.get('impact'));
     }
     if(k==='deck'||k==='opening')mark(p,links.get('cell'));
-    if(k==='blade')mark(p,links.get('edge'));
+    if(k==='blade')mark(p,links.get('edge')||links.get('wave'));
     if(k==='hull'&&finishes.length){
      p.finishAdaptations=finishes.map(f=>({...f,strength:t,top:'#364954',bottom:'#e8e6df'}));
      for(const f of finishes)mark(p,{key:f.keys[0]});
     }
    }
    add(p);
+   if(k==='deck')for(const q of coverRibs(plan,params.minimumWeb)){
+    const rib={kind:'pen',weight:1,smooth:false,pts:closed(q),bioLayer:true,
+     lab:{kind:'stiffener',part:'deck',trait:null,height:2+4*plan.gain}};
+    extra(rib,'deck');add(rib);
+   }
   }
   // A closed load path down each side. Land beyond the last triangular opening.
   if(frame==='veins')for(const side of [0,1]){
@@ -114,16 +139,28 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  const baseline=make(0);
  function realised(paths){
   return [...links.entries()].filter(([kind,v])=>paths.some(p=>
-   p.inspirationKeys?.includes(v.key)&&({veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
-   impact:!!p.flexure,guard:p.lab?.guard,cell:p.lab?.kind==='opening',edge:p.lab?.kind==='blade'&&p.lab.trait==='owl',nose:p.lab?.kind==='hull'&&p.lab.trait==='kingfisher'})[kind])).map(([,v])=>v);
+   p.inspirationKeys?.includes(v.key)&&({ladder:p.lab?.section==='ladder',veins:p.lab?.section==='veins',tube:p.lab?.section==='tube',wedges:p.spatial?.profile==='wedge',
+   shell:p.morphology?.cue==='whorl',wave:!links.has('edge')&&p.lab?.kind==='blade',impact:!!p.flexure,guard:p.lab?.guard,cell:p.lab?.kind==='opening',edge:p.lab?.kind==='blade'&&p.lab.trait==='owl',nose:p.lab?.kind==='hull'&&p.lab.trait==='kingfisher'})[kind])).map(([,v])=>v);
  }
  const inner={baseline,target:'quad',at(strength){
   const t=Math.max(0,Math.min(1,strength/100)),base=make(t),shape=contours.style();
   let paths=base;
-  if(t&&(shape?.family||shape?.controls?.length)){
-   const shaped=airframeLanguagePreview(base,{form,style:{...shape,controls:shape.controls?.filter(c=>c.target==='proportions'),exclude:[...(shape.exclude||[]),'frame arms',...(links.has('nose')?['fuselage']:[])]},strength,inspect:inspectGenerated});
+  const plan=planFor(t);
+  if(plan&&Object.keys(plan.options).length){
+   const fit=designParts({paths,ok:true,difference:{added:[],changed:[]}},
+    {family:'rounded',key:plan.source.key},plan.gain,plan.options,form,inspectGenerated);
+   paths=fit.paths;
+   for(const p of paths){
+    if(!fit.difference.changed.includes(p.id))continue;
+    const role=p.partDesign?.gear?'gear':p.partDesign?.prop?'prop':'mount';
+    p.studyRole=[...(p.studyRole||[]),role];
+   }
+  }
+  if(t&&(!plan||contours.overrides?.length)&&(shape?.family||shape?.controls?.length)){
+   const shaped=airframeLanguagePreview(paths,{form,style:{...shape,controls:shape.controls?.filter(c=>c.target==='proportions'),exclude:[...(shape.exclude||[]),'frame arms',...(links.has('nose')||links.has('shell')||plan?.hull?['fuselage']:[])]},strength,inspect:inspectGenerated});
    if(shaped.ok)paths=shaped.paths;
    const options={...contours.options,gear:!links.has('impact')&&contours.options.gear,prop:!links.has('edge')&&contours.options.prop};
+   if(plan)for(const k of ['gear','mount','prop'])if(!contours.overrides.includes(k))options[k]='';
    const fitted=designParts({paths,ok:true,difference:{added:[],changed:[]}},shape,t,options,form,inspectGenerated);
    paths=fitted.paths;
   }
@@ -147,7 +184,11 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  return {...preview,links,params,at(strength){
   const result=preview.at(strength);
   const hull=result.paths.find(p=>p.skeleton);
-  if(hull)hull.designRationale=realised(result.paths);
+  if(hull){
+   const rows=realised(result.paths);
+   hull.designRationale=whole()?rationale(links,rows,result.paths,planFor(Math.min(1,strength/100))):rows;
+   if(whole())hull.ambition=level();
+  }
   return result;
  }};
 

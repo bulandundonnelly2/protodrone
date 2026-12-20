@@ -22,9 +22,9 @@ export function skeleton(raw={}){
  ]};
 }
 // Skin boundaries and every internal void share the same curvilinear coordinates.
-export function armSection(motor,mode,t,bend){
+export function armSection(motor,mode,t,bend,extraWidth=0){
  const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign(dx*dy);
- const half=u=>18-4*u+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
+ const half=u=>18-4*u+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?14:mode==='tube'?3:mode==='cell'?10:5)*Math.sin(Math.PI*u);
  function point(u,v){
   const lateral=side*Math.sin(Math.PI*u)*bend+v*half(u);
   return [x+dx*u-dy/L*lateral,y+dy*u+dx/L*lateral];
@@ -38,6 +38,13 @@ export function armSection(motor,mode,t,bend){
   for(let i=0;i<6;i++){
    const a=.115+i*.098,b=a+.16,k=(i%2?1:-1)*(.36+.35*t);
    holes.push([point(a,k),point(b,k),point((a+b)/2,-k*.71)]);
+  }
+ }
+ if(mode==='ladder'&&t>0){
+  // Paired rails joined by transverse ribs. The outer seats remain solid.
+  for(let i=0;i<5;i++){
+   const a=.13+i*.133,b=a+.092,k=.26+.39*t;
+   holes.push([point(a,-k),point(b,-k),point(b,k),point(a,k)]);
   }
  }
  if(mode==='cell'&&t>0){

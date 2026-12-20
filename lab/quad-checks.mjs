@@ -49,6 +49,15 @@ export function quadChecks(paths,cuts,checks,input={}){
   if(!(bay.width>0&&bay.height>0&&bay.length>0)||!box.every(pt=>inside(pt,body))||intersects(box,body)||bay.z< -23||bay.z+bay.height>(bay.name==='Battery'?-5:21))
    fail('The '+bay.name+' envelope exceeds the reserved bay. Resize the equipment or casing.',hull);
  }
+ const deck=paths.find(p=>p.lab?.kind==='deck');
+ const cover=deck?openPoints(deck):[];
+ for(const rib of paths.filter(p=>p.lab?.kind==='stiffener')){
+  const q=openPoints(rib);
+  if(q.length!==4||!q.every(pt=>inside(pt,cover))||intersects(q,cover)||
+   !Number.isFinite(rib.lab.height)||rib.lab.height<.5||rib.lab.height>6||
+   q.some(([x,y],i)=>Math.hypot(x-q[(i+1)%4][0],y-q[(i+1)%4][1])<s.minimumWeb-1e-6))
+   fail('Keep each cover rib on the lid and above the minimum web width.',rib,deck);
+ }
  const margin=s.clearance+(paths.some(p=>p.lab?.guard)?10:0);
  if(checks.rotorGap!=null&&checks.rotorGap<2*margin||checks.bodyGap!=null&&checks.bodyGap<margin)
   fail('Required rotor safety margin is missing. Increase spacing or narrow the casing.',...shafts,hull);

@@ -38,6 +38,7 @@ export function buildAirframe(T, group, paths) {
     const g=new T.ExtrudeGeometry(shape,{depth:h-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelSegments:2,steps:1});
     return put(g,c,0,0,z+b);
   }
+  const reinforced=paths.some(p=>p.lab?.kind==="stiffener");
   const openings=paths.filter(p=>p.lab?.kind==='opening');
   const used=new Set();
   for(const p of paths){
@@ -61,6 +62,7 @@ export function buildAirframe(T, group, paths) {
         const [px,py]=pt(R,0);cyl(px,py,14.5,2,39,graphite);
       }
     }
+    if(label==='stiffener')slab(q,33.8,p.lab.height,graphite,.18);
     if(label==='brace')slab(q,-8,10,alu,.3);
     if(label==='shaft' && q.length===2){
       const s=Math.max(.1,Math.min(3,Math.abs(q[0][0]-x)/19));
@@ -93,7 +95,7 @@ export function buildAirframe(T, group, paths) {
       }else{
         slab(shift(q,1.06),26,4,ink);
         slab(q,30,4,active ? lime : graphite,.15,cuts);
-        if(!active){
+        if(!active&&!reinforced){
           const a=rotation, k=scale;
           const local=(u,v)=>[x+k*(u*Math.cos(a)-v*Math.sin(a)),y+k*(u*Math.sin(a)+v*Math.cos(a))];
           for(let j=0;j<6;j++) for(const sign of [-1,1]){
@@ -162,6 +164,7 @@ export function buildAirframe(T, group, paths) {
             if(whorl&&z1>z0){
               const seat=Math.max(0,Math.min(1,(edgeValue-.44)*5,(i-1)*2,(7.5-i)*2));
               high=Math.min(high,32+seat*28);
+              if(p.skeleton&&Math.abs((ax-bx)*edge)<=40&&Math.abs((ay+by)/2-13)<=60)high=Math.min(32,high);
             }
             vertices.push((ax+bx)/2+(ax-bx)*edge,(ay+by)/2+(ay-by)*edge,z0+high);
           }
