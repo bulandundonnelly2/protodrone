@@ -135,7 +135,7 @@ function disconnected(groups){
   const outlines=[];
   for(const g of groups){
     let poly;
-    const pick=g.paths.findIndex(p=>['arm','hull','shaft','optic','deck'].includes(p.lab?.kind)||p.visualRole==='hub');
+    const pick=g.paths.findIndex(p=>['bridge','arm','hull','shaft','optic','deck'].includes(p.lab?.kind)||p.visualRole==='hub');
     if(pick>=0)poly=g.samples[pick];
     else if(['body','fin','beam','pusher','optic','hatch'].includes(g.type)){
       const surface=g.paths.map((p,i)=>({p,q:g.samples[i]})).filter(({p})=>p.surfaceGroup!=null)

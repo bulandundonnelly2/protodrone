@@ -326,3 +326,60 @@ test('An oversized pack opens as a draft with only the casing and battery red un
  draw(layer,r.paths,inspect());
  assert.equal(layer.items.length,0);
 });
+
+import {recommendFrame} from '../lab/quad-design.mjs';
+import {readMapping} from '../lab/reference-map.mjs';
+test('Frame suggestions use supported AI choices, with objective and local morphology fallbacks',()=>{
+ const hint=readMapping({frameChoice:'H',operation:'nose'});
+ assert.equal(recommendFrame([{feature:'Taper',relevance:hint}]).architecture,'H');
+ assert.equal(recommendFrame([{feature:'wing veins'}]).architecture,'X');
+ assert.equal(recommendFrame([{feature:'hollow stem'}]).architecture,'H');
+ assert.equal(recommendFrame([],'Structural strength').architecture,'H');
+ assert.equal(recommendFrame([{relevance:{operation:'research',frameChoice:'H'}}]).architecture,'X');
+ assert.equal(readMapping({frameChoice:'hybrid',operation:'edge'}).frameChoice,undefined);
+});
+test('H and X preserve motor seats and equipment, H spars and crossmembers stay editable',()=>{
+ for(const feature of examples){
+  const x=design([feature],{architecture:'X',ambition:4});
+  for(const [variant] of frames){
+   const h=design([feature],{architecture:'H',ambition:4,variant});
+   assert.deepEqual(h.params.bays,x.params.bays);
+   h.params.motors.forEach(({x:a,y:b,spin,root},i)=>{
+    const seat=x.params.motors[i];
+    assert.deepEqual([a,b,spin],[seat.x,seat.y,-seat.spin]);
+    assert.deepEqual(root,[a,0]);
+   });
+   for(const strength of [0,55,100]){
+    const r=h.at(strength);
+    assert(r.ok,feature+' '+variant+' '+strength+' '+r.errors.join());
+    const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+    const bridges=paths.filter(p=>p.lab?.kind==='bridge');
+    assert.equal(bridges.length,2);
+    assert.equal(new Set(bridges.map(p=>p.partGroup)).size,2);
+    assert.equal(r.checks.quad.architecture,'H');
+    assert(r.checks.bodyGap>=8&&r.checks.rotorGap>=16);
+    if(strength===100){
+     assert(paths.some(p=>p.inspirationKeys?.includes(feature)));
+     const g=mesh(paths);
+     for(const b of bridges)assert(g.children.some(m=>m.userData.sourceIds?.includes(b.id)));
+     assert(g.children.every(m=>m.geometry.attributes.position.array.every(Number.isFinite)));
+    }
+   }
+  }
+ }
+});
+test('H-frame review catches a severed joint, missing bridge, reversed motor and bad battery',()=>{
+ const h=design(['hollow stem'],{architecture:'H',ambition:3,guard:true,diameter:10});
+ const {paths}=h.at(100);
+ const inspect=ps=>inspectGenerated(ps,'multirotor',{x:0,y:0,mass:1200,thrust:6});
+ assert(inspect(paths).ok);
+ const bridge=paths.find(p=>p.lab?.kind==='bridge');
+ assert(!inspect(paths.filter(p=>p!==bridge)).ok);
+ const motor=paths.find(p=>p.lab?.kind==='shaft');
+ motor.lab.spin*=-1;
+ assert(!inspect(paths).ok);
+ motor.lab.spin*=-1;
+ bridge.pts.forEach(q=>q.y+=55);
+ assert(inspect(paths).checks.failures.some(f=>f.ids.includes(bridge.id)&&f.reason.includes('crossmember')));
+ assert(!design([],{architecture:'H',batteryHeight:35}).at(0).ok);
+});

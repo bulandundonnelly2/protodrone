@@ -63,6 +63,7 @@ export function buildAirframe(T, group, paths) {
       }
     }
     if(label==='stiffener')slab(q,33.8,p.lab.height,graphite,.18);
+    if(label==='bridge')slab(q,-9,15,alu,.3);
     if(label==='brace')slab(q,-8,10,alu,.3);
     if(label==='shaft' && q.length===2){
       const s=Math.max(.1,Math.min(3,Math.abs(q[0][0]-x)/19));

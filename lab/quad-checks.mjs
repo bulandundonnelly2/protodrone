@@ -23,11 +23,21 @@ export function quadChecks(paths,cuts,checks,input={}){
  const failures=checks.failures;
  const fail=(reason,...ps)=>failures.push({reason,ids:ps.filter(Boolean).map(p=>p.id)});
  const arms=paths.filter(p=>p.lab?.kind==='arm'),shafts=paths.filter(p=>p.lab?.kind==='shaft');
- const motors=[],body=openPoints(hull);
+ const motors=[],body=openPoints(hull),h=s.architecture==='H';
+ const bridges=paths.filter(p=>p.lab?.kind==='bridge');
+ if(h){
+  if(bridges.length!==2)fail('Restore both halves of the H crossmember.',hull,...bridges);
+  for(const bridge of bridges){
+   const q=openPoints(bridge);
+   if(q.length!==18||!inside(q[0],body)||!inside(q[17],body)||
+    q.slice(0,9).some(([x,y],i)=>Math.hypot(x-q[17-i][0],y-q[17-i][1])<s.minimumWeb))
+    fail('Reconnect the H crossmember to the casing and retain the minimum web.',bridge,hull);
+  }
+ }else if(bridges.length)fail('Unexpected crossmember on an X frame.',...bridges);
  const occupied=new Set();
  for(const shaft of shafts){
   const [[a,b],[c,d]]=openPoints(shaft),x=(a+c)/2,y=(b+d)/2;
-  const spin=Math.sign(x*y),sector=Math.sign(x)+','+Math.sign(y);
+  const spin=(h?-1:1)*Math.sign(x*y),sector=Math.sign(x)+','+Math.sign(y);
   if(!spin||occupied.has(sector)||shaft.lab.spin!==spin)fail('Keep one motor per quadrant and opposite motors rotating together.',shaft);
   // Test dynamic symmetry geometrically. Equal mass and pitch still need bench checks.
   const pair=paths.filter(p=>p.lab?.kind==='blade'&&p.lab.assembly===shaft.lab.assembly);
@@ -37,7 +47,13 @@ export function quadChecks(paths,cuts,checks,input={}){
   }))fail('Match opposing blade outlines about their shaft before checking balance.',shaft,...pair);
   occupied.add(sector);motors.push({x,y,spin});
   const arm=arms.find(p=>p.lab.part==='arm'+(Number(shaft.lab.assembly?.slice(5))-1));
-  if(!arm||!inside([x,y],openPoints(arm))||!openPoints(arm).some(pt=>inside(pt,body)))fail('Restore a continuous arm from the body to each motor centre.',shaft,arm);
+  if(h){
+   const bridge=bridges.find(p=>p.lab.part===(x<0?'bridge0':'bridge1'));
+   const q=arm&&openPoints(arm),seat=bridge&&openPoints(bridge);
+   if(!q||q.length!==28||!seat||!inside([x,y],q)||![.4,.6].every(t=>
+    inside(q[0].map((v,i)=>v*(1-t)+q[27][i]*t),seat)))
+    fail('Connect each longitudinal spar to its H crossmember and motor.',shaft,arm,bridge);
+  }else if(!arm||!inside([x,y],openPoints(arm))||!openPoints(arm).some(pt=>inside(pt,body)))fail('Restore a continuous arm from the body to each motor centre.',shaft,arm);
  }
  for(const rail of paths.filter(p=>p.lab?.kind==='brace')){
   const q=openPoints(rail);
@@ -91,7 +107,7 @@ export function quadChecks(paths,cuts,checks,input={}){
  const yaw=trim(motors,input);
  if(yaw&&(yaw.reserve< -1e-6||yaw.minimum< -1e-6))fail('Static yaw trim needs unavailable motor thrust under the equal torque-ratio assumption.',...shafts);
  const openings=paths.filter(p=>p.lab?.kind==='opening'&&p.lab.part!=='deck');
- const plan=arms.reduce((n,p)=>n+area(openPoints(p)),0)-openings.reduce((n,p)=>n+area(openPoints(p)),0);
+ const plan=bridges.reduce((n,p)=>n+area(openPoints(p)),0)+arms.reduce((n,p)=>n+area(openPoints(p)),0)-openings.reduce((n,p)=>n+area(openPoints(p)),0);
  // Nominal extrusions in mm³. Excludes bevels, hardware and joint overlaps.
  let volume=plan*15;
  for(const rail of paths.filter(p=>p.lab?.kind==='brace'))volume+=10*area(openPoints(rail));
@@ -108,7 +124,7 @@ export function quadChecks(paths,cuts,checks,input={}){
    for(const hole of sparVoids(q,w))volume-=area(hole)*(15-2*w);
   }
   // Straight cantilever equivalent, minimum station width. Do not extrapolate to lattices.
-  if(openings.length||!(input.thrust>0))continue;
+  if(h||openings.length||!(input.thrust>0))continue;
   const stations=q.slice(0,13).map(([x,y],i)=>{
    const [u,v]=q[27-i];return {x:(x+u)/2,y:(y+v)/2,b:Math.hypot(x-u,y-v)};
   });
@@ -122,5 +138,5 @@ export function quadChecks(paths,cuts,checks,input={}){
  const stock=input.density>0?volume*input.density/1000:null;
  if(stock>0&&input.mass>0&&stock>=input.mass)fail('Nominal frame stock alone meets or exceeds total mass. Review density and mass.',...arms);
  if(input.allowable>0&&stress>input.allowable)fail('Nominal arm bending stress exceeds the entered allowable.',...arms);
- checks.quad={supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
+ checks.quad={architecture:h?'H':'X',supportMargin,stance,bladeArea,shellLength,mountArea,coverArea,motors,yaw,wall:cuts.wall,area:plan,volume,bays:s.bays,stock,stress,deflection};
 }

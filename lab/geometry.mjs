@@ -83,7 +83,7 @@ export function aircraft({diameter,spacing,motors}, traits) {
     const assembly='motor'+rotor;
     add('shaft',circle(19),null,{assembly});
     add('sweep',circle(R),null,{assembly});
-    const clockwise = sx*sy;
+    const clockwise = seat?.spin??sx*sy;
     const angle = sx*sy*.48 + sy*.12;
     const blade = [[R*.065,R*.041],...edge,...back.slice().reverse(),[R*.065,-R*.041]];
     for (const dir of [1,-1]){

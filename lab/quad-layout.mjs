@@ -6,6 +6,8 @@ export function skeleton(raw={}){
  for(const [k,min,max] of [['width',240,550],['spacing',220,390],['clearance',1,30],['batteryLength',20,140],['batteryWidth',15,100],['batteryHeight',5,50],['minimumWeb',.5,8]]){
   if(!Number.isFinite(s[k])||s[k]<min||s[k]>max)throw Error(k+' must be between '+min+' and '+max+' mm.');
  }
+ const h=s.architecture==='H';
+ if(s.architecture!=null&&!['X','H'].includes(s.architecture))throw Error('Choose X or H.');
  const gap=s.clearance+(s.guard?12:0),corrections=[];
  // Reserve the centre for the widest casing station plus a manufacturing allowance.
  const width=Math.ceil(Math.max(s.width,2*(R+gap+55))),spacing=Math.ceil(Math.max(s.spacing,2*R+2*gap+1));
@@ -13,8 +15,8 @@ export function skeleton(raw={}){
  if(spacing>s.spacing)corrections.push('Fore/aft pitch increased to '+spacing+' mm for rotor clearance.');
  const motors=[];
  for(const sy of [-1,1])for(const sx of [-1,1]){
-  const x=sx*width/2,y=sy*spacing/2,root=[sx*35,sy*36];
-  motors.push({x,y,root,radius:R,axis:[0,0,1],spin:sx*sy});
+  const x=sx*width/2,y=sy*spacing/2,root=h?[x,0]:[sx*35,sy*36];
+  motors.push({x,y,root,radius:R,axis:[0,0,1],spin:(h?-1:1)*sx*sy});
  }
  return {...s,width,spacing,motors,corrections,bays:[
   {name:'Battery',width:s.batteryWidth,length:s.batteryLength,height:s.batteryHeight,z:-21},
@@ -23,7 +25,7 @@ export function skeleton(raw={}){
 }
 // Skin boundaries and every internal void share the same curvilinear coordinates.
 export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
- const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign(dx*dy);
+ const [x,y]=motor.root,dx=motor.x-x,dy=motor.y-y,L=Math.hypot(dx,dy),side=Math.sign((dx||motor.x)*dy);
  // Flare stations either side of each solid diaphragm between the three cavities.
  const breadth=profile.breadth||0;
  const grade=u=>mode==='graded'?t*(14*(1-u)**3-7*Math.sin(Math.PI*u)**2):0;

@@ -44,6 +44,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  const planFor=t=>whole()?programme(links,level(),t,contours.overrides||[],settings.variant):null;
  const variant=t=>planFor(t)?.gain?settings.variant:"reference";
  const params=skeleton({...settings,guard:!!(settings.guard||links.has('guard'))});
+ const h=params.architecture==='H';
  const contours=controls||{style:()=>style,options:{}};
  const mark=(p,ref)=>{if(ref){p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),ref.key])];p.provenanceVersion=2}};
  const eligible=traits.filter(v=>v.relevance?.classification!=='unsuitable'&&v.relevance?.operation!=='research'&&v.relevance?.mode!=='review'&&(!Array.isArray(v.relevance?.compatible)||v.relevance.compatible.includes(form)));
@@ -75,7 +76,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    const k=p.lab.kind;
    if(k==='arm'){
     const station=params.motors[Number(p.lab.part.slice(3))];
-    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,bend,sectionWidth,profile);
+    const {outline,holes}=armSection(station,frame,frame==='solid'&&!bend?0:t,h?bend*.53:bend,sectionWidth,profile);
     p.pts=closed(outline);p.lab.section=frame;
     if(frame==='tube'){p.lab.wall=4-2*t;p.lab.nodeRise=5*t}
     mark(p,links.get(frame));if(plan?.arms)extra(p,"arms");else if(bend&&(sweep||shape?.family))mark(p,sweep||shape);add(p);
@@ -126,7 +127,21 @@ export function quadPreview({traits,key,id,settings,style,controls}){
    }
   }
   // A closed load path down each side. Land beyond the last triangular opening.
-  if(route==='braced'||(frame==='veins'&&route!=='direct'))for(const side of [0,1]){
+  if(h){
+   // A transverse yoke on each side captures the ends of both longitudinal half-spars.
+   for(const side of [-1,1]){
+    const end=params.width/2,span=end-32;
+    const flare=plan?.arms?sectionWidth*.45:0;
+    const edge=sign=>Array.from({length:9},(_,i)=>{
+     const u=i/8;
+     return [side*(32+u*(span+9)),sign*(24-10*u+flare*Math.sin(Math.PI*u))];
+    });
+    const bridge={kind:'pen',weight:1.3,pts:closed([...edge(-1),...edge(1).reverse()]),smooth:false,
+     surfaceRole:'frame',architectureSymbol:true,lab:{kind:'bridge',part:side<0?'bridge0':'bridge1',trait:null}};
+    if(flare)extra(bridge,'arms');
+    add(bridge);
+   }
+  }else if(route==='braced'||(frame==='veins'&&route!=='direct'))for(const side of [0,1]){
    const anchor=i=>{
     const q=out.find(p=>p.lab.part==='arm'+i&&p.lab.kind==='arm').pts;
     return [(q[10].x+q[17].x)/2-450,350-(q[10].y+q[17].y)/2];
@@ -145,7 +160,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
  }
  const baseline=make(0);
  function description(v,t){
-  return variant(t)==='direct'&&v===links.get('veins')?v.chain[4].replace(' and tie each side together',''):v.chain[4];
+  return (h||variant(t)==='direct')&&v===links.get('veins')?v.chain[4].replace(' and tie each side together',''):v.chain[4];
  }
  function realised(paths){
   return [...links.entries()].filter(([kind,v])=>paths.some(p=>
@@ -188,7 +203,7 @@ export function quadPreview({traits,key,id,settings,style,controls}){
   }
   const meaningful=!!(changed.length+added.length);
   const labels=realised(paths).map(v=>description(v,t));
-  return {...inspectGenerated(paths,form),paths,mode:meaningful?'creative':'study',label:labels.join(' · ')||'X quadcopter',studyReason:params.corrections.join(' '),difference:{changed,added,meaningful}};
+  return {...inspectGenerated(paths,form),paths,mode:meaningful?'creative':'study',label:labels.join(' · ')||(h?'H':'X')+' quadcopter',studyReason:params.corrections.join(' '),difference:{changed,added,meaningful}};
  }};
  const preview=wedgePreview(inner,eligible.filter(v=>links.get("wedges")?.key===key(v)),form,key,id,inspectGenerated);
  return {...preview,links,params,get compareFrames(){return !!planFor(1)?.gain},at(strength){
@@ -205,9 +220,29 @@ export function quadPreview({traits,key,id,settings,style,controls}){
      else if(row.key===links.get('veins')?.key)row.chain[4]=description(links.get('veins'),strength/100);
     }
    }
+   if(h)for(const row of hull.designRationale){
+    if(row.chain[3]!=='Frame arms')continue;
+    if(row.secondary)row.chain[4]='Shape the longitudinal spars and transverse supports between the hull and motor seats';
+    else if(row.key===links.get('veins')?.key)row.chain[4]='Triangulate the longitudinal spars between solid motor seats and the crossmember';
+   }
    if(whole())hull.ambition=level();
   }
   return result;
  }};
 
+}
+
+// Suggestions select a load path, never bypassing geometry or load checks.
+export function recommendFrame(traits,objective=''){
+ const candidates=traits.filter(v=>v.relevance?.classification!=='unsuitable'&&v.relevance?.operation!=='research'&&v.relevance?.mode!=='review');
+ const vote=candidates.find(v=>['X','H'].includes(v.relevance?.frameChoice));
+ const ops=translations(candidates,v=>v.feature||v.quality);
+ const parallel=['tube','ladder','cell','graded'].find(k=>ops.has(k));
+ const radial=['veins','arch'].find(k=>ops.has(k));
+ const structural=['Structural strength','Resilience','Adaptability'].includes(objective);
+ const architecture=vote?.relevance.frameChoice||(parallel&&!radial||structural&&!radial?'H':'X');
+ const source=vote?.feature||vote?.quality||ops.get(architecture==='H'?parallel:radial)?.chain[0]||candidates[0]?.feature;
+ const basis=[source,objective&&objective!=='open'?objective:''].filter(Boolean).join(' · ');
+ const reason=architecture==='H'?'Explore continuous side beams and a central crossmember. Check twist at the joints.':'Explore direct paths from the casing to four motors. Check bending at the roots.';
+ return {architecture,reason:(vote?'AI suggestion':basis?'Local suggestion':'Default')+' · '+architecture+'-frame. '+(basis?basis+'. ':'')+reason};
 }
