@@ -7,7 +7,7 @@ export const frames=[
 ];
 
 // Identical camera, lighting and scale for the three editable Studio meshes.
-export function renderFrame(T,canvas,group,params,underside=false,focus=null){
+export function renderFrame(T,canvas,group,params,underside=false,focus=null,angle=0){
  const renderer=softwarePreview(T,canvas,false);
  renderer.setSize(680,510);
  const scene=new T.Scene();
@@ -26,6 +26,7 @@ export function renderFrame(T,canvas,group,params,underside=false,focus=null){
  camera.up.set(0,0,1);
  const [cx,cy,cz,,elevation]=view||[0,0,0,half,underside?-180:900];
  camera.position.set(cx+(focus==='prop'?-280:300),cy-540,cz+elevation);
+ if(angle)camera.position.applyAxisAngle(new T.Vector3(0,0,1),angle);
  camera.lookAt(cx,cy,cz);
  const light=new T.DirectionalLight(0xfff5de,2.4);
  light.position.set(focus?250:-200,-120,underside||focus==='mount'?-180:180);

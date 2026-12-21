@@ -199,6 +199,13 @@
 #frameGrid strong{color:#bcfa80;font-size:22px}
 #frameGrid dl{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px;color:#b5c9c2}#frameGrid dd{margin:0;color:#e6efeb;text-align:right;font-variant-numeric:tabular-nums}
 #frameGrid button{margin-top:auto;background:#bcfa80;color:#101c16}
+#frameGrid label{display:grid;grid-template-columns:108px minmax(60px,1fr) 42px;gap:6px;align-items:center;color:#d3e3db;font-size:13px;padding:4px 0}
+#frameGrid input{width:100%;accent-color:#bcfa80}
+#frameGrid output{text-align:right;color:#bcfa80}
+#frameGrid summary{cursor:pointer;color:#bcfa80;margin-top:6px}
+#frameGrid small{margin-bottom:10px}
+#frameGrid button:disabled{opacity:.45}
+#frameGrid button:not(:last-child){background:transparent;color:#bcfa80;margin:6px 0}
 #compareFrames[hidden]{display:none}
 </style><style>
 #findApplication[hidden],#applicationStatus:empty,.discovery-card input[hidden]{display:none!important}
@@ -371,8 +378,9 @@
 </div></dialog>
 <dialog id="frameChooser" aria-labelledby="frameTitle">
 <form method="dialog"><button>Close</button></form><h2 id="frameTitle">Compare aircraft</h2>
-<p id="frameSpec"></p><div id="frameGrid"></div>
-<p>Compact and Wide explore the whole aircraft while retaining your component overrides. Areas are projected outlines. Arm stock excludes bevels and hardware and counts joint overlaps twice. Recheck loaded mass, centre of gravity and thrust for each design. Aerodynamics, strength, vibration and flight remain unverified.</p>
+<button id="conceptTab">Design concepts</button> <button id="frameTab">Frame layouts</button>
+<p id="frameSpec"></p><p id="mixNote" hidden></p><div id="mixTools" hidden><label>Rotate together <input type="range" min="-180" max="180" step="15" value="0" style="accent-color:#bcfa80"></label> <button aria-pressed="false">Show baseline</button></div><div id="frameGrid"></div>
+<p>Areas are projected outlines. Arm stock excludes bevels and hardware and counts joint overlaps twice. Recheck loaded mass, centre of gravity and thrust for each design. Aerodynamics, strength, vibration and flight remain unverified.</p>
 <small>Preview a design to return to your editable sketch. Accept sketch to keep it.</small>
 </dialog>
 <dialog id="partsDialog" aria-labelledby="partsHeading">
@@ -401,6 +409,7 @@ import {partNames,familyOf,capturePart,fitPart,partsStore} from "./lab/saved-par
 import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from './lab/drone-configurations.mjs';
 import {inspectGenerated,structuralPreview,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
+import {concepts} from './lab/concept-mix.mjs';
 import {quadPreview,translations,recommendFrame,primaryModelled} from './lab/quad-design.mjs';
 import {gearNames,gearNotes} from './lab/landing.mjs';
 import {designParts,fittings,validDesign} from './lab/part-design.mjs';
@@ -1050,6 +1059,7 @@ function updateAmbition(){
 updateAmbition();
 $('ambition').oninput=()=>{
  updateAmbition();
+ if(concepts[visualPreview?.component?.option])visualPreview.component.option='reference';
  if(visualPreview?.component)refreshVisualPreview();
  else if(paths.length)$('status').textContent='Generate a new preview to change the accepted design.';
 };
@@ -1087,17 +1097,49 @@ function showRationale(links,list){
   ['Feature','Natural function','Physical principle','Component','Change','Hypothesis','Trade-off','Test'].slice(0,chain.length).forEach((label,i)=>{const row=node('p','');row.append(node('strong',label+' '),document.createTextNode(chain[i]));item.append(row)});trace.append(item);
  }
 }
-$('compareFrames').onclick=async()=>{
+$('compareFrames').onclick=()=>openComparison(true);
+$('conceptTab').onclick=()=>openComparison(true);
+$('frameTab').onclick=()=>openComparison(false);
+let comparisonRun=0;
+$('frameChooser').addEventListener('close',()=>{
+ comparisonRun++;
+ $('mixTools').querySelector('input').oninput=null;
+ $('mixTools').querySelector('button').onclick=null;
+ $('frameGrid').replaceChildren();
+});
+async function openComparison(mix){
+ const run=++comparisonRun;
  const v=visualPreview,dialog=$('frameChooser'),grid=$('frameGrid');
- if(!v?.component?.current?.().compareFrames)return;
+ if(!v?.component?.current?.('experimental').compareFrames)return;
+ if(!mix&&!v.component.current('reference').compareFrames)return;
+ $('conceptTab').disabled=mix;$('frameTab').disabled=!mix||!v.component.current('reference').compareFrames;
+ $('mixTools').hidden=$('mixNote').hidden=!mix;
+ $('mixTools').querySelector('input').oninput=null;
+ $('mixTools').querySelector('button').onclick=null;
+ $('mixNote').textContent='These concepts explore the full aircraft at '+level+'% reference influence. Each slider scales that value. Release to recalculate. Only supported features change. Stock is compared with the unadapted frame. Enter density for mass estimates. Flight performance remains untested.';
  const level=visualLevel(),original=v.physics.checks?.quad?.volume;
  const {width,spacing,diameter,architecture}=v.component.current().params;
  $('frameSpec').textContent=architecture+'-frame · '+width+' × '+spacing+' mm motor spacing · '+diameter+'″ propellers · Same equipment bays';
  grid.replaceChildren(node('p','Building aircraft studies…'));
- dialog.showModal();
+ if(!dialog.open)dialog.showModal();
  try{
+  if(mix){
+   const [{compareConcepts}]=await Promise.all([import('./lab/concept-panel.mjs'),loadGeometryTools()]);
+   if(run!==comparisonRun||!dialog.open||visualPreview!==v)return;
+   compareConcepts({grid,tools:$('mixTools'),component:v.component,level,T:THREE,dispose:disposeGroup,density:hoverInput().density,
+    primary:v.qualities[0]?lensId(v.qualities[0]):null,
+    review:r=>{projectGeometry(r.paths);return reviewDraft(r,v.form)},
+    build:(group,list)=>{
+     if(buildStudioParts(group,list,list.map(samplePath),[],[]).skippedOpenings.length)throw Error('Review unbuilt openings.');
+    },select:(key,weights)=>{
+     if(visualPreview!==v)return dialog.close();
+     v.component.mixes[key]=weights;v.component.option=key;
+     $('adaptationComparison').value='adapted';refreshVisualPreview();dialog.close();
+    }});
+   return;
+  }
   const [{frames,renderFrame}]=await Promise.all([import('./lab/quad-options.mjs'),loadGeometryTools()]);
-  if(!dialog.open||visualPreview!==v)return;
+  if(run!==comparisonRun||!dialog.open||visualPreview!==v)return;
   grid.replaceChildren();
   const reference=v.component.option==='reference'?original:v.component.current('reference').at(level).checks?.quad?.volume;
   for(const [key,title,note] of frames){
@@ -1156,8 +1198,8 @@ $('compareFrames').onclick=async()=>{
  }catch(e){grid.replaceChildren(node('p','Could not compare aircraft. '+e.message))}
 };
 function refreshCreativePreview(v){
- $('compareFrames').hidden=v.frameOnly||!visualLevel()||!v.component.current?.().compareFrames;
- $('compareFrames').textContent='Compare aircraft · '+({direct:'Compact',reference:'Original',braced:'Wide'}[v.component.option]||'Original');
+ $('compareFrames').hidden=v.frameOnly||!visualLevel()||!v.component.current?.('experimental').compareFrames;
+ $('compareFrames').textContent='Compare aircraft · '+(concepts[v.component.option]?.name||{direct:'Compact',reference:'Original',braced:'Wide'}[v.component.option]||'Original');
  v.base=v.scaffold=v.component.baseline;
  const checked=reviewDraft(v.component.at(visualLevel()),v.form),d=checked.difference||{changed:[],added:[]},changes=[...d.changed,...d.added];
  v.physics=checked;proposed=checked.paths;
@@ -1350,16 +1392,17 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  let tempId=0;const model=quadPreview({traits:[],key:lensId,id:()=>++tempId,settings,style});
  const controls=partControls(model.baseline,form,style,traits.length?lensId(traits[0]):'');
  const variants=new Map();
- const component={target:'quad',architecture:settings.architecture,landing:settings.landing,option:'reference',get baseline(){return this.current().baseline},current(option=this.option){
-  const ambition=Number($('ambition').value);
-  const variant=ambition===1?'reference':option;
+ const component={target:'quad',architecture:settings.architecture,landing:settings.landing,option:'reference',mixes:{},get baseline(){return this.current().baseline},current(option=this.option){
+  const direction=concepts[option];
+  const ambition=direction?4:Number($('ambition').value);
+  const variant=direction?.variant||(ambition===1?'reference':option);
   const cacheKey=this.architecture+'/'+this.landing+'/'+ambition+'/'+variant;
   if(!variants.has(cacheKey)){
    const selected=ambition===1?traits.slice(0,1):traits;
    variants.set(cacheKey,quadPreview({traits:selected,objective,key:lensId,id,settings:{...settings,architecture:this.architecture,landing:this.landing,ambition,variant},style,controls}));
   }
   return variants.get(cacheKey);
- },at(strength){return this.current().at(strength)}};
+ },at(strength){return this.current().at(strength,this.mixes[this.option])}};
  const scaffold=component.baseline;
  visualPreview={creative:true,frameOnly,localReason:j.localReason,component,scaffold,base:scaffold,visuals,qualities:chosen,topic,form,purpose:currentPurpose(),direction:{...clone(dir),form},application:'Engineering concept'};
  $('adaptationComparison').value='adapted';

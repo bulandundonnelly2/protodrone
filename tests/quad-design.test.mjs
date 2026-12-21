@@ -602,3 +602,50 @@ test('3D section limits change mesh elevations, transfer with parts and clear sw
   }
  }
 });
+
+import {concepts,defaultsFor} from '../lab/concept-mix.mjs';
+test('three directions keep the same seats and pass the same clearance screen',()=>{
+ for(const architecture of ['X','H'])for(const subject of ['long beak','hollow stem','wing veins','serrated feathers','hexagonal cells']){
+  const volumes=new Set();
+  for(const [key,{variant}] of Object.entries(concepts)){
+   const m=design([subject],{architecture,ambition:4,variant});
+   const r=m.at(100,defaultsFor(key));
+   const tag=architecture+' '+key+' '+subject;
+   assert(r.ok,tag+' '+r.errors.join());
+   const paths=validate(JSON.parse(JSON.stringify(r.paths)));
+   const seats=ps=>ps.filter(p=>p.lab?.kind==='shaft').map(p=>p.pts);
+   assert.deepEqual(seats(paths),seats(m.baseline));
+   assert.deepEqual(sweepTest(THREE,mesh(paths),paths,8).conflicts,[],tag);
+   volumes.add(Math.round(r.checks.quad.volume));
+  }
+  assert.equal(volumes.size,3,subject);
+ }
+});
+
+import {families} from '../lab/concept-mix.mjs';
+import {familyOf as mixFamily} from '../lab/saved-parts.mjs';
+test('influence isolates the six assemblies including shared gear and hull paths',()=>{
+ const shape=(paths,k)=>paths.filter(p=>k==='gear'?p.skeleton:mixFamily(p)===k).map(p=>k==='gear'?[p.partDesign,p.flexure]:[p.pts,p.lab,p.morphology,k!=='body'&&p.partDesign]);
+ for(const architecture of ['X','H']){
+  const model=design(['long beak'],{architecture,ambition:4,variant:'braced'});
+  const weights=defaultsFor('radical'),full=model.at(100,weights);
+  for(const k of Object.keys(families)){
+   const r=model.at(100,{...weights,[k]:0});
+   assert.ok(r.ok,k+' '+r.errors.join());
+   assert.notDeepEqual(shape(full.paths,k),shape(r.paths,k),k);
+   assert.deepEqual(shape(r.paths,k),shape(model.baseline,k),k);
+   for(const other of Object.keys(families))if(other!==k)assert.deepEqual(shape(full.paths,other),shape(r.paths,other),k+' changed '+other);
+  }
+  assert.throws(()=>model.at(100,{...weights,prop:-1}));
+ }
+});
+
+test('mixed concepts cannot bypass wall checks or retain a removed primary feature',()=>{
+ for(const [key,{variant}] of Object.entries(concepts)){
+  const model=design(['hollow stem'],{ambition:4,variant,minimumWeb:5});
+  const weights=defaultsFor(key);
+  assert.equal(model.at(100,weights).ok,false);
+  const noArm=model.at(100,{...weights,arms:0});
+  assert(!noArm.paths.find(p=>p.skeleton).designRationale.some(r=>!r.secondary&&r.key==='hollow stem'));
+ }
+});

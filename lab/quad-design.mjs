@@ -1,3 +1,4 @@
+import {mixAssemblies} from './concept-mix.mjs';
 import {matchOperation,readMapping} from './reference-map.mjs';
 import {fairing,section} from './fairing.mjs';
 import {programme,profilePart,rationale,coverRibs} from './whole-design.mjs';
@@ -244,11 +245,12 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
   return {...inspectGenerated(paths,form),paths,mode:meaningful?'creative':'study',label:labels.join(' · ')||(h?'H':'X')+' quadcopter',studyReason:params.corrections.join(' '),difference:{changed,added,meaningful}};
  }};
  const preview=wedgePreview(inner,eligible.filter(v=>links.get("wedges")?.key===key(v)),form,key,id,inspectGenerated);
- return {...preview,links,params,manualGear,get compareFrames(){return !!planFor(1)?.gain},at(strength){
-  const result=preview.at(strength);
+ return {...preview,links,params,manualGear,get compareFrames(){return !!planFor(1)?.gain},at(strength,weights){
+  const result=weights?mixAssemblies(preview,strength,weights,links,inspectGenerated,planFor(1)?.source.key):preview.at(strength);
   const hull=result.paths.find(p=>p.skeleton);
   if(hull){
    const rows=realised(result.paths);
+   if(weights)result.label=rows.map(v=>description(v,strength/100)).join(' · ')||'Component study';
    hull.designRationale=whole()?rationale(links,rows,result.paths,planFor(Math.min(1,strength/100))):rows;
    const route=variant(strength/100);
    if(planFor(strength/100)?.arms&&(route==='direct'||route==='braced')){
