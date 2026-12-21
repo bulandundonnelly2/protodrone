@@ -1,3 +1,4 @@
+import {referenceForm} from './form-language.mjs';
 import {mixAssemblies} from './concept-mix.mjs';
 import {matchOperation,readMapping} from './reference-map.mjs';
 import {fairing,section} from './fairing.mjs';
@@ -228,6 +229,7 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
     casing.partDesign.splay=t;
    if(landing.ref)mark(casing,landing.ref);
   }
+  if(level()>=3)referenceForm(paths,plan,t);
   const old=new Map(baseline.map(p=>[p.id,p])),changed=[],added=[];
   for(const p of paths){
    const origin=old.get(p.id);

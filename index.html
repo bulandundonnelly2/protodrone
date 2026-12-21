@@ -336,7 +336,7 @@
 </div>
 <p>Centre of gravity relative to the sketch centre. Right and up are positive. Four equal vertical thrust limits. Static balance only. Recheck inputs after edits.</p>
 </details></section><div id="physicsReview" hidden role="status" class="physics-review"></div><div id="adaptationPreviewControls" hidden style="margin:8px 0"><label for="adaptationPreset">Reference expression</label><select id="adaptationPreset" style="width:100%"><option>Conservative</option><option selected>Balanced</option><option>Exploratory</option></select><label for="adaptationComparison" style="margin-top:8px">Compare geometry</label><select id="adaptationComparison" style="width:100%"><option value="adapted">Adapted</option><option value="baseline">Baseline</option><option value="difference" selected>Highlight differences</option></select></div><button id="useCompatibleForm" type="button" hidden style="width:100%;margin-top:6px">Use compatible configuration</button><button id="applySketch" disabled style="width:100%;margin-top:7px">Accept sketch</button><div id="sketchReason" class="hint hidden" role="status"></div><button id="localSketch" type="button" hidden style="width:100%;margin-top:5px">Build now from selected traits</button><button id="dismissSketch" disabled style="width:100%;margin-top:4px">Dismiss sketch</button></div></div></div><div class="bottom muted">AI studies · Gemini / Real photos · Wikimedia Commons</div></aside>
-<section class="panel canvasPanel"><div class="head canvasHead"><h2>Concept canvas <span class="muted">/ <input id="projectTitle" aria-label="Project name" maxlength="80" value="Untitled study"></span></h2><div class="actions"><div class="canvas-layout-actions" role="group" aria-label="Canvas workspace layout"><button id="toggleReferences" type="button" aria-controls="referencePanel" aria-expanded="true" title="Toggle visual reference" aria-label="Toggle visual reference"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button id="focusCanvas" type="button" aria-pressed="false" title="Focus mode — fold both side panels" aria-label="Focus canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span id="focusCanvasLabel">Focus</span></button><button id="toggleControls" type="button" aria-controls="controlsPanel" aria-expanded="true" title="Toggle design intelligence" aria-label="Toggle design intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button></div><button id="presentationMode" type="button" title="Open printable design presentation">Presentation ↗</button><button id="exportDesign" type="button" class="primary">Export ↓</button><button type="button" id="openParts">Saved parts</button><button id="saveProject" type="button" title="Save an editable ProtoDrone project file">Save project</button><button id="openProject" type="button" title="Open a saved ProtoDrone project">Open project</button><input id="projectFile" type="file" accept=".protodrone,.json,application/json" hidden><button class="active" id="assistTop">✧ Assisted drawing on</button><button id="undo" title="Undo">↶</button><button id="redo" title="Redo">↷</button><button id="clear">Clear</button></div></div><div class="stagebar"><b id="processTitle">01 / INSPIRED BY NATURE</b><span id="processHint" style="flex:1">Choose a reference and discover its design qualities.</span><button id="processBack" hidden type="button">← Edit sketch</button><button type="button" id="addComponents" aria-controls="droneComponentsPanel" aria-expanded="false">Components</button><button type="button" id="exploreDirections" hidden>Explore designs</button><button id="processNext" disabled>Generate sketch →</button><button type="button" id="studioChecks" hidden>Design checks</button><button type="button" id="studioReview" hidden disabled>Review in Biomimicry Lab ↗</button></div><div id="sketchAcceptance" hidden role="region" aria-label="Required sketch approval"><div><strong id="previewHeading">Sketch preview — approval required</strong><p id="sketchAcceptanceHint" role="status">Accept your sketch before continuing to the 3D wireframe.</p></div><button type="button" id="compareFrames" hidden>Compare aircraft</button><button id="sketchAcceptMain" type="button" disabled>Accept sketch →</button></div><div class="work"><div class="tools" id="tools"><button class="quick" type="button" data-tool="select" title="Select a component"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l13 10-6 1-3 6z"/></svg>Select</button><button class="quick" type="button" data-edit="resize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M4 4l16 16M14 20h6v-6"/></svg>Size</button><button class="quick" type="button" data-edit="shape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18Q6 2 21 5M3 18h18V5"/></svg>Reshape</button><button class="quick" type="button" data-edit="structure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg>Structure</button><button class="quick" type="button" data-edit="nature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L16 8M6 18C1 6 15 5 21 3c0 10-5 18-15 15Z"/></svg>Inspire</button><button class="quick" type="button" data-edit="swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>Swap</button><button class="quick" type="button" data-edit="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4"/><path d="M11 13 21 3m-5 1v4h4"/></svg>Goals</button><button class="quick" type="button" data-edit="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l3 6 6 3-6 2-3 6-2-6-6-2 6-3zM19 2v6M16 5h6"/></svg>AI ideas</button><button class="quick" type="button" data-edit="test"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8"/></svg>Test</button><button class="quick" type="button" data-edit="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h1m5 0h1m5 0h1"/></svg>More</button><div id="oldTools" hidden><button data-tool="pen"  title="Freehand sketch (P)"><svg viewBox="0 0 24 24"><path d="m4 19 2-6L17 2l5 5L11 18zM6 13l5 5M15 4l5 5"/></svg></button><button data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24"><path d="M4 19 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg></button><button data-tool="ellipse" title="Ellipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></button><button data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button><button data-tool="erase" title="Delete path (E)"><svg viewBox="0 0 24 24"><path d="m3 15 10-12 8 7-10 11H8zM8 9l9 8M11 21h10"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button id="componentTool" type="button" title="Drone components and editable layouts" aria-label="Drone components" aria-expanded="false" aria-controls="droneComponentsPanel"><svg viewBox="0 0 24 24"><path d="M8 8L16 16M16 8L8 16"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><rect x="9" y="9" width="6" height="6" rx="2" fill="#14221f"/></svg></button><button id="drawingSettingsTool" type="button" title="Drawing settings" aria-label="Drawing settings" aria-controls="drawingSettingsPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20M4 12H20M4 18H20"/><circle cx="8" cy="6" r="2.5" fill="#14221f"/><circle cx="16" cy="12" r="2.5" fill="#14221f"/><circle cx="10" cy="18" r="2.5" fill="#14221f"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button data-tool="form-thickness" title="3D Line" aria-label="3D Line"><svg viewBox="0 0 24 24"><path d="M4 18 17 5 21 9 8 22Z M4 18 8 22 M17 5 21 9 M6 20 19 7"/></svg></button><button data-tool="form-surface" title="Create surface" aria-label="Create surface"><svg viewBox="0 0 24 24"><path d="M3 16Q11 2 21 7L17 20Q9 15 3 16ZM3 16 21 7"/></svg></button><button data-tool="form-solid" title="3D Shape" aria-label="3D Shape"><svg viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7l9 5 9-5M12 12v10"/></svg></button><button data-tool="form-join" title="Join shapes" aria-label="Join shapes"><svg viewBox="0 0 24 24"><path d="M4 7h5l3 5 3-5h5M4 17h5l3-5 3 5h5"/></svg></button><button data-tool="form-construction" title="Construction line" aria-label="Construction line"><svg viewBox="0 0 24 24"><path d="M3 19l4-4m3-3 4-4m3-3 4-4M3 5v4m-2-2h4M19 17v4m-2-2h4"/></svg></button><button data-tool="form-automatic" title="Automatic interpretation" aria-label="Automatic interpretation"><svg viewBox="0 0 24 24"><path d="M4 20 16 8l3 3L7 23ZM15 3v4m-2-2h4M21 14v4m-2-2h4"/></svg></button></div></div><button id="quickEditPart" type="button" hidden></button><div id="droneComponentsPanel" role="region" aria-label="Drone components" hidden><div class="component-flyout-head"><strong>DRONE COMPONENTS</strong><button id="closeComponentLibrary" type="button" title="Close components" aria-label="Close components">×</button></div><div id="layoutPicker">
+<section class="panel canvasPanel"><div class="head canvasHead"><h2>Concept canvas <span class="muted">/ <input id="projectTitle" aria-label="Project name" maxlength="80" value="Untitled study"></span></h2><div class="actions"><div class="canvas-layout-actions" role="group" aria-label="Canvas workspace layout"><button id="toggleReferences" type="button" aria-controls="referencePanel" aria-expanded="true" title="Toggle visual reference" aria-label="Toggle visual reference"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button id="focusCanvas" type="button" aria-pressed="false" title="Focus mode — fold both side panels" aria-label="Focus canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span id="focusCanvasLabel">Focus</span></button><button id="toggleControls" type="button" aria-controls="controlsPanel" aria-expanded="true" title="Toggle design intelligence" aria-label="Toggle design intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button></div><button id="presentationMode" type="button" title="Open printable design presentation">Presentation ↗</button><button id="exportDesign" type="button" class="primary">Export ↓</button><button type="button" id="openParts">Saved parts</button><button id="saveProject" type="button" title="Save an editable ProtoDrone project file">Save project</button><button id="openProject" type="button" title="Open a saved ProtoDrone project">Open project</button><input id="projectFile" type="file" accept=".protodrone,.json,application/json" hidden><button class="active" id="assistTop">✧ Assisted drawing on</button><button id="undo" title="Undo">↶</button><button id="redo" title="Redo">↷</button><button id="clear">Clear</button></div></div><div class="stagebar"><b id="processTitle">01 / INSPIRED BY NATURE</b><span id="processHint" style="flex:1">Choose a reference and discover its design qualities.</span><button id="processBack" hidden type="button">← Edit sketch</button><button type="button" id="addComponents" aria-controls="droneComponentsPanel" aria-expanded="false">Components</button><button type="button" id="exploreDirections" hidden>Explore designs</button><button id="processNext" disabled>Generate sketch →</button><button type="button" id="studioChecks" hidden>Design checks</button><button type="button" id="studioReview" hidden disabled>Review in Biomimicry Lab ↗</button></div><div id="sketchAcceptance" hidden role="region" aria-label="Required sketch approval"><div><strong id="previewHeading">Sketch preview — approval required</strong><p id="sketchAcceptanceHint" role="status">Accept your sketch before continuing to the 3D wireframe.</p></div><button type="button" id="compareFrames" hidden>Compare aircraft</button><button id="sketchAcceptMain" type="button" disabled>Accept sketch →</button></div><div class="work"><div class="tools" id="tools"><button class="quick" type="button" data-tool="select" title="Select a component"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l13 10-6 1-3 6z"/></svg>Select</button><button class="quick" type="button" data-edit="resize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M4 4l16 16M14 20h6v-6"/></svg>Size</button><button class="quick" type="button" data-edit="shape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18Q6 2 21 5M3 18h18V5"/></svg>Reshape</button><button class="quick" type="button" data-edit="structure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg>Structure</button><button class="quick" type="button" data-edit="nature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L16 8M6 18C1 6 15 5 21 3c0 10-5 18-15 15Z"/></svg>Inspire</button><button class="quick" type="button" data-edit="swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>Swap</button><button class="quick" type="button" data-edit="form"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15Q7 0 12 10T22 7M2 20Q7 5 12 15T22 12"/></svg>Form</button><button class="quick" type="button" data-edit="goals" ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4"/><path d="M11 13 21 3m-5 1v4h4"/></svg>Goals</button><button class="quick" type="button" data-edit="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l3 6 6 3-6 2-3 6-2-6-6-2 6-3zM19 2v6M16 5h6"/></svg>AI ideas</button><button class="quick" type="button" data-edit="test"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8"/></svg>Test</button><button class="quick" type="button" data-edit="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h1m5 0h1m5 0h1"/></svg>More</button><div id="oldTools" hidden><button data-tool="pen"  title="Freehand sketch (P)"><svg viewBox="0 0 24 24"><path d="m4 19 2-6L17 2l5 5L11 18zM6 13l5 5M15 4l5 5"/></svg></button><button data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24"><path d="M4 19 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg></button><button data-tool="ellipse" title="Ellipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></button><button data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button><button data-tool="erase" title="Delete path (E)"><svg viewBox="0 0 24 24"><path d="m3 15 10-12 8 7-10 11H8zM8 9l9 8M11 21h10"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button id="componentTool" type="button" title="Drone components and editable layouts" aria-label="Drone components" aria-expanded="false" aria-controls="droneComponentsPanel"><svg viewBox="0 0 24 24"><path d="M8 8L16 16M16 8L8 16"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><rect x="9" y="9" width="6" height="6" rx="2" fill="#14221f"/></svg></button><button id="drawingSettingsTool" type="button" title="Drawing settings" aria-label="Drawing settings" aria-controls="drawingSettingsPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20M4 12H20M4 18H20"/><circle cx="8" cy="6" r="2.5" fill="#14221f"/><circle cx="16" cy="12" r="2.5" fill="#14221f"/><circle cx="10" cy="18" r="2.5" fill="#14221f"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button data-tool="form-thickness" title="3D Line" aria-label="3D Line"><svg viewBox="0 0 24 24"><path d="M4 18 17 5 21 9 8 22Z M4 18 8 22 M17 5 21 9 M6 20 19 7"/></svg></button><button data-tool="form-surface" title="Create surface" aria-label="Create surface"><svg viewBox="0 0 24 24"><path d="M3 16Q11 2 21 7L17 20Q9 15 3 16ZM3 16 21 7"/></svg></button><button data-tool="form-solid" title="3D Shape" aria-label="3D Shape"><svg viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7l9 5 9-5M12 12v10"/></svg></button><button data-tool="form-join" title="Join shapes" aria-label="Join shapes"><svg viewBox="0 0 24 24"><path d="M4 7h5l3 5 3-5h5M4 17h5l3-5 3 5h5"/></svg></button><button data-tool="form-construction" title="Construction line" aria-label="Construction line"><svg viewBox="0 0 24 24"><path d="M3 19l4-4m3-3 4-4m3-3 4-4M3 5v4m-2-2h4M19 17v4m-2-2h4"/></svg></button><button data-tool="form-automatic" title="Automatic interpretation" aria-label="Automatic interpretation"><svg viewBox="0 0 24 24"><path d="M4 20 16 8l3 3L7 23ZM15 3v4m-2-2h4M21 14v4m-2-2h4"/></svg></button></div></div><button id="quickEditPart" type="button" hidden></button><div id="droneComponentsPanel" role="region" aria-label="Drone components" hidden><div class="component-flyout-head"><strong>DRONE COMPONENTS</strong><button id="closeComponentLibrary" type="button" title="Close components" aria-label="Close components">×</button></div><div id="layoutPicker">
 <button type="button" id="browseParts">Saved parts</button><button type="button" id="addFrame">Insert quad from setup</button>
 </div>
 <p class="muted">Or choose a part and click to place it. In Sketch, drag a part to move it or a handle to edit its outline.</p>
@@ -409,6 +409,7 @@ import {partNames,familyOf,capturePart,fitPart,partsStore} from "./lab/saved-par
 import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from './lab/drone-configurations.mjs';
 import {inspectGenerated,structuralPreview,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
+import {applyForm,forms,finishes,formStock} from './lab/form-language.mjs';
 import {concepts} from './lab/concept-mix.mjs';
 import {quadPreview,translations,recommendFrame,primaryModelled} from './lab/quad-design.mjs';
 import {gearNames,gearNotes} from './lab/landing.mjs';
@@ -1653,7 +1654,7 @@ initSavedParts();
  const goal=$('edGoal');
  for(const name of Object.keys(goalStudies))goal.add(new Option(name==='Stability'?'Stability on landing':name,name));
  goal.onchange=()=>setup('goals');
- const modes={goals:'Goals',resize:'Size & move',shape:'Reshape',structure:'Structure',nature:'Inspire',ai:'AI ideas'};
+ const modes={form:'Form',goals:'Goals',resize:'Size & move',shape:'Reshape',structure:'Structure',nature:'Inspire',ai:'AI ideas'};
  let mode,base,signature,result,counter,operation,original,values,dragging,request;
  const matches=(p,k)=>k==='gear'?!!p.skeleton:familyOf(p)===k;
  for(const [key,title] of Object.entries(modes)){
@@ -1671,7 +1672,14 @@ initSavedParts();
    group=new THREE.Group();
    const built=buildStudioParts(group,list,list.map(samplePath),[],[]);
    if(built.skippedOpenings.length)throw Error('An opening could not be built.');
-   renderFrame(THREE,groupCanvas,group,list.find(p=>p.skeleton).skeleton,kind.value==='gear',mode==='resize'?kind.value:null);
+   renderFrame(THREE,groupCanvas,group,list.find(p=>p.skeleton).skeleton,kind.value==='gear',mode==='resize'?kind.value:mode==='form'?'form':null);
+   if(mode==='form'&&!original&&result?.checks.ok){
+    const added=formStock(group),density=hoverInput().density;
+    message.textContent='Raised material · '+(added.volume/1000).toFixed(1)+' cm³'+(density>0?' · '+(density*added.volume/1000).toFixed(1)+' g at frame density':' · mass needs density')+'. Check cooling, RF, access and sensor views.';
+    if(!formStock(group,result.ids).volume&&result.paths.some(p=>result.ids.includes(p.id)&&p.lab.form)){
+     apply.disabled=true;message.textContent='No supported relief area here. Try a different zone.';
+    }
+   }
    groupCanvas.hidden=false;pic.style.display='none';
   }catch(e){
    if(token===revision){solid=false;$('edView').textContent='3D';$('edTip').textContent='Plan only · '+e.message}
@@ -1684,7 +1692,7 @@ initSavedParts();
   if(solid)showSolid(list,revision);
   $('edCompare').textContent=original?'Show preview':'Show original';
   $('edCompare').setAttribute('aria-pressed',original);
-  $('edLabel').textContent=original?'Original':operation==='resize'?partNames[k]:choices[k][operation]||'Preview';
+  $('edLabel').textContent=original?'Original':mode==='form'?'Aircraft form':operation==='resize'?partNames[k]:choices[k][operation]||'Preview';
   for(const p of list){
    const focus=k!=='gear'&&matches(p,k);
    pic.append(shape({...p,weight:focus?4:1.8},focus?'#c6ff77':'#7e9992'));
@@ -1722,7 +1730,7 @@ initSavedParts();
  function setup(next){
   cancelRequest();mode=next;result=null;operation='';original=false;values={};options.replaceChildren();
   const study=mode==='goals'?goalStudies[goal.value]:null;
-  $('goalField').hidden=!study;kind.disabled=!!study;
+  $('goalField').hidden=!study;kind.disabled=!!study||mode==='form';
   if(study)kind.value=study.kind;
   if(mode==='structure'&&!['arms','deck'].includes(kind.value))kind.value='arms';
   for(const option of kind.options)option.disabled=mode==='structure'&&!['arms','deck'].includes(option.value);
@@ -1736,6 +1744,39 @@ initSavedParts();
    $('edTip').textContent=study.test;
    if(!k){message.textContent='Restore the missing component before comparing profiles.';paint();return}
    message.textContent='Compare with your current design. Applying a profile replaces this set and its previous feature links.';
+  }
+  if(mode==='form'){
+   $('editTitle').textContent='Aircraft form';
+   solid=true;
+   const style=base.find(p=>p.lab?.form)?.lab.form||{name:'flow',amount:75,finish:'neutral'};
+   function select(title,items,selected){
+    const label=node('label',title),input=node('select');
+    for(const [id,title] of Object.entries(items))input.add(new Option(title,id));
+    input.value=selected;input.onchange=update;label.append(input);options.append(label);return input;
+   }
+   const zone=select('Apply to',{all:'Shell, frame and cover',body:'Canopy, flanks and tail',arms:'Arm sleeves and H crossbars',deck:'Battery cover edges'},'all');
+   const profile=select('Section profile',Object.fromEntries(Object.entries(forms).map(([k,v])=>[k,v[0]])),style.name);
+   const finish=select('Finish · visual only',Object.fromEntries(Object.keys(finishes).map(k=>[k,k[0].toUpperCase()+k.slice(1)])),style.finish);
+   const row=node('label','Relief'),amount=node('input'),value=node('output');
+   amount.type='range';amount.min=0;amount.max=100;amount.value=style.amount;amount.oninput=update;
+   row.append(value,amount);options.append(row);
+   function update(){
+    original=false;result=null;operation='form';counter=seed;
+    const list=clone(base),d={name:profile.value,finish:finish.value,amount:+amount.value};
+    value.textContent=d.amount+'%';
+    const ids=applyForm(list,d,zone.value);
+    $('edTip').textContent=forms[d.name][1]+' At zero the treatment is removed. Ribs, openings and motor seats limit coverage.';
+    try{
+     projectGeometry(list);
+     const checks=inspectGenerated(list,'multirotor',hoverInput());
+     const changed=JSON.stringify(list)!==JSON.stringify(base);
+     result={paths:list,ids,checks,changed};
+     message.textContent=!checks.ok?checks.errors.join(' '):!changed?'Choose a different profile.':'Fit checked in plan. Verify material, thermal, radio and sensor clearance before fabrication.';
+     message.dataset.error=String(!checks.ok);
+    }catch(e){message.textContent=e.message;message.dataset.error='true'}
+    paint();
+   }
+   update();return;
   }
   if(mode==='resize'){
    const current=base.find(p=>matches(p,k));
@@ -1799,7 +1840,7 @@ initSavedParts();
  $('editCancel').onclick=()=>dialog.close();
  apply.onclick=async()=>{
   if(apply.disabled||!result)return;
-  if(mode==='resize'){
+  if(mode==='resize'||mode==='form'){
    const token=revision;
    let group;
    apply.disabled=true;message.textContent='Checking full propeller sweeps…';
@@ -1810,6 +1851,7 @@ initSavedParts();
     group=new THREE.Group();
     const built=buildStudioParts(group,list,list.map(samplePath),[],[]);
     if(built.skippedOpenings.length)throw Error('Could not build every opening. Review your dimensions.');
+    if(mode==='form'&&!formStock(group,result.ids).volume&&list.some(p=>result.ids.includes(p.id)&&p.lab.form))throw Error('No supported relief area. Select another zone.');
     const hit=sweepTest(THREE,group,list,margin).conflicts[0];
     if(hit)throw Error('Rotor clearance below '+margin+' mm near '+hit.other+'. Adjust dimensions or spacing.');
    }catch(e){
@@ -1822,7 +1864,7 @@ initSavedParts();
   if(!checks.ok){message.textContent=checks.errors.join(' ');apply.disabled=true;return}
   dialog.close();uid=counter;paths=result.paths;selected=result.ids[0];suggestion=null;
   creativeStage=2;wireReady=sculptReady=false;setTool('select');commit();
-  $('status').textContent=partNames[kind.value]+' updated · Undo to restore the previous design';
+  $('status').textContent=(mode==='form'?'Aircraft form':partNames[kind.value])+' updated · Undo to restore the previous design';
  };
  function open(mode){
   if(creativeStage>2||generationRun!==null||projectBusy||drawing)return;
@@ -3171,6 +3213,12 @@ function projectGeometry(list){
     p.bioOffset.some(v=>!Array.isArray(v)||v.length!==2||!v.every(x=>Number.isFinite(x)&&Math.abs(x)<=1000))))throw Error('Invalid reference displacement.');
  if(p.lab!==undefined){
    const spec=p.lab;
+   if(spec?.form!==undefined){
+    const d=spec.form;
+    if(!projectPlain(d)||!['hull','arm','bridge','deck'].includes(spec.kind)||
+      !['flow','vein','plate','node','flute'].includes(d.name)||!['neutral','tide','ember','iris'].includes(d.finish)||
+      !Number.isFinite(d.amount)||d.amount<0||d.amount>100)throw Error('Invalid 3D form.');
+   }
    if(spec?.sectionSize!==undefined){
     const range=({hull:[55,145],blade:[80,135],arm:[11,23],deck:[3,9],shaft:[4,14]})[spec.kind];
     if(!range||!Number.isFinite(spec.sectionSize)||spec.sectionSize<range[0]||spec.sectionSize>range[1])throw Error('Invalid 3D section dimension.');

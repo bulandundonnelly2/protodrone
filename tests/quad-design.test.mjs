@@ -649,3 +649,33 @@ test('mixed concepts cannot bypass wall checks or retain a removed primary featu
   assert(!noArm.paths.find(p=>p.skeleton).designRationale.some(r=>!r.secondary&&r.key==='hollow stem'));
  }
 });
+
+import {forms as styles3d,applyForm,formStock,addedStock} from '../lab/form-language.mjs';
+test('raised triangle volume and plan moments',()=>{
+ assert.deepEqual(addedStock([0,0,0,3,0,0,0,2,0],[0,1,2],[2,2,2]),{volume:6,mx:6,my:4});
+});
+test('surface profiles survive project reload and change height without moving hard points',()=>{
+ for(const architecture of ['X','H']){
+  const paths=design([],{architecture}).at(0).paths,sums=new Set();
+  for(const name of Object.keys(styles3d)){
+   const draft=structuredClone(paths);
+   applyForm(draft,{name,finish:'neutral',amount:100});
+   const list=validate(JSON.parse(JSON.stringify(draft))),group=mesh(list);
+   assert.deepEqual(sweepTest(THREE,group,list,8).conflicts,[]);
+   const stats=formStock(group);
+   assert(stats.volume>0);
+   sums.add(Math.round(stats.volume));
+   assert.deepEqual(list.map(p=>p.pts),paths.map(p=>p.pts));
+   const shell=g=>g.children.find(m=>m.name==='bio_hull'&&m.userData.formStock);
+   const high=shell(group),pos=high.geometry.attributes.position;
+   applyForm(draft,{name,finish:'neutral',amount:50});
+   const low=shell(mesh(draft)).geometry.attributes.position;
+   const rise=Array.from({length:pos.count},(_,i)=>2*(pos.getZ(i)-low.getZ(i)));
+   assert(Math.max(...rise)>1);
+   assert(Math.min(...rise)>=0);
+   const measured=addedStock(pos.array,high.geometry.index.array,rise);
+   assert(Math.abs(measured.volume-high.userData.formStock.volume)<1);
+  }
+  assert.equal(sums.size,5);
+ }
+});

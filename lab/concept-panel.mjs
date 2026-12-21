@@ -1,3 +1,4 @@
+import {formStock} from './form-language.mjs';
 import {familyOf} from './saved-parts.mjs';
 import {families,concepts,defaultsFor} from './concept-mix.mjs';
 import {renderFrame} from './quad-options.mjs';
@@ -90,6 +91,7 @@ export function compareConcepts({grid,tools,component,level,primary,review,build
     metric('Body length',q.shellLength,'mm');
     metric('Frame stock',stock.volume/1000,'cm³');
     metric('Stock vs baseline',100*(stock.volume/reference.volume-1),'%');
+    metric('Raised material',formStock(group).volume/1000,'cm³');
     metric('Frame mass estimate',density>0?stock.g*density:null,'g');
     metric('Blade plan area',q.bladeArea/100,'cm²');
     row('Landing gear',gearNames[q.landing]);

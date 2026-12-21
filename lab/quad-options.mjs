@@ -17,7 +17,7 @@ export function renderFrame(T,canvas,group,params,underside=false,focus=null,ang
  // Keep identical framing when switching between original and edited sections.
  const x=width/2,y=-spacing/2;
  const view=focus&&({
-  body:[0,0,7,158,210],deck:[0,10,32,112,275],
+  form:[0,0,4,366,374],body:[0,0,7,158,210],deck:[0,10,32,112,275],
   gear:[0,0,-58,202,-135],mount:[x,y,2,62,-175],
   prop:[x+diameter*6,y-diameter*4,40,diameter*7.4,48],arms:[params.architecture==='H'?x:x*.58,y*.58,0,Math.max(140,width*.36),125]
  })[focus];

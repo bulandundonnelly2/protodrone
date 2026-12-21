@@ -1,3 +1,4 @@
+import {formStock} from './form-language.mjs';
 import {edgeLength} from './objective-studies.mjs';
 import {fittings} from './part-design.mjs';
 import {balance,frameStock,sweepTest} from './test-lab.mjs';
@@ -45,6 +46,8 @@ const template=`
 <p>Example values. Replace with measured masses and locations. Motor set means one motor, mount and propeller at each of four stations.</p>
 <div class="tl-fields" id="tlInputs"><span>Component</span><span>Mass · g</span><span>X · mm</span><span>Y · mm</span></div>
 <div class="tl-pair"><label>Continuous thrust each · N<input id="tlThrust" type="number" min="0" step="any" placeholder="Unknown"></label><label>Rotor margin · mm<input id="tlGap" readonly></label></div>
+<div class="tl-pair"><label>Usable battery · Wh<input id="tlEnergy" type="number" min="0" step="any" placeholder="After reserve"></label><label>Current design power · W<input id="tlPower" type="number" min="0" step="any" placeholder="Measured mean"></label></div>
+<p>Enter body and drive masses without the added relief. Its volume uses frame density and assumes solid material. Include paint, seals, fasteners and trim in Other. Endurance assumes constant average power for the current configuration.</p>
 <p>Origin at frame centre. +X right, +Y up. X and Y specify mass centres only. They do not move the actual parts.</p>
 <h3>03 / Same equipment, same layout</h3>
 <table class="tl-table"><thead><tr><th>Estimate</th><th>Plain</th><th>Design</th></tr></thead><tbody id="tlNumbers"></tbody></table>
@@ -83,9 +86,12 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
   const g=drive[0],thrust=$('Thrust').valueAsNumber;
   if($('Thrust').value&&!(thrust>0))throw Error('Enter positive continuous thrust or leave it blank.');
   if(!(g>0&&payload[0].g>0))throw Error('Enter positive motor and battery masses.');
-  const result=balance(stock,motors,[...motors.map(m=>({...m,g})),...payload],thrust);
+  const relief={...sample.extra,g:sample.extra.volume*$('Density').valueAsNumber/1000};
+  const energy=$('Energy').valueAsNumber,power=$('Power').valueAsNumber;
+  const minutes=sample===cases[1]&&energy>0&&power>0?60*energy/power:null;
+  const result=balance(stock,motors,[...motors.map(m=>({...m,g})),...payload,relief],thrust);
   const report=inspect(sample.paths,{mass:result.mass,x:result.x,y:result.y,thrust:thrust>0?thrust:undefined,density:$('Density').valueAsNumber});
-  return {...sample,...result,stock,errors:report.errors,support:report.checks.quad?.supportMargin};
+  return {...sample,...result,stock,relief,minutes,errors:report.errors,support:report.checks.quad?.supportMargin};
  }
  function paint(s){
   const svg=$('Plan');svg.replaceChildren();
@@ -128,6 +134,8 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    row(s.hits.length?'Possible rotor interference':s.margin.length?'Rotor margin entered':'Rotor sweep clear in model',info||'No intersections found within the selected margin.',s.hits.length?'fail':s.margin.length?'warn':'');
    row(s.possible===null?'Hover unverified':!s.possible?'Static hover infeasible':s.reserve<1e-6||Math.min(...s.loads)<1e-6?'Hover at limit':'Static hover possible under assumptions',
     s.possible===null?'Enter continuous thrust for the fitted propeller to calculate reserve.':'Least motor headroom '+fmt(s.reserve,2)+' N. Control authority remains unverified.',s.possible===false?'fail':s.possible===null||s.reserve<1e-6||Math.min(...s.loads)<1e-6?'warn':'');
+   row('Balance offset',fmt(Math.hypot(s.x,s.y))+' mm from the four-axis centre. Confirm the loaded CG and control reserve.');
+   row('Hardware checks required','Verify vibration, stiffness, cooling, lid access, camera and sensor views. Keep conductive finishes clear of GPS and antenna paths. Radio performance is unverified.','warn');
    if(s.errors.length)row('Review engineering checks',s.errors.join(' '),'fail');
    row('What the comparison measures','Yaw inertia covers frame stock around the plan origin. Motors, payload and hardware are excluded. Stance measures ground support. Blade edge length alone cannot predict noise.');
    const aero=s.quad.fairing;
@@ -135,7 +143,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
     row('Arms vs straight spars',fmt(aero.stockDelta,1)+'% nominal stock · '+fmt(aero.projectionDelta,1)+'% arm area under rotor discs. Same motor positions. Excludes rails, hardware and joints.');
     row('Aerodynamics unverified','Plan half-angles of '+fmt(aero.front,1)+'° at the nose and '+fmt(aero.rear,1)+'° at the tail. Compare drag at equal speed and attitude, power at equal thrust, and spar deflection under matched loads.','warn');
    }
-   for(const [name,value] of [['Uncut members',r=>fmt(r.stock.gross)+' g'],['Side braces',r=>fmt(r.stock.rails)+' g'],['Material removed',r=>fmt(-r.stock.removed)+' g'],['Frame stock',r=>fmt(r.stock.g)+' g'],['Frame yaw inertia · g·m²',r=>fmt(r.stock.yawInertia,2)],['Mean blade leading edge · mm',r=>fmt(edgeLength(r.paths),1)],['Ground stance · mm',r=>fmt(r.quad.stance,1)],['Total mass',r=>fmt(r.mass)+' g'],['CG X / Y · mm',r=>fmt(r.x)+' / '+fmt(r.y)],['Support margin · mm',r=>fmt(r.support)],['Thrust / weight',r=>fmt(r.ratio,2)],['Peak hover load · N',r=>fmt(r.loads.length?Math.max(...r.loads):null,2)]]){
+   for(const [name,value] of [['Uncut members',r=>fmt(r.stock.gross)+' g'],['Side braces',r=>fmt(r.stock.rails)+' g'],['Material removed',r=>fmt(-r.stock.removed)+' g'],['Frame stock',r=>fmt(r.stock.g)+' g'],['Frame yaw inertia · g·m²',r=>fmt(r.stock.yawInertia,2)],['Mean blade leading edge · mm',r=>fmt(edgeLength(r.paths),1)],['Ground stance · mm',r=>fmt(r.quad.stance,1)],['Added relief',r=>fmt(r.relief.g)+' g'],['Energy budget · min',r=>r.minutes===null?'Unverified':fmt(r.minutes)],['Total mass',r=>fmt(r.mass)+' g'],['CG X / Y · mm',r=>fmt(r.x)+' / '+fmt(r.y)],['Support margin · mm',r=>fmt(r.support)],['Thrust / weight',r=>fmt(r.ratio,2)],['Peak hover load · N',r=>fmt(r.loads.length?Math.max(...r.loads):null,2)]]){
     const tr=text('tr','');tr.append(text('td',name),...both.map(v=>text('td',value(v))));$('Numbers').append(tr);
    }
    const diff=both[1].stock.g-both[0].stock.g;
@@ -159,6 +167,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    const paths=getPaths(),spec=paths.find(p=>p.skeleton)?.skeleton;
    if(!spec)throw Error('Generate a quadcopter sketch or insert a quad from setup to run these tests.');
    if(paths.filter(p=>p.skeleton).length!==1)throw Error('Test one quadcopter at a time.');
+   $('Power').value='';
    $('Gap').value=spec.clearance;
    const samples=[];
    for(const list of [baseline(spec),paths]){
@@ -168,7 +177,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
     try{
      const {disks,conflicts:hits}=sweepTest(T,group,list,0);
      const margin=sweepTest(T,group,list,spec.clearance).conflicts;
-     samples.push({paths:list,quad,disks,hits,margin});
+     samples.push({paths:list,quad,disks,hits,margin,extra:formStock(group)});
     }finally{dispose()}
    }
    if(current!==ticket)return;

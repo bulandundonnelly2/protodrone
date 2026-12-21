@@ -1,3 +1,4 @@
+import {cladding,addedStock,relief,finishes} from './form-language.mjs';
 import {sparVoids} from './quad-layout.mjs';
 import {references} from './references.mjs';
 
@@ -39,6 +40,10 @@ export function buildAirframe(T, group, paths) {
     return put(g,c,0,0,z+b);
   }
   const lid=paths.find(p=>p.lab?.kind==='deck')?.lab.sectionSize??4;
+  const deck=paths.find(p=>p.lab?.kind==='deck');
+  const seat=deck?openPoints(deck):[];
+  const limit=k=>[Math.min(...seat.map(v=>v[k]))-6,Math.max(...seat.map(v=>v[k]))+6];
+  const [left,right]=limit(0),[back,front]=limit(1);
   const reinforced=paths.some(p=>p.lab?.kind==="stiffener");
   const motorFeet=!paths.some(p=>p.skeleton&&p.partDesign?.landing&&p.partDesign.landing!=='skids');
   const openings=paths.filter(p=>p.lab?.kind==='opening');
@@ -46,6 +51,7 @@ export function buildAirframe(T, group, paths) {
   for(const p of paths){
     if(!p.lab)continue;
     label=p.lab.kind;
+    const form=p.lab.form,colors=form&&finishes[form.finish];
     sources=[p.id];
     const q=openPoints(p),[x,y]=centre(q);
     const active=!!p.lab.trait;
@@ -65,7 +71,10 @@ export function buildAirframe(T, group, paths) {
       }
     }
     if(label==='stiffener')slab(q,29.8+lid,p.lab.height,graphite,.18);
-    if(label==='bridge')slab(q,-9,15,alu,.3);
+    if(label==='bridge'){
+      slab(q,-9,15,colors?.[1]??alu,.3);
+      cladding(T,put,p,q,[],6);
+    }
     if(label==='brace')slab(q,-8,10,alu,.3);
     if(label==='shaft' && q.length===2){
       const s=Math.max(.1,Math.min(3,Math.abs(q[0][0]-x)/19));
@@ -78,13 +87,15 @@ export function buildAirframe(T, group, paths) {
         return poly;
       });
       if(q.length<3)continue;
+      if(form&&(label==='arm'||!reinforced&&Math.min(...q.map(([x])=>Math.abs(x)))>=30&&rotation===0&&scale===1))
+        cladding(T,put,p,q,cuts,label==='arm'?6:30+lid);
       if(label==='arm'){
         // Keep the top seat fixed at +6 mm, including hollow spar bands.
         const depthMM=p.lab.sectionSize??15,base=6-depthMM;
         if(p.lab.section==='tube'&&q.length===28){
           // Box spar with closed skins and solid transverse webs at the nodes.
           const w=Math.min(4,Math.max(2,p.lab.wall||3)),voids=sparVoids(q,w);
-          slab(q,base,w,ink,0);slab(q,base+w,depthMM-2*w,alu,0,voids);slab(q,6-w,w,graphite,0);
+          slab(q,base,w,ink,0);slab(q,base+w,depthMM-2*w,alu,0,voids);slab(q,6-w,w,colors?.[1]??graphite,0);
           const rise=Math.min(5,Number(p.lab.nodeRise)||0);
           if(rise>0)for(const i of [4,8]){
             const band=[q[i],q[i+1],q[26-i],q[27-i]];
@@ -100,7 +111,7 @@ export function buildAirframe(T, group, paths) {
           for(let j=0;j<3;j++)for(let k=0;k<5;k++){const a=j*5+k,b=j*5+(k+1)%5,c=b+5,d=a+5;indices.push(a,b,c,a,c,d);}
           for(let k=1;k<4;k++)indices.push(0,k+1,k,15,15+k,16+k);
           const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();put(g,active?lime:alu);
-        }else slab(q,base+3,depthMM-3,active ? lime : alu,.6,cuts);
+        }else slab(q,base+3,depthMM-3,colors?.[1]??(active ? lime : alu),.6,cuts);
         slab(q,base,3,ink,.18,cuts);
       }else{
         slab(shift(q,1.06),26,4,ink);
@@ -155,8 +166,8 @@ export function buildAirframe(T, group, paths) {
       // Loft rounded casing sections through the ten editable station pairs.
       function shell(z0,z1,k,color){
         const whorl=p.morphology?.cue==='whorl'&&influence>0;
-        const vertices=[],indices=[], N=whorl?48:faceted>=.65?4:14;
-        const divisions=whorl?6:p.lab.crown?4:1;
+        const riseMap=[],vertices=[],indices=[], N=form?40:whorl?48:faceted>=.65?4:14;
+        const divisions=form?8:whorl?6:p.lab.crown?4:1;
         for(let row=0;row<=9*divisions;row++){
           const i=row/divisions,lo=Math.min(8,Math.floor(i)),t=i-lo;
           const station=(a,b)=>q[a].map((v,k)=>v+(q[b][k]-v)*t);
@@ -191,7 +202,16 @@ export function buildAirframe(T, group, paths) {
               high=Math.min(high,32+seat*28);
               if(p.skeleton&&Math.abs((ax-bx)*edge)<=40&&Math.abs((ay+by)/2-13)<=60)high=Math.min(32,high);
             }
-            vertices.push((ax+bx)/2+(ax-bx)*edge,(ay+by)/2+(ay-by)*edge,z0+high);
+            const px=(ax+bx)/2+(ax-bx)*edge,py=(ay+by)/2+(ay-by)*edge;
+            // Keep the access cover and the entire vertical removal corridor clear.
+            const outside=Math.max(0,left-px,px-right,back-py,py-front);
+            const free=Math.min(1,outside/9);
+            const end=i<4.5?Math.min(1,i/3):Math.min(1,(9-i)/3);
+            const shoulder=Math.max(0,1-((edgeValue-.79)/.21)**2);
+            const lift=form&&z1>z0?free*(19*relief(form,end,2*f-1)+
+              11*shoulder*relief(form,i/9,(edgeValue-.79)*3)):0;
+            riseMap.push(lift);
+            vertices.push(px,py,z0+high+lift);
           }
         }
         const bottom=vertices.length/3;
@@ -214,11 +234,21 @@ export function buildAirframe(T, group, paths) {
         }
         const g=new T.BufferGeometry();
         g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);
-        if(faceted>=.65){const angular=g.toNonIndexed();angular.computeVertexNormals();put(angular,color);}else{g.computeVertexNormals();put(g,color);}
+        const solid=faceted>=.65?g.toNonIndexed():g;
+        solid.computeVertexNormals();
+        const mesh=put(solid,color);
+        if(form&&z1>z0){
+          const top=[];
+          for(let i=0;i<indices.length;i+=3){
+            const [a,b,c]=indices.slice(i,i+3);
+            if(Math.max(a,b,c)<bottom)top.push(a,b,c);
+          }
+          mesh.userData.formStock=addedStock(vertices,top,riseMap);
+        }
       }
       shell(-5,-28,.96,ink);
       slab(q,-6,4,graphite,1);
-      shell(-2,30,1,active ? lime : ivory);
+      shell(-2,30,1,colors?.[0]??(active ? lime : ivory));
       for(let side of [1,-1]) {
         const [a,b]=q[side===1?5:14];
         const c=scale*Math.cos(rotation),s=scale*Math.sin(rotation);
