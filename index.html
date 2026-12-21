@@ -1110,19 +1110,19 @@ $('frameChooser').addEventListener('close',()=>{
 async function openComparison(mix){
  const run=++comparisonRun;
  const v=visualPreview,dialog=$('frameChooser'),grid=$('frameGrid');
- if(!v?.component?.current?.('experimental').compareFrames)return;
- if(!mix&&!v.component.current('reference').compareFrames)return;
- $('conceptTab').disabled=mix;$('frameTab').disabled=!mix||!v.component.current('reference').compareFrames;
- $('mixTools').hidden=$('mixNote').hidden=!mix;
- $('mixTools').querySelector('input').oninput=null;
- $('mixTools').querySelector('button').onclick=null;
- $('mixNote').textContent='These concepts explore the full aircraft at '+level+'% reference influence. Each slider scales that value. Release to recalculate. Only supported features change. Stock is compared with the unadapted frame. Enter density for mass estimates. Flight performance remains untested.';
- const level=visualLevel(),original=v.physics.checks?.quad?.volume;
- const {width,spacing,diameter,architecture}=v.component.current().params;
- $('frameSpec').textContent=architecture+'-frame · '+width+' × '+spacing+' mm motor spacing · '+diameter+'″ propellers · Same equipment bays';
  grid.replaceChildren(node('p','Building aircraft studies…'));
  if(!dialog.open)dialog.showModal();
  try{
+  if(!v?.component?.current?.('experimental').compareFrames)throw Error('Generate a supported sketch preview to compare aircraft.');
+  if(!mix&&!v.component.current('reference').compareFrames)throw Error('Choose a higher design ambition for frame layouts.');
+  const level=visualLevel(),original=v.physics.checks?.quad?.volume;
+  const {width,spacing,diameter,architecture}=v.component.current().params;
+  $('frameSpec').textContent=architecture+'-frame · '+width+' × '+spacing+' mm motor spacing · '+diameter+'″ propellers · Same equipment bays';
+  $('conceptTab').disabled=mix;$('frameTab').disabled=!mix||!v.component.current('reference').compareFrames;
+  $('mixTools').hidden=$('mixNote').hidden=!mix;
+  $('mixTools').querySelector('input').oninput=null;
+  $('mixTools').querySelector('button').onclick=null;
+  $('mixNote').textContent='These concepts explore the full aircraft at '+level+'% reference influence. Each slider scales that value. Release to recalculate. Only supported features change. Stock is compared with the unadapted frame. Enter density for mass estimates. Flight performance remains untested.';
   if(mix){
    const [{compareConcepts}]=await Promise.all([import('./lab/concept-panel.mjs'),loadGeometryTools()]);
    if(run!==comparisonRun||!dialog.open||visualPreview!==v)return;
@@ -1195,7 +1195,7 @@ async function openComparison(mix){
    }catch(e){card.append(node('p','Unavailable · '+e.message))}
    finally{disposeGroup(group)}
   }
- }catch(e){grid.replaceChildren(node('p','Could not compare aircraft. '+e.message))}
+ }catch(e){if(run===comparisonRun&&dialog.open)grid.replaceChildren(node('p','Could not compare aircraft. '+e.message))}
 };
 function refreshCreativePreview(v){
  $('compareFrames').hidden=v.frameOnly||!visualLevel()||!v.component.current?.('experimental').compareFrames;
