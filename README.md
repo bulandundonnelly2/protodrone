@@ -2,6 +2,15 @@
 
 A biomimicry lab and editable drone concept studio for designers, biologists and engineers.
 
+## Combine biological features in Design Studio
+
+Start in **Design Studio → Adaptation bank**. Choose **Start editable quad** on a blank canvas, or open a Studio-generated quad with its original motor layout. Add a studied Lab reference from the bank, or analyse another photograph in Inspire and choose **Pin selected opportunities to bank**. You can return to the reference search without losing your shortlist.
+
+- Preview a feature to compare the accepted plan and its proposed component. Use the influence slider, inspect the geometry warnings, and apply only the highlighted component. Try Dragonfly (arms), Barn owl (propellers), Kingfisher (fuselage) and Honeycomb (battery cover) on the same quad.
+- An applied card offers **Adjust / remove**. Set its influence independently; **Preview original** restores that component's exact pre-adaptation curves when accepted. Other components stay unchanged. Undo and redo work on applied geometry; project files retain the pinned references, layer records, and original component curves.
+- Only one managed adaptation can occupy a component at once. Remove that layer before applying another trait to the same part. If you manually edit a managed component, the bank won't silently overwrite those edits; undo them before adjusting or removing the layer. Unsupported mechanisms remain research-only rather than inventing a physical result.
+- This first release works with generated X/H Studio quadcopters whose motor geometry still matches the accepted scaffold. Arbitrary freehand sketches and imported Lab models are not silently converted; the Lab already offers its own combined studies. Rebuild the wireframe after applying a change. Geometry screening is not evidence of flight, acoustic, structural, or aerodynamic performance.
+
 ## Follow a biological idea into a design
 
 1. Select **Dragonfly → Trace adaptation**. Watch the lines emerge on a generated study of wing veins, then compare the pattern with the editable arm rails and braces. Expand **Original photos & research** to inspect the real subject and its sources.
