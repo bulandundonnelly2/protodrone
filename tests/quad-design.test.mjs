@@ -679,3 +679,24 @@ test('surface profiles survive project reload and change height without moving h
   assert.equal(sums.size,5);
  }
 });
+
+test('A manual landing override can be accepted explicitly as an editable concept without claiming the primary feature',()=>{
+ const accept=new Function('projectGeometry','inspectGenerated','hoverInput',block('function canAcceptPreview(','const hoverFields=')+'return canAcceptPreview')(validate,inspectGenerated,()=>({}));
+ for(const architecture of ['X','H']){
+  for(const features of [['impact attenuation'],['impact attenuation','wing veins']]){
+   const model=design(features,{architecture,landing:'pads',ambition:2}),r=model.at(65);
+   assert(model.manualGear);
+   assert(r.ok,r.errors.join(' '));
+   assert.equal(r.checks.quad.landing,'pads');
+   assert(!r.paths.some(p=>p.inspirationKeys?.includes('impact attenuation')));
+   const v={creative:true,physics:r,form:'multirotor',missingPrimary:true,manualGear:true};
+   assert(!accept({...v,manualGear:false},r.paths,'adapted',true));
+   assert(!accept(v,r.paths,'baseline',true));
+   assert(accept(v,r.paths,'adapted',true));
+   assert(!accept(v,[...r.paths,r.paths[0]],'adapted',true));
+   assert(mesh(r.paths).children.length>10);
+   const restored=design(features,{architecture,landing:'auto',ambition:2}).at(65);
+   assert(restored.paths.some(p=>p.inspirationKeys?.includes('impact attenuation')));
+  }
+ }
+});
