@@ -1101,7 +1101,8 @@ function droneScaffold(type){
 
 
 function canAcceptPreview(v,list,comparison,allowDraft=false){
- if(!v?.physics||!list.length||comparison==='baseline'||v.missingPrimary||v.creative&&!v.frameOnly&&v.physics.mode==='study')return false;
+ const manualConcept=v?.creative&&v.manualGear===true;
+ if(!v?.physics||!list.length||comparison==='baseline'||v.missingPrimary&&!manualConcept||v.creative&&!v.frameOnly&&!manualConcept&&v.physics.mode==='study')return false;
  try{projectGeometry(list)}catch(e){v.acceptanceError=e.message;return false}v.acceptanceError='';
  if(allowDraft&&v.creative&&!v.physics.ok&&list.some(p=>p.skeleton))return true;
  return v.physics.ok&&inspectGenerated(list,v.form,hoverInput()).ok;
@@ -1334,10 +1335,15 @@ function refreshCreativePreview(v){
  panel.replaceChildren(node('strong',applied?(silhouette?'Integrated geometry · ':'Surface study only · ')+checked.label:'Research study · no modelled adaptation'),node('span',(applied?(silhouette?'The selected components have changed. ':'Surface appearance changed; aircraft geometry is unchanged. '):((checked.studyReason||'The selected mechanism is not modelled.')+' '))+(checked.studyReason&&applied?checked.studyReason+' ':'')+(checked.ok?'':'Geometry review: '+checked.errors.join(' ')+' ')+'Concept only; performance unverified.'));
  const primary=v.qualities[0];
  v.missingPrimary=!!primary&&!primaryModelled(checked.paths,lensId(primary));
- v.manualGear=!!v.component.current?.().manualGear&&v.missingPrimary;
+ const primaryIsGear=primary&&[...translations([primary],lensId).values()].some(link=>link.chain[3]==='Landing gear');
+ v.manualGear=!!(v.component.current?.().manualGear&&v.missingPrimary&&primaryIsGear);
  if(v.manualGear){
-  v.application=gearNames[actualGear]+' selected manually. This overrides the primary feature. Set Landing gear to “From selected features” or deselect the landing feature.';
-  panel.replaceChildren(node('strong','Manual landing gear'),node('span',v.application));
+  v.application=gearNames[actualGear]+' selected manually. The selected biological landing feature is not modelled. '+(applied?'Other modelled adaptations retained. ':'')+'Concept only; performance unverified.';
+  const restore=node('button','Use reference landing gear');
+  restore.type='button';restore.style.marginTop='8px';
+  restore.onclick=()=>{if(visualPreview!==v)return;$('qLanding').value='auto';$('adaptationComparison').value='adapted';$('qLanding').onchange()};
+  panel.replaceChildren(node('strong','Manual landing gear'),node('span',v.application),restore);
+  if(!checked.ok)panel.append(node('span','Geometry review: '+checked.errors.join(' ')));
  }else if(!applied&&!v.frameOnly){
   v.application=visualLevel()===0?'Increase reference influence above zero to preview an adaptation.':'No supported change was applied. Choose a feature marked GEOMETRY, or deselect all features to generate the frame alone.';
   panel.append(node('span',v.application));
@@ -1357,8 +1363,8 @@ function refreshCreativePreview(v){
  for(const p of comparison==='baseline'&&applied?v.scaffold:proposed)$('aiGhost').append(comparison==='difference'&&ids.has(p.id)?shape({...p,weight:2.3},'#c6f184'):windowlessShape(p));
  if(applied&&comparison==='difference')for(const p of v.scaffold.filter(p=>ids.has(p.id)))$('aiGhost').append(shape({...p,weight:1.8},'#7c9cb5',true));
  $('applySketch').toggleAttribute('data-review',!!proposed.length);
- $('applySketch').disabled=!canAcceptPreview(v,proposed,applied?comparison:'adapted',true);
- $('applySketch').textContent=!checked.ok&&!$('applySketch').disabled?'Edit draft':v.manualGear?'Manual gear override':v.missingPrimary?'Check primary feature':v.frameOnly?(checked.ok?'Accept frame':'Review required'):!applied?'Select a modelled feature':checked.ok?'Accept sketch':'Review required';if(v.acceptanceError){panel.toggleAttribute('data-blocked',true);panel.append(node('span','Cannot accept sketch: '+v.acceptanceError));}
+ $('applySketch').disabled=!canAcceptPreview(v,proposed,applied||v.manualGear?comparison:'adapted',true);
+ $('applySketch').textContent=!checked.ok&&!$('applySketch').disabled?'Edit draft':v.manualGear?'Accept manual concept':v.missingPrimary?'Check primary feature':v.frameOnly?(checked.ok?'Accept frame':'Review required'):!applied?'Select a modelled feature':checked.ok?'Accept sketch':'Review required';if(v.acceptanceError){panel.toggleAttribute('data-blocked',true);panel.append(node('span','Cannot accept sketch: '+v.acceptanceError));}
  $('dismissSketch').disabled=!proposed.length;
  $('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;
  $('status').textContent=v.manualGear?v.application:v.frameOnly?'Frame preview · no reference features applied':applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
@@ -1523,7 +1529,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  $('adaptationComparison').value='adapted';
  traceVisible=false;$('trace').setAttribute('visibility','hidden');$('traceBtn').textContent='Overlay on canvas';setGenerating(null);refreshVisualPreview();const preview=$('aiGhost');for(const [i,p] of [...preview.children].entries()){p.setAttribute('pathLength','1');p.style.animationDelay=Math.min(i*18,420)+'ms'}preview.classList.add('reveal-preview');
  }catch(e){if(run===seq){console.error('Sketch generation or rendering failed',e);clearAI();reason.classList.remove('hidden');reason.textContent='Could not display sketch: '+(e?.message||'Unknown error').replace(/[. ]+$/,'')+'.';$('status').textContent=reason.textContent;render()}}finally{if(generationRun===run){setGenerating(null);render()}syncQualityButtons()}};
-$('applySketch').onclick=()=>{if($('applySketch').disabled||!canAcceptPreview(visualPreview,proposed,visualPreview?.creative&&visualPreview.physics?.mode==='study'?'adapted':$('adaptationComparison').value,true))return;if(paths.length){if(!confirm('Replace the current sketch with this new aircraft concept? You can undo this change.'))return;paths=[];selected=null;suggestion=null;}if(visualPreview){
+$('applySketch').onclick=()=>{if($('applySketch').disabled||!canAcceptPreview(visualPreview,proposed,visualPreview?.creative&&!visualPreview.manualGear&&visualPreview.physics?.mode==='study'?'adapted':$('adaptationComparison').value,true))return;if(paths.length){if(!confirm('Replace the current sketch with this new aircraft concept? You can undo this change.'))return;paths=[];selected=null;suggestion=null;}if(visualPreview){
  // Store the accepted visual displacement so a later lab review can
  // subtract it without erasing edits made since this sketch was accepted.
  const original=new Map(visualPreview.base.map(p=>[p.id,p]));
@@ -1535,7 +1541,7 @@ $('applySketch').onclick=()=>{if($('applySketch').disabled||!canAcceptPreview(vi
    if(delta.some(([x,y])=>Math.hypot(x,y)>.00001))p.bioOffset=delta;
   }
  }
- lastConcept={qualities:clone(visualPreview.qualities),visualQualities:clone(visualPreview.visuals),visualInfluence:visualLevel(),ambition:Number($('ambition').value),adaptationMode:visualPreview.physics.mode,creativeDraft:visualPreview.creative===true,initialGeometryWarnings:clone(visualPreview.physics.errors||[]),adaptationDifference:visualPreview.physics.difference||null,topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form,purpose:clone(visualPreview.purpose||currentPurpose()),direction:clone(visualPreview.direction||direction())};const batch=id();dnaRecords.set(batch,clone(lastConcept));for(const q of [...lastConcept.qualities,...lastConcept.visualQualities.map(v=>({...v,visualOnly:true}))])dnaRegistry.set(lensId(q),clone(q));for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2;p.dnaBatches=[batch];p.generatedConfiguration=visualPreview.form}}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent=lastConcept?.creativeDraft&&currentPhysics()?.ok===false?'Editable draft · resolve engineering warnings before 3D':lastConcept?.adaptationMode==='study'?'Baseline study accepted · mechanism not modelled':'Drone concept accepted · all lines editable · not flight validated'};
+ lastConcept={qualities:clone(visualPreview.qualities),visualQualities:clone(visualPreview.visuals),visualInfluence:visualLevel(),ambition:Number($('ambition').value),adaptationMode:visualPreview.manualGear&&visualPreview.physics.mode==='study'?'manual':visualPreview.physics.mode,creativeDraft:visualPreview.creative===true,initialGeometryWarnings:clone(visualPreview.physics.errors||[]),adaptationDifference:visualPreview.physics.difference||null,topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form,purpose:clone(visualPreview.purpose||currentPurpose()),direction:clone(visualPreview.direction||direction())};const batch=id();dnaRecords.set(batch,clone(lastConcept));for(const q of [...lastConcept.qualities,...lastConcept.visualQualities.map(v=>({...v,visualOnly:true}))])dnaRegistry.set(lensId(q),clone(q));for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2;p.dnaBatches=[batch];p.generatedConfiguration=visualPreview.form}}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent=lastConcept?.creativeDraft&&currentPhysics()?.ok===false?'Editable draft · resolve engineering warnings before 3D':lastConcept?.adaptationMode==='study'?'Baseline study accepted · mechanism not modelled':lastConcept?.adaptationMode==='manual'?'Manual landing-gear concept accepted · biological landing feature not modelled':'Drone concept accepted · all lines editable · not flight validated'};
 $('dismissSketch').onclick=()=>{clearAI();refreshVisualLabel();render()};
 
 
@@ -2931,10 +2937,10 @@ function syncStudentJourney(has){
  if(found)updateSketchGuide();syncConfiguration();const next=$('processNext'),hint=$('processHint');
  const pendingApproval=creativeStage===2&&preview&&!busy,acceptDisabled=$('applySketch').disabled;
  $('sketchAcceptance').hidden=!pendingApproval;$('sketchAcceptMain').disabled=!pendingApproval||acceptDisabled;
- const repair=pendingApproval&&!acceptDisabled&&visualPreview?.physics?.ok===false;
- $('previewHeading').textContent=repair?'Sketch preview · engineering review':'Sketch preview — approval required';
- $('sketchAcceptMain').textContent=repair?'Edit draft →':'Accept sketch →';
- $('sketchAcceptanceHint').textContent=repair?(visualPreview.physics.checks.failures.some(f=>f.bay==='Battery')?'Red marks the battery and casing. Choose Edit draft, then Edit sketch battery under Engineering checks.':'Edit the sketch to resolve warnings before 3D. Affected parts are outlined in red.'):acceptDisabled?'Resolve the geometry review or switch from Baseline to the adapted preview before accepting. 3D stages are locked.':'This is a preview, not an accepted sketch. Click Accept sketch to unlock Create wireframe and the remaining 3D stages.';
+ const repair=pendingApproval&&!acceptDisabled&&visualPreview?.physics?.ok===false,manual=pendingApproval&&visualPreview?.manualGear===true;
+ $('previewHeading').textContent=repair?'Sketch preview · engineering review':manual?'Sketch preview · manual landing gear':'Sketch preview — approval required';
+ $('sketchAcceptMain').textContent=repair?'Edit draft →':manual?'Accept manual concept →':'Accept sketch →';
+ $('sketchAcceptanceHint').textContent=repair?(visualPreview.physics.checks.failures.some(f=>f.bay==='Battery')?'Red marks the battery and casing. Choose Edit draft, then Edit sketch battery under Engineering checks.':'Edit the sketch to resolve warnings before 3D. Affected parts are outlined in red.'):acceptDisabled?(visualPreview?.acceptanceError?'Cannot accept sketch: '+visualPreview.acceptanceError:$('adaptationComparison').value==='baseline'?'Switch Compare geometry to Adapted to accept this sketch.':visualPreview?.missingPrimary?'The selected primary feature was not modelled. Choose a supported feature or change the component settings.':'Resolve the geometry review before accepting. 3D stages are locked.'):manual?'Keep your chosen landing gear and accept the editable concept; the biological landing feature will remain unmodelled. Or use reference landing gear in the left panel.':'This is a preview, not an accepted sketch. Click Accept sketch to unlock Create wireframe and the remaining 3D stages.';
  const analysing=creativeStage===1&&analysisRun!==null&&!canGenerate;
  setWorking(analysing||creativeStage===2&&busy,next,hint);
  if(analysing){
@@ -2946,7 +2952,7 @@ function syncStudentJourney(has){
   next.textContent='Choose a photo';next.disabled=true;return;
  }
  if(creativeStage===1){if(canGenerate){hint.textContent=activeGenerationPlan().mode==='frame'?'Select a feature or generate the frame alone.':'Generate a sketch from your selected features.';next.textContent=activeGenerationPlan().label+' →'}else if(refURL&&!found){hint.textContent='Discover what your selected reference can teach you.';next.textContent='Discover creative potential →';next.disabled=$('analyseRef').disabled}else{hint.textContent=found?(selectedQualities().length?'Choose an available model or use the suggested recovery action below.':'Select at least one engineering opportunity to continue.'):'Start with an idea or choose a design challenge in Visual Reference.';next.textContent=found?'Generate sketch →':'Choose a reference';next.disabled=true}}
- if(creativeStage===2){if(busy){hint.textContent='Creating your editable concept sketch…';next.textContent='Generating…';next.disabled=true}else if(repair){hint.textContent=visualPreview.physics.errors[0];next.textContent='Edit draft →';next.disabled=false}else if(preview){hint.textContent='Accept sketch to continue. 3D stages are locked until approval.';next.textContent=acceptDisabled?'Accept sketch (locked)':'Accept sketch →';next.setAttribute('data-accept','');next.disabled=acceptDisabled}else if(!has&&canGenerate){hint.textContent='Generate a new creative concept or explore an available study.';next.textContent=activeGenerationPlan().label+' →';next.disabled=false}else if(!has&&!canGenerate&&found){hint.textContent='Choose an available model or the suggested recovery action in the left panel.';next.textContent='Generate sketch →';next.disabled=true}else if(has){hint.textContent='Sketch ready · edit your curves or create a 3D wireframe.'}}
+ if(creativeStage===2){if(busy){hint.textContent='Creating your editable concept sketch…';next.textContent='Generating…';next.disabled=true}else if(repair){hint.textContent=visualPreview.physics.errors[0];next.textContent='Edit draft →';next.disabled=false}else if(preview){hint.textContent='Accept sketch to continue. 3D stages are locked until approval.';next.textContent=acceptDisabled?'Accept sketch (locked)':manual?'Accept manual concept →':'Accept sketch →';next.setAttribute('data-accept','');next.disabled=acceptDisabled}else if(!has&&canGenerate){hint.textContent='Generate a new creative concept or explore an available study.';next.textContent=activeGenerationPlan().label+' →';next.disabled=false}else if(!has&&!canGenerate&&found){hint.textContent='Choose an available model or the suggested recovery action in the left panel.';next.textContent='Generate sketch →';next.disabled=true}else if(has){hint.textContent='Sketch ready · edit your curves or create a 3D wireframe.'}}
 }
 function setStage(n){creativeStage=n;syncProcess()}
 function goStage(n){
