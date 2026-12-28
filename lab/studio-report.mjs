@@ -14,7 +14,7 @@ export function credit(ref){
   const link=checkedLink(ref.sourceUrl);
   return [esc(ref.name),esc(ref.artist),esc(ref.license),link&&'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Original source ↗</a>'].filter(Boolean).join(' · ');
 }
-export function planView(data,selected=new Set(),{detail=false,pick=false,box,reveal=false,gear=false}={}){
+export function planView(data,selected=new Set(),{detail=false,pick=false,box,reveal=false,gear=false,highlight=true}={}){
   const entries=data.paths.map((p,i)=>({p,q:data.samples[i],active:selected.has(p.id)}))
     .filter(v=>v.q.length>1&&(!detail||v.active));
   const legs=gear?fittings(data.paths).filter(f=>f.kind==='skid'):[];
@@ -27,7 +27,7 @@ export function planView(data,selected=new Set(),{detail=false,pick=false,box,re
   const fills=[],outlines=[],hits=[],surfaces=new Map();
   const supports=[];
   for(const f of legs){
-    const c=selected.size?'#c6ff77':'#bacac9';
+    const c=highlight&&selected.size?'#c6ff77':'#bacac9';
     for(const [a,b] of [[0,1],[3,2]]){
       const knee=f.knees?.[a===0?0:1];
       const line=f.profiles?.[a===0?0:1]||(knee?[f.q[a],knee,f.q[b]]:[f.q[a],f.q[b]]);
@@ -37,7 +37,7 @@ export function planView(data,selected=new Set(),{detail=false,pick=false,box,re
     if(!f.landing||f.landing==='floats')supports.push('<path stroke="'+c+'" stroke-width="5" d="'+d(f.q.slice(1,3).map(point))+'"/>');
   }
   for(const {p,q,active:selectedPath} of entries){
-    const active=selectedPath&&!gear;
+    const active=selectedPath&&!gear&&highlight;
     if(p.surfaceGroup){
       if(!surfaces.has(p.surfaceGroup))surfaces.set(p.surfaceGroup,[]);
       surfaces.get(p.surfaceGroup).push({p,q,active});
@@ -57,7 +57,7 @@ export function planView(data,selected=new Set(),{detail=false,pick=false,box,re
     const q=group.flatMap(({q,p},i)=>p.surfaceJoin==='strip'&&i?q.slice().reverse():q);
     fills.unshift('<path d="'+d(q)+'Z" fill="'+(group.some(x=>x.active)?'#436134':'#24322f')+'"/>');
   }
-  return '<svg class="pd-plan" viewBox="'+view+'" role="img" aria-label="Studio plan with selected curves highlighted" stroke-linecap="round" stroke-linejoin="round">'+
+  return '<svg class="pd-plan" viewBox="'+view+'" role="img" aria-label="'+(highlight&&selected.size?'Studio plan with selected curves highlighted':'Studio plan')+'" stroke-linecap="round" stroke-linejoin="round">'+
     fills.join('')+outlines.sort((a,b)=>a.active-b.active).map(a=>a.markup).join('')+supports.join('')+hits.join('')+'</svg>';
 }
 

@@ -6,6 +6,8 @@ import {nameOf,description,engineering,planView,credit} from '../lab/studio-repo
 import {aircraft} from '../lab/geometry.mjs';
 import {defaults} from '../lab/engineering.mjs';
 import {buildAirframe} from '../lab/model.mjs';
+import {studioMaterial} from '../lab/viewer.mjs';
+import {lime} from '../lab/hardware.mjs';
 
 function near(n,x,tolerance=1e-5){assert.ok(Math.abs(n-x)<tolerance,n+' vs '+x)}
 const paths=[
@@ -100,4 +102,29 @@ test('scale derives from the accepted model, using squared scale for area',()=>{
   const t=engineering({original:paths},comparison(paths),data(10,20),data(12,24),data(20,30),{quality:'Shape'},200);
   assert.match(t.metrics,/Width \(mm\).*?<td>100<\/td><td>120<\/td>/);
   assert.match(t.metrics,/area ≈ \(mm²\).*?<td>2,000<\/td><td>2,400<\/td>/);
+});
+
+test('turning off link highlighting restores neutral materials without mutating geometry or skin',()=>{
+  const mesh=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:lime,emissive:0x618609,emissiveIntensity:.42}));
+  mesh.name='bio_arm';
+  const neutral=studioMaterial(mesh);
+  assert.equal(neutral.color.getHex(),0xa6b4b6);
+  assert.equal(neutral.emissiveIntensity,0);
+  assert.equal(mesh.material.color.getHex(),lime);
+  assert.equal(mesh.material.emissiveIntensity,.42);
+  mesh.material.color.set(0x446688);
+  const skin=studioMaterial(mesh);
+  assert.equal(skin.color.getHex(),0x446688);
+  assert.equal(skin.emissiveIntensity,0);
+});
+
+test('Detail isolates the same paths with or without link highlighting',()=>{
+  const data={paths,samples:[[[1,1],[2,2]],[[0,0],[0,7]],[[8,10],[13,4]]]};
+  const selected=new Set([31]);
+  const on=planView(data,selected,{detail:true});
+  const off=planView(data,selected,{detail:true,highlight:false});
+  assert.match(on,/#c6ff77/);
+  assert.doesNotMatch(off,/#c6ff77/);
+  assert.match(off,/M1\.00,-1\.00L2\.00,-2\.00/);
+  assert.doesNotMatch(off,/M8\.00,-10\.00/);
 });

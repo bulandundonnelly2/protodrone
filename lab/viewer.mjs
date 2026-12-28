@@ -1,4 +1,4 @@
-import {createRenderer,lightScene} from './hardware.mjs';
+import {createRenderer,lightScene,lime} from './hardware.mjs';
 import {visiblePart} from './component-detail.mjs';
 import {buildAirframe} from './model.mjs';
 import {points} from './geometry.mjs';
@@ -29,6 +29,17 @@ export function plan(paths, {detail, id='drone', title='Airframe plan'}={}) {
   const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
   const vb=[Math.min(...xs)-w*.05,Math.min(...ys)-h*.05,w*1.1,h*1.1].join(' ');
   return '<svg class="pd-plan" role="img" aria-labelledby="'+id+'" viewBox="'+vb+'"><title id="'+id+'">'+title+'</title><g stroke-linejoin="round">'+shapes.join('')+'</g></svg>';
+}
+
+// The legacy Lab builder bakes its lime link accent into some materials.
+// Remove that accent on the review copy only, retaining any applied skin.
+export function studioMaterial(source){
+  const mat=source.material.clone();
+  if(source.name.startsWith('bio_')&&mat.emissiveIntensity===.42&&mat.emissive?.getHex()===0x618609){
+    if(!mat.map&&mat.color.getHex()===lime)mat.color.set(0xa6b4b6);
+    mat.emissiveIntensity=0;
+  }
+  return mat;
 }
 
 // Lighting is fixed in world space. Render on demand only.
@@ -105,10 +116,7 @@ export async function preview(canvas,onLost){
     for(const source of group.children){
       const hit=source.userData.sourceIds?.some(id=>selected.has(id))&&(!gear||source.name==='component_skid');
       if(!source.isMesh||!visiblePart(source,assembled)||(detail&&!hit))continue;
-      const mat=source.material.clone();
-      if(selected.size&&tint&&!hit&&source.name.startsWith('bio_')&&mat.emissiveIntensity===.42){
-        mat.color.set(0xa6b4b6);mat.emissiveIntensity=0;
-      }
+      const mat=studioMaterial(source);
       if(hit&&tint&&source.userData.fitting&&!gear){
         mat.color.lerp(new T.Color(0xb6f450),.28);
         mat.emissive?.set(0x638d12);mat.emissiveIntensity=.24;

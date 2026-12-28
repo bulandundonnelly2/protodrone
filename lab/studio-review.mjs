@@ -182,12 +182,12 @@ export function studioReview(study,{studio,redraw,fill}){
     detail=detail&&matched.length>0;
     const canOrbit=!lost&&!!viewer&&!!view.group?.children.length;
     const two=showPlan||!canOrbit||(detail&&!solids.length);
-    const finish=finishIntent(trait),highlighted=!finish&&(tint||detail);
+    const finish=finishIntent(trait),highlighted=!finish&&tint;
     partsButton.hidden=two||gear||!hasParts(view.group);
     press(partsButton,components);
     if(two){
       viewer?.release();
-      $('Blueprint').innerHTML=planView(view,highlighted?ids:new Set(),{detail,gear});
+      $('Blueprint').innerHTML=planView(view,ids,{detail,gear,highlight:highlighted});
     }else {
       const feature=String(trait.feature||'').toLowerCase(),end=/teardrop|torso/.test(feature)?'rear':/bill|beak|nose/.test(feature)?'nose':null;
       const regionIds=new Set(matched.filter(p=>p.lab?.kind==='hull'||p.surfaceRole==='body').map(p=>p.id));
@@ -202,8 +202,8 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Detail').title=matched.length?'Isolate the linked geometry':'Use Reference & links to link a path';
     $('Baseline').disabled=!comparisonModel.enabled;
     $('Baseline').title=comparisonModel.explanation;
-    $('Tint').disabled=finish||!matched.length||detail;
-    $('Tint').title=finish?'Actual material shown without green highlighting':'Highlight linked geometry';
+    $('Tint').disabled=finish||!matched.length;
+    $('Tint').title=finish?'Actual material shown without green highlighting':highlighted?'Hide green link highlight':'Show green link highlight';
     press($('Tint'),highlighted&&matched.length>0);
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
