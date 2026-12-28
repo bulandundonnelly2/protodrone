@@ -6,6 +6,27 @@ import {defaults, hover, flatStock, stockDefaults, coefficients, operatingPoint}
 import {references} from '../lab/references.mjs';
 import {buildAirframe} from '../lab/model.mjs';
 
+import {plan} from '../lab/viewer.mjs';
+import {lime} from '../lab/hardware.mjs';
+
+test('built-in Lab highlighting can be removed from every adapted part without changing geometry',()=>{
+  const paths=aircraft(defaults,{dragonfly:6,owl:1.5,kingfisher:120,honeycomb:3}),before=structuredClone(paths);
+  const a=new T.Group(),b=new T.Group();
+  assert.deepEqual(buildAirframe(T,a,paths),buildAirframe(T,b,paths,{highlight:false}));
+  assert.equal(a.children.length,b.children.length);
+  assert(a.children.some(m=>m.material.color.getHex()===lime));
+  assert(b.children.every(m=>m.material.color.getHex()!==lime&&m.material.emissiveIntensity!==.42));
+  a.children.forEach((m,i)=>{
+    assert.deepEqual(m.geometry.attributes.position.array,b.children[i].geometry.attributes.position.array);
+    assert.deepEqual(m.userData.sourceIds,b.children[i].userData.sourceIds);
+    assert.deepEqual(m.position.toArray(),b.children[i].position.toArray());
+  });
+  assert.match(plan(paths),/#c0fa65/);
+  const neutral=plan(paths,{highlight:false});
+  assert.doesNotMatch(neutral,/#c0fa65|#638f42/);
+  assert.deepEqual(paths,before);
+});
+
 const near=(actual,expected,epsilon=1e-8)=>assert.ok(Math.abs(actual-expected)<epsilon,actual+' != '+expected);
 const v=Object.fromEntries(keys.map(k=>[k,parameters[k].value]));
 const metrics=(traits,values=defaults)=>measures(aircraft(values,traits));

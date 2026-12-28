@@ -4,14 +4,15 @@ import {buildAirframe} from './model.mjs';
 import {points} from './geometry.mjs';
 
 // The same input paths give a dimensionally comparable plan even with WebGL disabled.
-export function plan(paths, {detail, id='drone', title='Airframe plan'}={}) {
+export function plan(paths, {detail, id='drone', title='Airframe plan', highlight=true}={}) {
   const parts=paths.filter(p=>p.lab.kind!=='opening');
   const shapes=[], all=[];
   for(const p of parts) {
     const {kind,trait,part}=p.lab;
     if(detail && detail!==kind) continue;
     const q=points(p);
-    const colour=trait?'#c0fa65':'#bac9c8';
+    const tinted=highlight&&!!trait;
+    const colour=tinted?'#c0fa65':'#bac9c8';
     const d=pts=>'M'+pts.map(([x,y])=>x.toFixed(2)+' '+(-y).toFixed(2)).join('L')+'Z';
     if(p.kind==='ellipse'){
       const x=(q[0][0]+q[1][0])/2, y=(q[0][1]+q[1][1])/2, r=Math.abs(x-q[0][0]);
@@ -20,7 +21,7 @@ export function plan(paths, {detail, id='drone', title='Airframe plan'}={}) {
       if(!sweep)shapes.push('<circle cx="'+x+'" cy="'+(-y)+'" r="8" fill="#101714" stroke="#d6e5db"/>');
     } else {
       const holes=part?paths.filter(h=>h.lab.kind==='opening'&&h.lab.part===part).map(h=>d(points(h))).join(''):'';
-      shapes.push('<path fill-rule="evenodd" stroke="'+colour+'" stroke-width="'+(trait?1.25:1)+'" fill="'+(trait?'#638f42':'#25302f')+'" d="'+d(q)+holes+'"/>');
+      shapes.push('<path fill-rule="evenodd" stroke="'+colour+'" stroke-width="'+(tinted?1.25:1)+'" fill="'+(tinted?'#638f42':'#25302f')+'" d="'+d(q)+holes+'"/>');
     }
     all.push(...q);
     if(detail)break;
@@ -90,10 +91,10 @@ export async function preview(canvas,onLost){
     mats.forEach(m=>m.dispose());model.clear();
     anchors.clear();annotate=null;coords=[];
   }
-  function set(paths,detail){
+  function set(paths,detail,highlight=true){
     changeView(false,false);
     isolated=detail;release();
-    buildAirframe(T,model,paths);
+    buildAirframe(T,model,paths,{highlight});
     // Rotate an isolated part in the plane for a legible close-up.
     if (detail && ['arm','blade'].includes(paths[0].lab.kind)) {
       const [a,b]=points(paths[0]), angle=Math.atan2(b[1]-a[1],b[0]-a[0]);

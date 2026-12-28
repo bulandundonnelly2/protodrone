@@ -11,10 +11,12 @@ const shift = (q,k) => {
   return q.map(([u,v])=>[x+(u-x)*k,y+(v-y)*k]);
 };
 import {openPoints, acceptedHoles} from './outlines.mjs';
-export function buildAirframe(T, group, paths) {
+export function buildAirframe(T, group, paths, {highlight=true}={}) {
   let sources = [], label;
   const materials = new Map();
   function put(geo,c,x=0,y=0,z=0,metal=.32,rough=.37) {
+    // In the unhighlighted Lab view, even the green hardware accents go neutral.
+    if(!highlight&&c===lime)c=alu;
     const key=[label,c,metal,rough].join('/');
     if (!materials.has(key)) materials.set(key,new T.MeshStandardMaterial({
       color:c, metalness:metal, roughness:rough, side:T.DoubleSide,
@@ -54,7 +56,7 @@ export function buildAirframe(T, group, paths) {
     const form=p.lab.form,colors=form&&finishes[form.finish];
     sources=[p.id];
     const q=openPoints(p),[x,y]=centre(q);
-    const active=!!p.lab.trait;
+    const active=!!p.lab.trait, accent=highlight&&active;
     const morphology=p.morphology?.kind, depth=p.morphology?.depth||0, influence=Math.max(0,Math.min(1,p.morphology?.strength||0)),faceted=morphology==='faceted'?influence:0;
     const scale=Math.min(3,Math.max(.1,Number(p.partScale)||1));
     const rotation=-(Number(p.partAngle)||0)*Math.PI/180;
@@ -110,12 +112,12 @@ export function buildAirframe(T, group, paths) {
             for(const [f,z] of [[0,-6],[1,-6],[1,6],[.5,peak],[0,6]])vertices.push(a[0]*(1-f)+b[0]*f,a[1]*(1-f)+b[1]*f,z);}
           for(let j=0;j<3;j++)for(let k=0;k<5;k++){const a=j*5+k,b=j*5+(k+1)%5,c=b+5,d=a+5;indices.push(a,b,c,a,c,d);}
           for(let k=1;k<4;k++)indices.push(0,k+1,k,15,15+k,16+k);
-          const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();put(g,active?lime:alu);
-        }else slab(q,base+3,depthMM-3,colors?.[1]??(active ? lime : alu),.6,cuts);
+          const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();put(g,accent?lime:alu);
+        }else slab(q,base+3,depthMM-3,colors?.[1]??(accent ? lime : alu),.6,cuts);
         slab(q,base,3,ink,.18,cuts);
       }else{
         slab(shift(q,1.06),26,4,ink);
-        slab(q,30,lid,active ? lime : graphite,.15,cuts);
+        slab(q,30,lid,accent ? lime : graphite,.15,cuts);
         if(!active&&!reinforced){
           const a=rotation, k=scale;
           const local=(u,v)=>[x+k*(u*Math.cos(a)-v*Math.sin(a)),y+k*(u*Math.sin(a)+v*Math.cos(a))];
@@ -130,7 +132,7 @@ export function buildAirframe(T, group, paths) {
     if(label==='blade' && q.length>2){
       const m=p.lab.edgeCount, stations=references[p.lab.diameter]?.stations;
       if(!stations||![18,205].includes(m)||q.length!==m+20){
-        slab(q,38,3.6,active?lime:alu,.18);
+        slab(q,38,3.6,accent?lime:alu,.18);
         continue;
       }
       // Match each leading-edge point to the sparse trailing edge and the reference
@@ -160,7 +162,7 @@ export function buildAirframe(T, group, paths) {
       }
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);
-      g.computeVertexNormals();put(g,active?lime:0x98a7ac);
+      g.computeVertexNormals();put(g,accent?lime:0x98a7ac);
     }
     if(label==='hull' && q.length===20){
       // Loft rounded casing sections through the ten editable station pairs.
@@ -248,7 +250,7 @@ export function buildAirframe(T, group, paths) {
       }
       shell(-5,-28,.96,ink);
       slab(q,-6,4,graphite,1);
-      shell(-2,30,1,colors?.[0]??(active ? lime : ivory));
+      shell(-2,30,1,colors?.[0]??(accent ? lime : ivory));
       for(let side of [1,-1]) {
         const [a,b]=q[side===1?5:14];
         const c=scale*Math.cos(rotation),s=scale*Math.sin(rotation);

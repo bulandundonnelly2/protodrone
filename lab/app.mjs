@@ -21,7 +21,7 @@ export function start(studio){
   $('Lab').innerHTML=layout(document.querySelector('header .brand svg').outerHTML);
   const state={book:readBook({scale:1}),stock:{...stockDefaults},focus:keys[0],pins:[],values:Object.fromEntries(keys.map(k=>[k,parameters[k].value])),inputs:{...defaults}};
   const range=$('Range'), img=$('Specimen'), canvas=$('Model');
-  let viewer, lost=false, showPlan=false, detail=false, base=false, current, enlarged=false;
+  let viewer, lost=false, showPlan=false, detail=false, base=false, current, enlarged=false, tint=true;
   let custom=null,projectBook=readBook(),pendingPage=null;
   const bench=workbench($('Lab'),fill,()=>studio.openStudio(false));
   function badge(button,stats){
@@ -102,8 +102,16 @@ export function start(studio){
     const subset=detail?[part,...paths.filter(p=>p.lab.kind==='opening'&&p.lab.part===part.lab.part)]:paths;
     canvas.hidden=two;
     $('Blueprint').hidden=!two&&!!viewer;
-    if(two||!viewer)$('Blueprint').innerHTML=plan(subset);
-    else viewer.set(subset,detail);
+    const highlighted=tint&&!base;
+    if(two||!viewer)$('Blueprint').innerHTML=plan(subset,{highlight:highlighted});
+    else viewer.set(subset,detail,highlighted);
+    pressed($('LabTint'),highlighted);$('LabTint').disabled=base;
+    $('LabTint').title=base?'Switch off Baseline to inspect adapted geometry':highlighted?'Hide green link highlight':'Show green link highlight';
+    for(const b of document.querySelectorAll('[data-pick]')){
+      const focused=b.dataset.pick===state.focus;
+      pressed(b,focused&&highlighted);
+      if(focused)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
+    }
     document.querySelector('.pd-zoom').hidden=two||!viewer;
     pressed($('3d'),!two&&!detail);pressed($('Plan'),two&&!detail);pressed($('Detail'),detail);pressed($('Baseline'),base);
     $('3d').disabled=lost;
@@ -136,6 +144,7 @@ export function start(studio){
     point.style.left=x+'px';point.style.top=y+'px';point.classList.toggle('left',x<w/2);
   }
   function choose(key){
+    if(key!==state.focus||base)tint=true;
     state.focus=key;base=false;viewer?.reset();
     const s=studies[key], p=parameters[key];
     img.src=s.photo;img.alt=s.alt;img.style.setProperty('--align',s.position);
@@ -144,7 +153,6 @@ export function start(studio){
     $('Observation').textContent=s.observation;$('Proposal').textContent=s.proposal;
     $('Title').textContent=s.part;$('Parameter').textContent=p.label;
     Object.assign(range,{min:p.min,max:p.max,step:p.step});
-    document.querySelectorAll('[data-pick]').forEach(b=>pressed(b,b.dataset.pick===key));
     $('Message').textContent='';
     draw();mark();
   }
@@ -175,7 +183,9 @@ export function start(studio){
     if(i===-1)state.pins.push(key);else state.pins.splice(i,1);
     base=false;draw();
   };
+  $('LabTint').onclick=()=>{tint=!tint;draw(false)};
   for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{
+    if(b.dataset.pick===state.focus&&!base){tint=!tint;draw(false);return}
     choose(b.dataset.pick);
     if(matchMedia('(max-width:740px)').matches)img.parentElement.scrollIntoView({block:'start'});
   };

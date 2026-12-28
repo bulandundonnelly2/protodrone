@@ -386,9 +386,9 @@ body:not(.pd-home) .canvasHead #presentationMode{font-family:Arial,sans-serif}
 .pd-own-dot:after{content:'';position:absolute;background:#cffe96;height:1px;width:38px;right:100%;bottom:100%;transform:rotate(43deg);transform-origin:right}
 .pd-own-dot.left:after{left:100%;transform:rotate(-43deg);transform-origin:left}
 .pd-own-library{min-width:0}
-#pdLab #pdTint{font-size:12px;gap:6px;color:var(--sub)}
-#pdLab #pdTint[aria-pressed=true]{color:var(--green)}
-#pdLab #pdTint .pd-icon{height:15px;width:15px}
+#pdLab #pdTint,#pdLab #pdLabTint{font-size:12px;gap:6px;color:var(--sub);white-space:nowrap}
+#pdLab #pdTint[aria-pressed=true],#pdLab #pdLabTint[aria-pressed=true]{color:var(--green)}
+#pdLab #pdTint .pd-icon,#pdLab #pdLabTint .pd-icon{height:15px;width:15px}
 #pdExamples{margin-left:auto}
 .pd-traits{display:flex;gap:13px;flex:1;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#47564b transparent;padding-bottom:6px}
 #pdLab .pd-trait{isolation:isolate;position:relative;border-radius:11px;border:1px solid #ffffff30;min-height:89px;overflow:hidden;padding:15px;justify-content:flex-start;align-items:flex-end;text-align:left;flex:1 0 clamp(210px,18vw,360px);max-width:440px;scroll-snap-align:start;background:#162322}
