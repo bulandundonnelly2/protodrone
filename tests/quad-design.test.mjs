@@ -127,7 +127,7 @@ import {assessTraits} from '../lab/functional-adaptation.mjs';
 import {pathIds} from '../lab/comparison.mjs';
 test('Bamboo analysis, accepted project and Lab solid links',()=>{
  const lensId=new Function(html.split('\n').find(l=>l.startsWith('const lensId='))+'return lensId')();
- const pick=new Function('referenceTopic','translations',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('Bamboo',translations);
+ const pick=new Function('referenceTopic','translations','fixedMode',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('Bamboo',translations,()=>false);
  for(const data of [[],[{quality:'Lightweight design',feature:'Nodal reinforcement'}],[{quality:'Surface finish',feature:'Green colour'}]]){
   const choices=assessTraits(data,'Bamboo');
   const selected={...choices[pick(choices,'')],source:'Bamboo',referenceId:'photo-1'};
@@ -171,7 +171,7 @@ test('Uploaded reference API to model with unfamiliar subjects and no name-based
   return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fixture)}]}}]})};
  });
  const lensId=new Function(html.split('\n').find(l=>l.startsWith('const lensId='))+'return lensId')();
- const pick=new Function('referenceTopic','translations',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('IMG_42.png',translations);
+ const pick=new Function('referenceTopic','translations','fixedMode',block('function suggestedPrinciple(','function updateSketchGuide(')+'return suggestedPrinciple')('IMG_42.png',translations,()=>false);
  for(const [name,feature,operation] of [
   ['Stag antler','Diameter decreases from pedicle to tine','graded'],
   ['Mangrove','Prop roots curve away from the trunk','arch'],

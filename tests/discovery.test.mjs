@@ -59,7 +59,7 @@ test('Studio shows only modelled cards, preserves selections and recovers from e
  const context={node,document:{createTextNode:s=>s},$:id=>els[id],generationRun:null,analysisRun:null,
   biologicalReferences:new Map([['ref',{image:'image'}]]),referenceId:'ref',referenceTopic:'Foot',
   qualityData,chosenQuality,translations,assessTrait,lensId:q=>q.feature,inquiryObjective:()=>'Strength',
-  frameSelection:()=>'H',syncQualityButtons(){},ai:async body=>{
+  frameSelection:()=>'H',fixedMode:()=>false,syncQualityButtons(){},ai:async body=>{
    if(calls++)throw Error('Offline');
    assert.equal(body.prior[0].operation,'tube');
    return {ideas:newIdeas([pads,research],body.prior)};
@@ -107,7 +107,7 @@ test('A visible spring produces linked flexures on both frames, while a material
 });
 test('Suggested start requires a matching operation even when an unsupported trait matches the objective',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- const pick=new Function('translations','referenceTopic',html.slice(html.indexOf('function suggestedPrinciple('),html.indexOf('function updateSketchGuide('))+'return suggestedPrinciple')(translations,'Alloy');
+ const pick=new Function('translations','referenceTopic','fixedMode',html.slice(html.indexOf('function suggestedPrinciple('),html.indexOf('function updateSketchGuide('))+'return suggestedPrinciple')(translations,'Alloy',()=>false);
  const unsupported={feature:'Heat-activated shape memory',quality:'Adaptability',relevance:{operation:'hinge',classification:'exploratory'}};
  assert.equal(pick([unsupported],'Adaptability'),-1);
  assert.equal(pick([unsupported,...newIdeas([pads],[])],'Adaptability'),1);

@@ -14,8 +14,9 @@ test('Studio can display opportunities and enable generation after analysis',()=
  const run=new Function(...Object.keys(deps),`
  let qualityData=[],visualData=[],chosenQuality=new Set(),referenceTopic='Dragonfly',referenceId='1';
  let generationRun=null,seq=0,pinned=[],pinnedVisual=[];
- const clearAI=()=>{},syncProcess=()=>{},creativeApproach=()=>true,selectedVisual=()=>[];
+ const clearAI=()=>{},syncProcess=()=>{},creativeApproach=()=>true,selectedVisual=()=>[],fixedMode=()=>false;
  ${line('const lensId=')}
+ ${line('function supportsFunctional(')}
  ${line('function currentQualities(')}
  ${line('function selectedQualities(')}
  ${line('function syncPrimaryOpportunity(')}

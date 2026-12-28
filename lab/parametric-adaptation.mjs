@@ -87,7 +87,14 @@ function pathKey(p,counts){
 }
 import {quadChecks} from './quad-checks.mjs';
 import {constraints} from './constraints.mjs';
+import {inspectFixedWing} from './fixed-wing.mjs';
 export function inspectGenerated(paths,form,input){
+ if(form==='swept'&&paths.some(p=>p.fixedWingRole)){
+  const result=inspectFixedWing(paths,input),checks=constraints(paths,form,input);
+  checks.fixedWing=result.metrics;checks.failures.push(...result.failures);
+  const errors=[...new Set([...result.errors,...checks.failures.map(f=>f.reason)])];
+  return {...result,checks,errors,ok:!errors.length};
+ }
  const base=geometryChecks(paths,form),checks=constraints(paths,form,input);
  if(base.partFailures)checks.failures.push(...base.partFailures);
  if(base.cuts)quadChecks(paths,base.cuts,checks,input);
