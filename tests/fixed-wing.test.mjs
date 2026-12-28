@@ -51,3 +51,37 @@ test('nominal loading and longitudinal CG screen require explicitly entered assu
  assert(Math.abs(entered.checks.fixedWing.cg-160/390*100)<1e-9);
  assert(!inspectGenerated(paths,'swept',{fixedCG:500}).ok);
 });
+
+test('reference families produce strongly different, linked silhouettes with unchanged propulsion',()=>{
+ const falcon=preview({},[trait('falcon','fuselage','Continuous fusiform body with gradual rearward taper')]);
+ const dome=preview({},[trait('dome','internal','Triangulated faceted geodesic dome network')]);
+ const broad=preview({},[trait('ray','wing','Broad rounded wing')]);
+ const swept=preview({},[trait('swift','wing','Curved swept wing')]);
+ const get=(paths,role)=>paths.find(p=>p.fixedWingRole===role);
+ const shift=(a,b)=>Math.max(...a.pts.map((p,i)=>Math.hypot(p.x-b.pts[i].x,p.y-b.pts[i].y)));
+ for(const [m,key] of [[falcon,'falcon'],[dome,'dome'],[broad,'ray'],[swept,'swift']]){
+  const a=m.at(100),b=m.baseline;
+  assert(inspectFixedWing(a).ok);
+  assert(shift(get(a,'wing-left'),get(b,'wing-left'))>15);
+  assert(get(a,'wing-left').inspirationKeys.includes(key));
+  assert.deepEqual(get(a,'propulsion'),get(b,'propulsion'));
+  for(const p of a)assert.equal(p.pts.length,get(b,p.fixedWingRole).pts.length);
+ }
+ assert(shift(get(falcon.at(100),'wing-left'),get(dome.at(100),'wing-left'))>20);
+ assert.equal(get(dome.at(100),'fuselage').morphology.kind,'faceted');
+ const neutral=fixedWingMesh(T,get(dome.baseline,'fuselage')),faceted=fixedWingMesh(T,get(dome.at(100),'fuselage'));
+ assert(faceted.material.flatShading);assert(!neutral.material.flatShading);
+ assert.notDeepEqual(faceted.geometry.attributes.position.array,neutral.geometry.attributes.position.array);
+ neutral.geometry.dispose();neutral.material.dispose();faceted.geometry.dispose();faceted.material.dispose();
+});
+
+test('multiple reference families remain connected and paired over representative setup limits',()=>{
+ const traits=[trait('dome','internal','Triangulated faceted dome'),trait('falcon','fuselage','Fusiform shape'),trait('swift','wing','Swept curved wing'),trait('tail','stabiliser','Tail outline')];
+ for(const span of [440,720])for(const chord of [100,170])for(const length of [360,440])for(const sweep of [0,24]){
+  const m=preview({span,chord,length,sweep},traits);
+  for(const amount of [0,25,50,75,100]){
+   const p=m.at(amount),r=inspectFixedWing(p);
+   assert(r.ok,JSON.stringify({span,chord,length,sweep,amount,errors:r.errors}));
+  }
+ }
+});

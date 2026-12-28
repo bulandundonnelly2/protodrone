@@ -435,7 +435,7 @@ import {choices,controls,editComponent} from "./lab/component-editor.mjs";
 import {partNames,familyOf,capturePart,fitPart,partsStore} from "./lab/saved-parts.mjs";
 import {setWorking,beginActivity,paintActivity} from './lab/activity.mjs';
 import {configurations,resolveConfiguration,extraConfigurationPaths} from './lab/drone-configurations.mjs';
-import {fixedWingPreview,fixedOperation,fixedOperationName,fixedWingMesh} from './lab/fixed-wing.mjs';
+import {fixedWingPreview,fixedOperation,fixedOperationName,fixedApplication,fixedWingMesh} from './lab/fixed-wing.mjs';
 import {inspectGenerated,structuralPreview,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
 import {applyForm,forms,finishes,formStock} from './lab/form-language.mjs';
 import {concepts} from './lab/concept-mix.mjs';
@@ -796,7 +796,7 @@ function selectedVisual(){return creativeApproach()?currentVisual():[]}
 function generationMode(q,form){if(form==='hybrid')return 'unavailable';return creativeApproach()?(q||selectedVisual().length?'geometry':'unavailable'):controlledGenerationMode(q,form)}
 $('generationApproach').onchange=()=>{seq++;clearAI();syncQualityButtons();refreshVisualLabel()};
 function visualLevel(){return +$('visualInfluence').value}
-function refreshVisualLabel(){let v=visualLevel(),word=v===0?'Baseline geometry':v<=25?'Subtle expression':v<=50?'Moderate expression':v<=75?'Strong reference expression':'Expressive concept';const q=selectedQualities()[0],modelled=!creativeApproach()&&currentConfiguration()==='multirotor'&&adaptationFamily(q);$('adaptationParameterLabel').textContent=adaptationFamily(q)&&currentConfiguration()==='multirotor'?parameterLabel(q):creativeApproach()?'Component shape variation':modelled?parameterLabel(q):'Component variation';const result=visualPreview?.parametric?visualPreview.physics:null;$('visualInfluenceVal').textContent=result?.parameter&&result.value?String(result.value)+result.parameter.unit:v+'%';$('visualInfluenceHint').textContent=word+'. '+(visualPreview?'Preview updates live; accept to edit.':'Applies to the next generated sketch; accepted drawings stay unchanged.')}
+function refreshVisualLabel(){let v=visualLevel(),word=v===0?'Baseline geometry':v<=25?'Subtle expression':v<=50?'Moderate expression':v<=75?'Strong reference expression':'Expressive concept';const q=selectedQualities()[0],modelled=!creativeApproach()&&currentConfiguration()==='multirotor'&&adaptationFamily(q);$('adaptationParameterLabel').textContent=adaptationFamily(q)&&currentConfiguration()==='multirotor'?parameterLabel(q):fixedMode()?'Reference shape influence':creativeApproach()?'Component shape variation':modelled?parameterLabel(q):'Component variation';const result=visualPreview?.parametric?visualPreview.physics:null;$('visualInfluenceVal').textContent=result?.parameter&&result.value?String(result.value)+result.parameter.unit:v+'%';$('visualInfluenceHint').textContent=word+'. '+(visualPreview?'Preview updates live; accept to edit.':'Applies to the next generated sketch; accepted drawings stay unchanged.')}
 $('visualInfluence').oninput=()=>{if(visualPreview)refreshVisualPreview();refreshVisualLabel();updateSketchGuide()};
 function showVisual(data){visualData=data;chosenVisual=new Set(data.map((_,i)=>i));let root=$('visualQualityList');root.replaceChildren();if(!data.length)root.textContent='No visual qualities returned. Try another photo.';for(let [i,q] of data.entries()){let card=node('div');card.className='quality-card visual-quality';let lab=node('label'),check=node('input');check.type='checkbox';check.checked=true;lab.append(check,node('strong',q.quality));card.append(lab);for(let [k,v] of [['Appearance',q.description],['Design translation',q.translation]]){let p=node('p');p.append(node('b',k+': '),document.createTextNode(v||''));card.append(p)}check.onchange=()=>{if(check.checked)chosenVisual.add(i);else chosenVisual.delete(i);seq++;clearAI();syncQualityButtons();refreshVisualLabel()};root.append(card)}syncQualityButtons()}
 
@@ -1417,11 +1417,11 @@ function refreshCreativePreview(v){
 }
 function refreshFixedPreview(v){
  const strength=visualLevel(),list=v.component.at(strength),checked=inspectGenerated(list,'swept',hoverInput());
- const old=new Map(v.base.map(p=>[p.id,p])),changed=new Set(list.filter(p=>JSON.stringify(p.pts)!==JSON.stringify(old.get(p.id)?.pts)).map(p=>p.id));
+ const old=new Map(v.base.map(p=>[p.id,p])),changed=new Set(list.filter(p=>JSON.stringify(p.pts)!==JSON.stringify(old.get(p.id)?.pts)||JSON.stringify(p.morphology)!==JSON.stringify(old.get(p.id)?.morphology)).map(p=>p.id));
  const links=new Set(list.flatMap(p=>p.inspirationKeys||[]));
  v.physics={...checked,mode:links.size?'geometry':'study',difference:{changed:[...changed],added:[]}};proposed=list;
  const unmodelled=[...v.qualities,...v.visuals].filter(q=>!links.has(lensId(q))).map(q=>q.feature||q.quality);
- v.application=(links.size?'Reference-led contour changes applied.':'Conventional fixed-wing baseline.')+(unmodelled.length?' Not modelled: '+unmodelled.join('; ')+'.':'')+' Geometry screening only; aerodynamic and structural performance not validated.';
+ v.application=(links.size?'Reference-led silhouette and component geometry applied.':'Conventional fixed-wing baseline.')+(unmodelled.length?' Not modelled: '+unmodelled.join('; ')+'.':'')+' Geometry screening only; aerodynamic and structural performance not validated.';
  showConstraints(v.physics,'swept');
  const panel=$('physicsReview');panel.hidden=false;panel.toggleAttribute('data-blocked',!checked.ok);
  panel.replaceChildren(node('strong',checked.ok?'Geometry checks passed':'Review geometry'),node('span',checked.ok?v.application:checked.errors.join(' ')));
@@ -1571,7 +1571,8 @@ function prepareGeneration(){return activeGenerationPlan().action==='generate'}
 $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())return;
  if(fixedMode()){
   if(![...fixedFields,'fwMass','fwCG'].every(k=>$(k).reportValidity()))return;
-  const q=selectedQualities(),visuals=selectedVisual();if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();
+  const describeFixed=q=>{const application=fixedApplication[fixedOperation(q)];return application?{...q,translation:application,...(q.relevance?{relevance:{...q.relevance,application}}:{})}:q};
+  const q=selectedQualities().map(describeFixed),visuals=selectedVisual().map(describeFixed);if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();
   const component=fixedWingPreview(fixedInputs(),[...q,...visuals],lensId,id);
   visualPreview={fixed:true,creative:false,frameOnly:!q.length&&!visuals.length,component,base:component.baseline,scaffold:component.baseline,qualities:q,visuals,topic:referenceTopic,form:'swept',purpose:currentPurpose(),direction:direction()};
   $('adaptationComparison').value='adapted';refreshVisualPreview();return;

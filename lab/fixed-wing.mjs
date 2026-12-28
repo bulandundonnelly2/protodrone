@@ -9,66 +9,108 @@ export function fixedSettings(input={}){
     taper:clamp(finite(input.taper,55),35,85),sweep:clamp(finite(input.sweep,12),0,24),
     length:clamp(finite(input.length,390),360,440),tail:clamp(finite(input.tail,210),150,255)};
 }
-const words=q=>[q?.feature,q?.quality,q?.description,q?.translation,q?.relevance?.mechanism].filter(Boolean).join(' ').toLowerCase();
+// Classify observable macro-geometry, not the generic benefit category.
+const words=q=>[q?.feature,q?.description,q?.relevance?.mechanism,q?.quality].filter(Boolean).join(' ').toLowerCase();
 export function fixedOperation(q){
   if(!q||q.relevance?.classification==='unsuitable')return '';
   const s=words(q),mode=q.relevance?.mode;
+  if(/triangulat|geodesic|faceted|angular fold|polygonal shell/.test(s)&&(!mode||['internal','fuselage','wing','surface'].includes(mode)))return 'facet';
   if(mode&&!['fuselage','wing','stabiliser'].includes(mode))return '';
-  // Only translate observable contours, never claim unmodelled biological mechanisms.
-  if(mode==='fuselage'||/streamlin|fusiform|tapered (body|nose)|beak|teardrop|body contour/.test(s))return 'body';
-  if(mode==='stabiliser'||/tail shape|tail fin|stabili[sz]er|尾翼/.test(s))return 'tail';
-  if(mode==='wing'||/wing (shape|profile|outline|span|tip|curvature)|swept wing|wingtip|broad wing|slender wing|long wing|rounded wing|tapered wing/.test(s)){
-    if(/long|slender|narrow|albatross/.test(s))return 'slender';
-    if(/broad|wide|rounded|rounded tip/.test(s))return 'broad';
-    if(/sweep|crescent|delta/.test(s))return 'sweep';
+  if(mode==='stabiliser'||/tail shape|tail fin|tail profile|tail outline|stabili[sz]er/.test(s))return 'tail';
+  if(mode==='wing'||/wing (?:shape|profile|outline|span|tip|planform|curvature)|wingtip|(?:swept|broad|long|slender|rounded|tapered|curved) wing|swept edge|crescent|aerofoil|airfoil/.test(s)){
+    if(/sweep|crescent|scimitar|falcon|curv|arched/.test(s))return 'sweep';
+    if(/long|slender|narrow|high.aspect|albatross/.test(s))return 'slender';
+    if(/broad|wide|rounded|paddle|elliptic/.test(s))return 'broad';
     return 'taper';
   }
+  if(/round|bulbous|domed|compact|globular/.test(s))return 'round';
+  if(mode==='fuselage'||/streamlin|fusiform|taper|beak|teardrop|body contour|elongat|spindle|torpedo/.test(s))return 'body';
   return '';
 }
-export const fixedOperationName={body:'Fuselage',tail:'Tail',slender:'Wings',broad:'Wings',sweep:'Wings',taper:'Wings'};
+export const fixedOperationName={body:'Fuselage and tapered silhouette',round:'Rounded fuselage',facet:'Faceted shell and wing outline',tail:'Tail',slender:'Slender wings',broad:'Broad wings',sweep:'Swept wings',taper:'Tapered wings'};
+export const fixedApplication={
+ body:'A flowing tapered fuselage, with the same taper carried into the wing and tail silhouettes as visual design language. Aerodynamic benefit unverified.',
+ round:'A fuller rounded fuselage with a gradual nose and tail transition. Packaging and drag unverified.',
+ facet:'A closed, faceted fuselage shell and angular wing outline inspired by the observed geometry. Triangular load paths and structural strength are not modelled or validated.',
+ tail:'A visibly reshaped paired horizontal tail, retaining the aft tail and a vertical stabiliser. Stability and trim unverified.',
+ slender:'Longer, narrower tapered wing outlines, kept symmetric and attached. Lift and structural performance unverified.',
+ broad:'A broader curved wing planform with rounded tips, kept symmetric and attached. Lift and stall performance unverified.',
+ sweep:'Curved, swept wing outlines, with the conventional rear tail retained. Aerodynamic performance unverified.',
+ taper:'A strongly tapered wing outline while retaining continuous lifting surfaces. Aerodynamic performance unverified.'
+};
 function polyArea(q){let s=0;for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];s+=a.x*b.y-b.x*a.y}return Math.abs(s)/2}
 function box(q){return {left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),front:Math.min(...q.map(p=>p.y)),back:Math.max(...q.map(p=>p.y))}}
 function mean(a,b){return (a+b)/2}
 const role=(paths,name)=>paths.find(p=>p.fixedWingRole===name);
 export function fixedWingPreview(input,traits,key,id){
   const config=fixedSettings(input),ids=new Map();
+  const selected=traits.map(q=>({operation:fixedOperation(q),key:key(q)})).filter(r=>r.operation);
+  // Independent channels: many selected traits must not dilute every individual change.
+  const by=op=>selected.filter(r=>r.operation===op).map(r=>r.key);
   function build(amount){
     const t=clamp(finite(amount,0),0,100)/100;
-    const refs={body:[],wing:[],tail:[]},supported=traits.map(q=>({q,operation:fixedOperation(q),key:key(q)})).filter(r=>r.operation);
-    let span=config.span,chord=config.chord,taper=config.taper,sweep=config.sweep,bodyWidth=56,tail=config.tail,tailChord=52;
-    for(const r of supported){
-      if(r.operation==='body'){refs.body.push(r.key);bodyWidth-=10*t/supported.length}
-      else if(r.operation==='tail'){refs.tail.push(r.key);tail+=25*t/supported.length;tailChord+=8*t/supported.length}
-      else{
-        refs.wing.push(r.key);
-        if(r.operation==='slender'){span+=65*t/supported.length;taper-=9*t/supported.length}
-        if(r.operation==='broad'){chord+=20*t/supported.length;taper+=8*t/supported.length}
-        if(r.operation==='sweep')sweep+=10*t/supported.length;
-        if(r.operation==='taper')taper-=12*t/supported.length;
-      }
-    }
-    span=clamp(span,440,780);sweep=clamp(sweep,0,32);taper=clamp(taper,30,90);
+    const f=op=>by(op).length?t:0;
+    const stream=f('body'),round=f('round'),facet=f('facet'),slender=f('slender'),broad=f('broad'),swept=f('sweep'),tapered=f('taper'),tailStyle=f('tail');
+    const refs={
+      body:[...by('body'),...by('round'),...by('facet')],
+      wing:[...by('slender'),...by('broad'),...by('sweep'),...by('taper'),...by('body'),...by('facet')],
+      tail:[...by('tail'),...by('body')]
+    };
+    const span=clamp(config.span+105*slender-36*broad,440,780);
+    const chord=clamp(config.chord-17*slender+34*broad,90,188);
+    const taper=clamp(config.taper-18*slender+13*broad-20*tapered-12*stream-9*swept,28,90);
+    const sweep=clamp(config.sweep+17*swept+6*stream-8*broad+4*facet,0,32);
+    const bodyWidth=clamp(56-12*stream+30*round+22*facet,44,94);
+    const tail=clamp(config.tail+34*tailStyle-15*stream,150,285),tailChord=52+12*tailStyle-4*stream;
     const x=450,y0=350-config.length/2,y1=350+config.length/2,wingY=y0+config.length*.24;
-    const half=span/2,root=bodyWidth*.34,tip=chord*taper/100,tipY=wingY+(half-root)*Math.tan(sweep*Math.PI/180);
-    const rearY=y1-96,mid=bodyWidth/2,arr=[];
-    function add(name,points,surfaceRole,type,links=[]){
+    const half=span/2,root=bodyWidth*.30,tip=chord*taper/100,rearY=y1-96,mid=bodyWidth/2,arr=[];
+    const maxWingBack=rearY-19;
+    const sweepShift=Math.max(0,Math.min((half-root)*Math.tan(sweep*Math.PI/180),maxWingBack-wingY-tip-3));
+    // Preserve a clear gap to the aft tail and a connected root chord at all stations.
+    const rootChord=Math.min(chord,maxWingBack-wingY);
+    const close=q=>[...q,q[0]];
+    function add(name,points,surfaceRole,type,links=[],morph=null){
       if(!ids.has(name))ids.set(name,id());
       const n=ids.get(name);
       const p={id:n,kind:'line',pts:points.map(([x,y])=>({x,y})),weight:1.2,smooth:false,partType:type,partGroup:n,partScale:1,partAngle:0,
         surfaceGroup:'fixed-'+n,surfaceRole,surfaceJoin:'chain',surfaceOrder:0,surfaceCount:1,architectureSymbol:true,
         fixedWingRole:name,generatedConfiguration:'swept',inspirationKeys:t?[...new Set(links)]:[]};
+      if(morph&&t)p.morphology=morph;
       arr.push(p);
     }
-    const body=[[x,y0],[x-mid*.53,y0+18],[x-mid,y0+74],[x-mid,y0+config.length*.48],[x-mid*.70,y1-64],[x-12,y1-8],[x,y1],
-      [x+12,y1-8],[x+mid*.70,y1-64],[x+mid,y0+config.length*.48],[x+mid,y0+74],[x+mid*.53,y0+18],[x,y0]];
-    add('fuselage',body,'body','body',refs.body);
+    // Station profiles keep the motor interface unchanged while allowing strong nose,
+    // shoulder and rear taper differences. Both sides share the same stations.
+    const stations=[[0,0],[.048,.53+.20*round-.16*stream],[.13,.82+.13*round-.12*stream],
+      [.20,.98-.06*stream],[.32,1],[.48,1-.22*stream-.07*round],[.64,.87-.24*stream-.08*round],
+      [.82,.70-.26*stream],[.94,Math.min(.72,12/mid)],[.98,12/mid],[1,0]];
+    const flank=side=>stations.map(([u,w])=>[x+side*mid*Math.max(0,w),y0+u*config.length]);
+    const body=[...flank(-1),...flank(1).reverse().slice(1)];
+    add('fuselage',body,'body','body',refs.body,facet?{kind:'faceted',strength:facet,keys:by('facet')}:null);
     for(const side of [-1,1]){
       const p=(u,v)=>[x+side*u,v],tag=side<0?'left':'right';
-      add('wing-'+tag,[p(root,wingY),p(half*.64,mean(wingY,tipY)-4),p(half,tipY),
-        p(half,tipY+tip*.87),p(half*.64,mean(wingY+chord,tipY+tip)+4),p(root,wingY+chord),p(root,wingY)],'shell','fin',refs.wing);
-      add('tail-'+tag,[p(9,rearY),p(tail/2,rearY+20),p(tail/2,rearY+20+tailChord*.64),p(9,rearY+tailChord),p(9,rearY)],'shell','fin',refs.tail);
+      const lead=[],trail=[];
+      // The same sampled stations at every influence support the Lab baseline slider.
+      for(const u of [0,.18,.36,.54,.70,.84,.94,1]){
+        const pos=root+(half-root)*u;
+        const bow=Math.sin(Math.PI*u);
+        const kink=facet*(u<.55?-18*u/.55:-18*(1-u)/.45);
+        const le=wingY+sweepShift*(u+.20*swept*bow)-16*broad*bow+kink;
+        const tipShape=1-(.55*broad+.18*swept)*Math.pow(u,7);
+        const localChord=Math.max(20,(rootChord+(tip-rootChord)*u+20*broad*bow-13*swept*bow)*tipShape);
+        const te=Math.min(maxWingBack,le+localChord);
+        lead.push(p(pos,Math.min(le,te-20)));trail.push(p(pos,te));
+      }
+      add('wing-'+tag,close([...lead,...trail.reverse()]),'shell','fin',refs.wing);
+      const tailLead=[],tailTrail=[];
+      for(const u of [0,.25,.5,.75,1]){
+        const pos=9+(tail/2-9)*u;
+        const le=rearY+u*(20+15*stream+13*tailStyle)-12*tailStyle*Math.sin(Math.PI*u);
+        const te=Math.min(y1-18,le+tailChord*(1-(.36+.18*stream+.18*tailStyle)*u));
+        tailLead.push(p(pos,le));tailTrail.push(p(pos,te));
+      }
+      add('tail-'+tag,close([...tailLead,...tailTrail.reverse()]),'shell','fin',refs.tail);
     }
-    add('vertical-tail',[[x-4,rearY-7],[x+4,rearY-7],[x+4,y1-20],[x-4,y1-20],[x-4,rearY-7]],'shell','fin',refs.tail);
+    add('vertical-tail',[[x-4,rearY-7],[x+4,rearY-7],[x+4,y1-20],[x-4,y1-20],[x-4,rearY-7]],'shell','fin',[]);
     const name='propulsion';if(!ids.has(name))ids.set(name,id());const n=ids.get(name);
     arr.push({id:n,kind:'ellipse',pts:[{x:x-14,y:y1-22},{x:x+14,y:y1+42}],weight:1.2,smooth:false,partType:'pusher',partGroup:n,partScale:1,partAngle:0,visualRole:'pod',architectureSymbol:true,
       fixedWingRole:name,generatedConfiguration:'swept',inspirationKeys:[]});
@@ -87,6 +129,18 @@ function selfIntersects(q){
  return false;
 }
 function overlap(a,b){return Math.min(a.right,b.right)-Math.max(a.left,b.left)>0&&Math.min(a.back,b.back)-Math.max(a.front,b.front)>0}
+// A bounding box alone cannot establish contact with a narrow or tapered body.
+function connectedInPlan(a,b){
+ const A=box(a.pts),B=box(b.pts);
+ if(!overlap(A,B))return false;
+ const low=Math.max(A.front,B.front),high=Math.min(A.back,B.back);
+ const aa=a.pts.map(p=>[p.x,p.y]),bb=b.pts.map(p=>[p.x,p.y]);
+ for(let i=1;i<24;i++){
+  const y=low+(high-low)*i/24,L=slice(aa,1,y),R=slice(bb,1,y);
+  if(L&&R&&Math.min(L[1],R[1])-Math.max(L[0],R[0])>.5)return true;
+ }
+ return false;
+}
 export function inspectFixedWing(paths,input={}){
   const names=['fuselage','wing-left','wing-right','tail-left','tail-right','vertical-tail','propulsion'],failures=[];
   const fail=(reason,items=[])=>failures.push({reason,ids:items.filter(Boolean).map(p=>p.id)});
@@ -98,7 +152,7 @@ export function inspectFixedWing(paths,input={}){
   let metrics=null;
   if(body&&left&&right&&tl&&tr&&fin&&prop){
     const b=box(body.pts),l=box(left.pts),r=box(right.pts),u=box(tl.pts),v=box(tr.pts),f=box(fin.pts);
-    for(const p of [left,right,tl,tr,fin])if(!overlap(b,box(p.pts)))fail('Reconnect the component to the fuselage.',[body,p]);
+    for(const p of [left,right,tl,tr,fin])if(!connectedInPlan(body,p))fail('Reconnect the component to the fuselage.',[body,p]);
     const mid=mean(b.left,b.right);
     if(l.left>=mid||r.right<=mid||l.right>mid+2||r.left<mid-2||u.left>=mid||v.right<=mid||u.right>mid+2||v.left<mid-2)
       fail('Keep the left and right wing and tail panels on their intended sides.',[left,right,tl,tr]);
@@ -139,6 +193,7 @@ export function fixedWingMesh(T,p,finish='#aeb7be'){
  const poly=p.pts.map(q=>[q.x-450,350-q.y]),body=name==='fuselage',vertical=name==='vertical-tail',axis=body||vertical?1:0;
  const x=poly.map(q=>q[axis]),low=Math.min(...x),high=Math.max(...x),range=high-low;
  if(range<.1)return null;
+ const facet=body&&p.morphology?.kind==='faceted'?clamp(finite(p.morphology.strength,0),0,1):0;
  const vertices=[],indices=[],steps=32,sectors=32;
  for(let i=0;i<=steps;i++){
   const a=low+range*clamp(i/steps,.0001,.9999),v=slice(poly,axis,a);
@@ -147,7 +202,12 @@ export function fixedWingMesh(T,p,finish='#aeb7be'){
   for(let j=0;j<sectors;j++){
    const angle=j*Math.PI*2/sectors,c=Math.cos(angle),s=Math.sin(angle);
    let u=centre+w*c,z;
-   if(body){z=s*w*.87;vertices.push(u,a,z)}
+   if(body){
+    // Polygonal cross sections create actual faceted volume, not an open lattice.
+    const sector=Math.PI/4,offset=angle%sector-sector/2;
+    const radial=Math.cos(sector/2)/Math.cos(offset),blend=1-facet*(1-radial);
+    u=centre+w*c*blend;z=s*w*.87*blend;vertices.push(u,a,z)
+   }
    else if(vertical){const rise=Math.sin(Math.PI*frac)**.68*range*.65;z=9+rise*(1+s)/2;vertices.push(u,a,z)}
    else{
     // Rounded leading edge and tapered trailing edge, non-zero thickness.
@@ -162,6 +222,6 @@ export function fixedWingMesh(T,p,finish='#aeb7be'){
  for(let i=0;i<steps;i++)for(let j=0;j<sectors;j++){const a=i*sectors+j,b=i*sectors+(j+1)%sectors,c=a+sectors,d=b+sectors;indices.push(a,b,c,b,d,c)}
  for(let j=1;j<sectors-1;j++){indices.push(0,j+1,j);const a=steps*sectors;indices.push(a,a+j,a+j+1)}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();
- const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:finish,roughness:.55,metalness:.12,side:T.DoubleSide}));
+ const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:finish,roughness:.55,metalness:.12,side:T.DoubleSide,flatShading:facet>.5}));
  mesh.name='fixed_'+name;mesh.userData.sourceIds=[p.id];mesh.castShadow=mesh.receiveShadow=true;return mesh;
 }
