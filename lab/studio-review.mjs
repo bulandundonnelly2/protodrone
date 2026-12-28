@@ -8,6 +8,8 @@ import {guidePoint,featureTitle,traceReference} from './photo-guide.mjs';
 
 const $=id=>document.getElementById('pd'+id);
 const press=(button,on)=>button.setAttribute('aria-pressed',String(on));
+// A different card activates its links; a repeated click toggles only the overlay.
+export const traitHighlightOnClick=(sameTrait,highlighted)=>sameTrait?!highlighted:true;
 const section=(classes,html)=>{
   const e=document.createElement('section');e.className=classes;e.innerHTML=html;return e;
 };
@@ -131,8 +133,12 @@ export function studioReview(study,{studio,redraw,fill}){
       b.innerHTML=(item?.image?'<img src="'+esc(item.image)+'" alt="">':'')+
         '<span><strong>'+esc(t.modelTitle||t.quality)+'</strong><small>'+esc(item?nameOf(item):'Sketch')+' · '+countPaths(n)+'</small></span>';
       b.title=[t.quality,t.feature].filter(Boolean).join(' · ');
-      b.onclick=()=>{choose(t);if(matchMedia('(max-width:740px)').matches)source.scrollIntoView({block:'start'})};
-      press(b,t===trait);gallery.append(b);
+      b.onclick=()=>{
+        const same=t===trait;tint=traitHighlightOnClick(same,tint);
+        if(same){redraw();return}
+        choose(t);if(matchMedia('(max-width:740px)').matches)source.scrollIntoView({block:'start'});
+      };
+      press(b,false);gallery.append(b);
     }
   }
   function mark(){
@@ -154,7 +160,15 @@ export function studioReview(study,{studio,redraw,fill}){
     $('NextTrait').disabled=trait===study.traits.at(-1);
   }
   const resize=new ResizeObserver(()=>{mark();browse()});
+  function syncTraitCards(highlighted){
+    for(const [i,b] of [...gallery.children].entries()){
+      const current=study.traits[i]===trait;
+      press(b,current&&highlighted);
+      if(current)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
+    }
+  }
   function choose(t){
+    if(t!==trait)tint=true;
     trait=t;ref=study.refs.get(t.referenceId);
     const photo=$('OwnPhoto');
     if(ref?.image){if(photo.getAttribute('src')!==ref.image)photo.src=ref.image}
@@ -169,7 +183,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('OwnProposal').textContent=accepted.paths.some(p=>p.lab?.section==='tube'&&p.inspirationKeys?.includes(t.key))?'Four hollow arms with internal diaphragms. The raised bands mark the nodes. Compare mass and deflection under the same load.':wedgeLinked(t)?'Raised wedges follow the editable surfaces. Acoustic performance is unverified.':t.translation||'Use the plan to check the shape and inspect its proportions in Engineering review.';
     $('Connect').hidden=!t.key;
     $('OwnControl').hidden=!t.key||!comparisonModel.enabled;
-    for(const [i,b] of [...gallery.children].entries())press(b,study.traits[i]===trait);
+    syncTraitCards(tint&&!finishIntent(t)&&pathIds(t).size>0);
     mark();browse();redraw({reset:true});
   }
 
@@ -205,6 +219,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('Tint').disabled=finish||!matched.length;
     $('Tint').title=finish?'Actual material shown without green highlighting':highlighted?'Hide green link highlight':'Show green link highlight';
     press($('Tint'),highlighted&&matched.length>0);
+    syncTraitCards(highlighted&&matched.length>0);
     $('Hint').innerHTML=two?(lost?'Plan · WebGL unavailable':detail?'Linked curves':'Top view'):icon('orbit')+'Drag to rotate';
     const status=base?'Baseline':target<100?'Preview · '+target+'%':study.metadata.stage;
     const summary=gear&&matched.length?'Landing gear · '+(base?'baseline':'inspect underneath'):matched.length?countPaths(matched.length)+' linked'+(view.group?' · '+solids.length+' in model':''):
@@ -226,7 +241,7 @@ export function studioReview(study,{studio,redraw,fill}){
     $('ReadTitle').textContent=({help:'Review a Studio design',engineering:'Engineering review',links:trait.quality})[mode];
     download.hidden=mode!=='engineering';
     if(mode==='help'){
-      page.innerHTML='<div class="pd-help"><h3>Study your design</h3><p>Components shows the fittings generated from your sketch parts. Turn it off to see the underlying sculpt used for measurements. Choose a trait to see the source and the geometry associated with it. Highlight links colours the relevant surfaces. Switch it off to inspect your finish.</p><h3>Trace a decision</h3><p>Reference & links lets you mark a feature on the photograph and link it to a curve. Your marks and manual links are stored with the Studio project.</p><h3>Compare the shape</h3><p>'+esc(comparisonModel.explanation)+'</p><p>Engineering review compares the whole model, even when Detail is active. Return to studio keeps your original geometry. Save project there to keep your work.</p></div>';
+      page.innerHTML='<div class="pd-help"><h3>Study your design</h3><p>Components shows the fittings generated from your sketch parts. Turn it off to see the underlying sculpt used for measurements. Choose a trait to see its source and highlight linked geometry. Click the same trait again, or switch off Highlight links, to inspect the design without the green overlay.</p><h3>Trace a decision</h3><p>Reference & links lets you mark a feature on the photograph and link it to a curve. Your marks and manual links are stored with the Studio project.</p><h3>Compare the shape</h3><p>'+esc(comparisonModel.explanation)+'</p><p>Engineering review compares the whole model, even when Detail is active. Return to studio keeps your original geometry. Save project there to keep your work.</p></div>';
     }else if(mode==='links')showLinks();
     else showEngineering();
     page.scrollTop=0;
@@ -350,7 +365,7 @@ export function studioReview(study,{studio,redraw,fill}){
     // first lab layout before bringing the active reference into the strip.
     requestAnimationFrame(()=>{
       if(!gallery.isConnected)return;
-      const card=gallery.querySelector('[aria-pressed=true]');
+      const card=gallery.querySelector('[aria-current=true]');
       if(card)gallery.scrollLeft+=card.getBoundingClientRect().left-gallery.getBoundingClientRect().left;
     });
   }

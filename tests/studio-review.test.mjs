@@ -128,3 +128,14 @@ test('Detail isolates the same paths with or without link highlighting',()=>{
   assert.match(off,/M1\.00,-1\.00L2\.00,-2\.00/);
   assert.doesNotMatch(off,/M8\.00,-10\.00/);
 });
+
+test('clicking a selected trait toggles links off and on; selecting another trait re-enables them',async()=>{
+  const {traitHighlightOnClick}=await import('../lab/studio-review.mjs');
+  let highlighted=true;
+  highlighted=traitHighlightOnClick(true,highlighted);
+  assert.equal(highlighted,false);
+  highlighted=traitHighlightOnClick(true,highlighted);
+  assert.equal(highlighted,true);
+  highlighted=traitHighlightOnClick(true,highlighted);
+  assert.equal(traitHighlightOnClick(false,highlighted),true);
+});
