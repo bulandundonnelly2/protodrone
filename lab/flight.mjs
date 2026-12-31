@@ -1,0 +1,129 @@
+import {estimate} from './flight-model.mjs';
+import {makeView} from './flight-view.mjs';
+
+const key='protodrone.flight.v1',fmt=v=>v==null?'Unavailable':Number(v.toPrecision(4)).toLocaleString('en-GB',{maximumSignificantDigits:4});
+const scope='Concept estimates only. Flow, gust motion and heat maps are illustrative. No CFD, structural stress solver, flight controller or flight safety validation.';
+const hints=['Airflow illustration · nose to tail','Blue to red · low to high wind exposure','Blue to red · tip to root bending trend','Side gust · illustrative force angle','Accelerated discharge · 20% reserve','Load ramp · ideal thrust or lift limit'];
+const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function rows(r){
+ return [['Design',r.title,''],['Recorded',r.date,''],['Aircraft',r.g.fixed?'Fixed wing':'Quadcopter',''],
+ ['Span',r.g.span,'m'],['Front projection',r.g.front,'m²'],['Side projection',r.g.side,'m²'],
+ ...r.fields.map(([id,label,unit])=>[label,r.inputs[id],unit]),...r.results.map(([label,v,u])=>[label,v??'Unavailable',u]),
+ ['Interpretation',r.note,''],['Assumptions',r.method,''],['Limitations',scope,'']];
+}
+function report(r){
+ return '<!doctype html><meta charset="utf-8"><title>PROTODRONE | Flight report</title><style>body{max-width:780px;margin:30px auto;font:14px system-ui;color:#19302b}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:5px}td:first-child{width:32%}img{width:100%;max-height:300px;object-fit:contain;background:#102522;print-color-adjust:exact}@media print{button{display:none}body{font-size:11px;margin:0}td{padding:3px}}</style><button onclick="window.print()">Print / Save PDF</button><h2>PROTODRONE / Virtual Testing Lab</h2><img alt="Simulation snapshot" src="'+escape(r.image)+'"><p>'+escape(r.caption)+'</p><table>'+rows(r).map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+export async function openFlightLab(opts){
+ const {fixed,wing,download,title}=opts;
+ const dialog=document.createElement('dialog');dialog.id='flightLab';dialog.setAttribute('aria-label','Virtual Testing Lab');
+ const root=document.createElement('div');
+ dialog.append(root);
+ const ui=root.attachShadow({mode:'open'}),$=id=>ui.getElementById(id);
+ dialog.style.cssText='width:min(1250px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;padding:0;margin:auto;background:#0d1c1b;color:#e6f4ef;border:1px solid #38534c;border-radius:16px';
+ ui.innerHTML=`<style>
+ *{box-sizing:border-box}section{font:14px/1.45 system-ui;padding:20px}header,footer,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:18px}h2,p{margin:0}h2{font-size:23px;letter-spacing:-.6px}small,summary,label,p{color:#a5bbb6;font-size:12px}b{color:#c6f184;font:600 11px monospace;letter-spacing:1px}
+ button,input,select{color:inherit;background:#162a28;border:1px solid #34504a;border-radius:7px;font:inherit;padding:8px 11px;cursor:pointer;max-width:100%}button:hover,button[aria-pressed=true]{border-color:#c6f184;color:#c6f184}button:disabled{opacity:.45;cursor:default}.primary,.primary:hover{background:#c6f184;color:#132322;font-weight:650}
+ main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}.stage{position:relative;overflow:hidden;border:1px solid #34504a;border-radius:12px;background:radial-gradient(ellipse,#21464075,transparent 70%),linear-gradient(#32555042 1px,transparent 1px),linear-gradient(90deg,#32555042 1px,transparent 1px),#0a1819;background-size:auto,38px 38px,38px 38px,auto}
+ canvas{width:100%;height:clamp(300px,45vh,520px);display:block;cursor:grab;touch-action:none}#legend,#pause,#drag{position:absolute;left:14px;top:14px;pointer-events:none;font:12px monospace;color:#a1ede3}#pause{left:auto;right:12px;pointer-events:auto;cursor:pointer}#drag{top:auto;bottom:12px;color:#99b6ac}
+ #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}#cards button{text-align:left;min-width:0}strong{display:block;font-size:19px;font-weight:550}
+ form,.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}input{display:block;min-width:0;width:100%;margin-top:4px;font-size:15px;cursor:text}label{min-width:0}aside>*{margin-bottom:12px}form button{grid-column:1/-1}summary{cursor:pointer;color:#c6f184}#note{padding:11px;border-left:2px solid #b5eb89;background:#172c28;color:#def0e7}
+ footer{border-top:1px solid #304541;padding-top:14px;margin-top:16px}#status{color:#ffce93;margin-top:8px}#saved{display:grid;gap:7px;margin-top:12px}article{border-top:1px solid #38534c;padding:10px 0;overflow-wrap:anywhere}article img{width:170px;vertical-align:middle;background:#142724}#title{overflow-wrap:anywhere}#extra{margin:9px 0}select{max-width:160px}
+ @media(max-width:800px){main{grid-template-columns:1fr}section{padding:12px}#cards button{padding:7px;font-size:11px}strong{font-size:14px}#legend{max-width:65%}canvas{height:310px}}
+ </style><section><header><div><b>PROTODRONE / 06</b><h2>Virtual Testing Lab</h2><p id="title"></p></div><div class="row"><button id="checks">Design checks</button><button id="close">Back to design ×</button></div></header>
+ <main><div><div class="stage"><canvas id="view" aria-label="Animated model, drag to rotate"></canvas><span id="legend">Measuring geometry…</span><button id="pause">Ⅱ Pause</button><span id="drag">Drag to orbit · illustrative replay</span></div><div id="cards"></div><p id="detail"></p></div>
+ <aside><b>TEST CONDITIONS</b><p id="geometry"></p><form id="form"><button class="primary">Run simulation →</button></form><p id="defaults"></p><p id="note" role="status"></p><p id="extra"></p><details><summary>Model assumptions</summary><p id="method"></p></details><p id="scope"></p></aside></main>
+ <footer><button id="save" class="primary">Save run</button><button id="history">Saved runs</button><select id="format" aria-label="Export format"><option value="html">Printable report</option><option>CSV</option><option>JSON</option></select><button id="export">Export ↓</button><small>Saved in this browser</small></footer><p id="status" role="status"></p><div id="saved"></div></section>`;
+ document.body.append(dialog);
+ let view,run,mode=0,history=false;
+ dialog.onclose=()=>{view?.destroy();dialog.remove()};
+ dialog.addEventListener('keydown',e=>e.stopPropagation());
+ $('close').onclick=()=>dialog.close();
+ $('checks').onclick=()=>{dialog.close();opts.checks()};
+ $('title').textContent=title+'  /  '+(fixed?'Fixed wing':'Four-rotor model');
+ $('scope').textContent=scope;
+ dialog.showModal();
+ try{view=await makeView(opts,$('view'))}catch(e){dialog.close();throw e}
+ if(!dialog.open){view.destroy();return}
+ const g=view.g;
+ const fields=[
+ ['speed','Airspeed','m/s',fixed?16:8,fixed?1:0,100],
+ ['gust','Side gust','m/s',6,0,80],
+ ['mass','Base mass','g',opts.mass||(fixed?480:850),1,100000],
+ ['payload','Payload','g',0,0,50000],
+ ['battery','Battery','Wh',45,1,5000],
+ ['thrust',fixed?'Cruise thrust limit':'Total thrust limit','N',fixed?6:(opts.thrust*4||20),.01,5000],
+ ['cd',fixed?'Zero-lift Cd':'Drag coefficient','',fixed?.045:.95,.001,3],
+ fixed?['area','Wing area','cm²',wing?.wingArea?+(wing.wingArea/100).toFixed(2):640,1,100000]:['diameter','Prop diameter','in',opts.diameter||5,.1,100],
+ ...(fixed?[['cl','Maximum CL','',1.2,.1,4]]:[])];
+ for(const [id,label,unit,v,min,max] of fields){
+  const el=document.createElement('label');el.textContent=label+(unit?' · '+unit:'');
+  const input=document.createElement('input');Object.assign(input,{name:id,type:'number',min,max,step:'any',required:true,value:v});
+  el.append(input);$('form').insertBefore(el,$('form').lastElementChild);
+ }
+ $('geometry').textContent=fmt(g.span*1000)+' mm span · '+fmt(g.front*10000)+' cm² frontal area';
+ const fromDesign=[opts.mass&&'mass',opts.thrust&&'thrust',fixed?wing?.wingArea&&'wing area':opts.diameter&&'prop diameter'].filter(Boolean);
+ $('defaults').textContent=(fromDesign.length?'From design at launch – '+fromDesign.join(', ')+'. Other values are examples.':'Example conditions. Replace with your specifications.')+' Base mass includes battery. Recheck mass when changing packs.';
+ const method='Mesh projections in mm, air density 1.225 kg/m³, 5 W electronics, constant power, 80% usable battery. Gust is evaluated separately with side Cd 1. '+(fixed?'Level flight, parabolic drag polar, span efficiency 0.8, drive efficiency 65%, uniform wing load.':'Four equal rotors, static induced power plus drag × speed, 58% efficiency. Arm lever estimated as span/3.')+' '+$('defaults').textContent;
+ $('method').textContent=method;
+ $('pause').onclick=()=>$('pause').textContent=view.toggle()?'Ⅱ Pause':'▷ Play';
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('pause').click();
+ function select(n){
+  mode=n;view.show(run,n);
+  $('legend').textContent=hints[n];$('detail').textContent=run.results[n][3];
+  [...$('cards').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===n));
+ }
+ function calculate(){
+  const inputs=Object.fromEntries([...new FormData($('form'))].map(([name,v])=>[name,+v]));
+  run={version:1,title,g,inputs,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
+  $('cards').replaceChildren();
+  run.results.slice(0,6).forEach(([label,v,u],i)=>{
+   const btn=document.createElement('button');btn.textContent=label;
+   const value=document.createElement('strong');value.textContent=fmt(v)+(v==null?'':' '+u);btn.append(value);
+   btn.onclick=()=>select(i);$('cards').append(btn);
+  });
+  $('note').textContent=run.note;$('note').style.borderColor=run.ok?'#b5eb89':'#ffad70';
+  $('extra').textContent=run.results.slice(6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
+  $('status').textContent='';$('save').disabled=$('export').disabled=false;select(mode);
+ }
+ $('form').oninput=()=>{$('save').disabled=$('export').disabled=true;$('status').textContent='Inputs changed. Run simulation to update the results.';$('note').textContent='Showing previous run. Apply the new conditions to recalculate.'};
+ $('form').onsubmit=e=>{e.preventDefault();calculate()};
+ calculate();
+ function snapshot(){
+  const src=$('view'),c=document.createElement('canvas');c.width=720;c.height=720*src.height/src.width;
+  const ctx=c.getContext('2d');ctx.fillStyle='#102522';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,0,0,c.width,c.height);
+  return {...run,image:c.toDataURL('image/jpeg',.75),caption:hints[mode]};
+ }
+ function exportRun(r){
+  const ext=$('format').value.toLowerCase();
+  const csv=v=>'"'+String(typeof v==='string'&&/^[\s=+@-]/.test(v)?"'"+v:v).replaceAll('"','""')+'"';
+  const data=ext==='html'?report(r):ext==='json'?JSON.stringify(r,null,2):[['Parameter','Value','Unit'],...rows(r)].map(row=>row.map(csv).join(',')).join('\r\n');
+  download(new Blob([data],{type:ext==='json'?'application/json':'text/'+ext}),'ProtoDrone-'+r.date.replace(/[:.]/g,'-')+'.'+ext);
+ }
+ $('export').onclick=()=>exportRun(snapshot());
+ const read=()=>JSON.parse(localStorage.getItem(key)||'[]');
+ function list(){
+  $('saved').replaceChildren();$('history').textContent=history?'Hide saved runs':'Saved runs';if(!history)return;
+  try{
+   const data=read();
+   if(!data.length)$('saved').textContent='No runs saved in this browser.';
+   data.forEach(r=>{
+    const article=document.createElement('article'),img=new Image(),name=document.createElement('h3'),details=document.createElement('details'),summary=document.createElement('summary');
+    name.textContent=r.title+' · '+new Date(r.date).toLocaleString();
+    img.src=r.image;img.alt=r.caption;summary.textContent='View all inputs and results';details.append(summary);
+    for(const row of rows(r)){const p=document.createElement('p');p.textContent=row.join(' ');details.append(p)}
+    const actions=document.createElement('div');actions.className='row';
+    const summaryText=document.createElement('p');summaryText.textContent=r.results.slice(0,6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
+    for(const [label,fn] of [['Export ↓',()=>exportRun(r)],['Delete',()=>{if(confirm('Delete this saved test run?')){const latest=read();localStorage.setItem(key,JSON.stringify(latest.filter(x=>x.date!==r.date)));list()}}]]){
+     const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);
+    }
+    article.append(name,img,summaryText,actions,details);$('saved').append(article);
+   });
+  }catch{$('saved').textContent='Browser storage unavailable.'}
+ }
+ $('history').onclick=()=>{history=!history;list();if(history)$('saved').scrollIntoView({block:'nearest'})};
+ $('save').onclick=()=>{
+  try{const data=read();localStorage.setItem(key,JSON.stringify([snapshot(),...data.filter(r=>r.date!==run.date)]));$('status').textContent='Run saved in this browser.';list()}
+  catch{$('status').textContent='Storage full or blocked. Export your run to keep a copy.'}
+ };
+}

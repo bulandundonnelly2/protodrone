@@ -103,6 +103,7 @@ export function softwarePreview(T,canvas,alpha){
       v[j+3]=srgb(color.r*diffuse+spec*.83+(mat.emissive?.r||0)*glow);
       v[j+4]=srgb(color.g*diffuse+spec*.91+(mat.emissive?.g||0)*glow);
       v[j+5]=srgb(color.b*diffuse*1.07+spec+(mat.emissive?.b||0)*glow);
+      if(mat.vertexColors&&g.attributes.color){const rgb=g.attributes.color;v[j+3]=srgb(rgb.getX(i));v[j+4]=srgb(rgb.getY(i));v[j+5]=srgb(rgb.getZ(i))}
     }
     const index=g.index?.array;
     for(let i=0;i<(index?.length??pos.count);i+=3){
