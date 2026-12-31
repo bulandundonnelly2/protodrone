@@ -1472,13 +1472,36 @@ function refreshCreativePreview(v){
  $('status').textContent=v.manualGear?v.application:v.frameOnly?'Frame preview · no reference features applied':applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
  render();refreshVisualLabel();
 }
+function tigerReference(value){
+ const name=String(value||'').replace(/[_-]+/g,' ');
+ return /\b(?:tigers?|panthera tigris)\b/i.test(name)&&!/\btiger (?:shark|fish|moth|beetle|lily|butterfly|salamander|snake|prawn|swallowtail)/i.test(name);
+}
+function stripeTrait(q){
+ return surfaceKind(q,q.designPlan)==='stripes'||/\b(?:striped?|stripes|striping|transverse banding)\b/i.test([q.quality,q.feature,q.description].join(' '));
+}
+function fixedStripeStudy(view,list,strength){
+ if(!strength||view.frameOnly)return false;
+ const selected=view.visuals.filter(stripeTrait);
+ const ref=biologicalReferences.get(view.qualities[0]?.referenceId||view.visuals[0]?.referenceId);
+ // Use a subject-level suggestion when analysis only returned shape cues.
+ // Never assign a surface link to a geometry trait, or undo a deselection.
+ if(!selected.length&&(![ref?.english,ref?.scientific,ref?.name,view.topic].some(tigerReference)||visualData.some((q,i)=>stripeTrait(q)&&!chosenVisual.has(i))))return false;
+ const keys=selected.map(lensId);
+ for(const p of list){
+  if(!/^(fuselage|wing-(left|right)|tail-(left|right))$/.test(p.fixedWingRole))continue;
+  p.finishAdaptations=[{kind:'stripes',keys,strength:strength/100}];
+  p.inspirationKeys=[...new Set([...p.inspirationKeys,...keys])];
+ }
+ return true;
+}
 function refreshFixedPreview(v){
- const strength=visualLevel(),list=v.component.at(strength),checked=inspectGenerated(list,'swept',hoverInput());
+ const strength=visualLevel(),list=v.component.at(strength);
+ const striped=fixedStripeStudy(v,list,strength),checked=inspectGenerated(list,'swept',hoverInput());
  const old=new Map(v.base.map(p=>[p.id,p])),changed=new Set(list.filter(p=>JSON.stringify(p.pts)!==JSON.stringify(old.get(p.id)?.pts)||JSON.stringify(p.morphology)!==JSON.stringify(old.get(p.id)?.morphology)).map(p=>p.id));
  const links=new Set(list.flatMap(p=>p.inspirationKeys||[]));
  v.physics={...checked,mode:links.size?'geometry':'study',difference:{changed:[...changed],added:[]}};proposed=list;
  const unmodelled=[...v.qualities,...v.visuals].filter(q=>!links.has(lensId(q))).map(q=>q.feature||q.quality);
- v.application=(strength&&v.component.explanation?v.component.explanation:links.size?'Reference traits applied.':'Base geometry.')+(unmodelled.length?' Not modelled: '+unmodelled.join('; ')+'.':'')+' Geometry screening only; aerodynamic and structural performance not validated.';
+ v.application=(strength&&v.component.explanation?v.component.explanation:links.size?'Reference traits applied.':'Base geometry.')+(striped?' Striped finish on the fuselage, wings and tail.':'')+(unmodelled.length?' Not modelled: '+unmodelled.join('; ')+'.':'')+' Geometry screening only; aerodynamic and structural performance not validated.';
  showConstraints(v.physics,'swept');
  const panel=$('physicsReview');panel.hidden=false;panel.toggleAttribute('data-blocked',!checked.ok);
  panel.replaceChildren(node('strong',checked.ok?'Geometry checks passed':'Review geometry'),node('span',checked.ok?v.application:checked.errors.join(' ')));
@@ -2743,6 +2766,7 @@ function slValid(p){
  return p&&['visual','functional','hybrid'].every(k=>skinPreviewModes.includes(p[k])&&p[k]!=='plain')&&[p.base,p.accent].every(c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c))&&['satin','matte','gloss','metallic','iridescent'].includes(p.finish)&&typeof p.observation==='string'&&typeof p.question==='string';
 }
 const slNature={
+ tiger:{label:'Tiger stripes',base:'#e5a050',accent:'#33231d',functional:'ripples',hybrid:'stripes',finish:'satin',question:'How does the spacing of the stripes affect the visibility of the wing edges?'},
  scales:{label:'Fish scales',base:'#103649',accent:'#83efe0',functional:'ripples',hybrid:'reptile',finish:'satin',question:'Does the reflected light change when the rows run across the surface instead of along it?'},
  feathers:{label:'Bird feathers',base:'#342937',accent:'#f3ce93',functional:'owl',hybrid:'stripes',finish:'matte',question:'How does the direction of the feather ribs change the visibility of the edges?'},
  leopard:{label:'Leopard spots',base:'#ecb863',accent:'#24161a',functional:'spots',hybrid:'dots',finish:'matte',question:'How does the spacing of the spots affect the visibility of panel seams?'},
@@ -2755,6 +2779,7 @@ function slMatch(){
  for(const raw of names){
   if(typeof raw!=='string')continue;
   const name=raw.toLowerCase().replace(/[_-]+/g,' ');
+  if(tigerReference(name))return 'tiger';
   if(/\b(leopard sharks?|leopard fish|leopard trout)\b/.test(name))return 'scales';
   if(/\b(leopards?|panthera pardus|panthera uncia|jaguars?|cheetahs?)\b/.test(name))return 'leopard';
   if(/\b(birds?|seabirds?|songbirds?|kingfishers?|owls?|eagles?|falcons?|kestrels?|macaws?|hawks?|swifts?|gulls?|seagulls?|albatross(?:es)?|hummingbirds?|swallows?|pigeons?|doves?|ducks?|geese|goose|swans?|peacocks?|parrots?|herons?|cranes?|ravens?|crows?|penguins?|puffins?|vultures?|sparrows?|woodpeckers?|ospreys?|feathers?|avian|plumage)\b/.test(name))return 'feathers';
@@ -2767,6 +2792,7 @@ function slTiles(){
  const el=$('slTiles'),match=slMatch();
  if(!el.childElementCount){
   for(const [key,p] of Object.entries(slNature)){
+   if(key==='tiger')continue; // Tiger uses the existing Animal collection swatch.
    const b=node('button'),c=node('canvas');b.type='button';b.dataset.motif=key;
    c.width=184;c.height=100;const ctx=c.getContext('2d');ctx.scale(.36,.36);
    paintSkinPattern(ctx,key,p.base,p.accent,.97,1.52,0);
