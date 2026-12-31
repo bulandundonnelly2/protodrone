@@ -49,18 +49,20 @@ export function fixedWingPreview(input,traits,key,id){
   const selected=traits.map(q=>({operation:fixedOperation(q),key:key(q)})).filter(r=>r.operation);
   // Independent channels: many selected traits must not dilute every individual change.
   const by=op=>selected.filter(r=>r.operation===op).map(r=>r.key);
-  // Manual planforms are design choices. Their geometry belongs to the
-  // baseline too, so the reference slider isolates the biological changes.
-  const manual=['manta','sickle','gull','kite'].includes(input?.planform)?input.planform:'';
+  // Older studies have no model decision. Prefer the selected outline trait.
+  const labels={manta:'Broad rounded wings',sickle:'Crescent wings',gull:'Long arched wings',kite:'Angular wings'};
+  const family={round:'manta',broad:'manta',sweep:'sickle',body:'sickle',slender:'gull',facet:'kite',taper:'kite'};
+  const study=input?.wingStudy;
+  const model=typeof study?.form==='string'&&Object.hasOwn(labels,study.form);
+  const form=model?study.form:selected.map(r=>family[r.operation]).find(Boolean);
+  const reason=model&&typeof study.reason==='string'?study.reason.trim().slice(0,220):'';
+  const explanation=form?labels[form]+(reason?' · '+reason:' selected from the reference geometry.'):'';
   function build(amount){
     const t=clamp(finite(amount,0),0,100)/100;
     const f=op=>by(op).length?t:0;
     const stream=f('body'),round=f('round'),facet=f('facet'),slender=f('slender'),broad=f('broad'),swept=f('sweep'),tapered=f('taper'),tailStyle=f('tail');
-    const shape=(name,weight)=>manual?(manual===name?1:.32*weight):weight;
-    const manta=shape('manta',Math.max(round,broad));
-    const sickle=shape('sickle',Math.max(swept,stream*.82));
-    const gull=shape('gull',slender);
-    const kite=shape('kite',Math.max(facet,tapered));
+    const manta=form==='manta'?t:0, sickle=form==='sickle'?t:0;
+    const gull=form==='gull'?t:0, kite=form==='kite'?t:0;
     const refs={
       body:[...by('body'),...by('round'),...by('facet')],
       wing:[...by('slender'),...by('broad'),...by('sweep'),...by('taper'),...by('body'),...by('facet'),...by('round')],
@@ -134,7 +136,7 @@ export function fixedWingPreview(input,traits,key,id){
     return arr;
   }
   const baseline=build(0);
-  return {baseline,at:build};
+  return {baseline,at:build,form,explanation};
 }
 function selfIntersects(q){
  const sign=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);

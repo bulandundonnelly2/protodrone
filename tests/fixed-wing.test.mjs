@@ -102,12 +102,13 @@ test('honeycomb rim and cells drive distinct linked outlines, including the tail
  }
  assert.notDeepEqual(caps.at(100)[1].pts,cells.at(100)[1].pts);
 });
-test('planform alternatives remain distinct and symmetric with fixed motor interfaces',()=>{
+test('AI-selected silhouettes remain distinct and symmetric with fixed motor interfaces',()=>{
  for(const settings of [{},{span:440,length:360,chord:170,sweep:24,taper:85,tail:255},{span:720,length:440,chord:100,sweep:0,taper:35,tail:150}]){
   const outlines=new Set();
-  for(const planform of ['auto','manta','sickle','gull','kite']){
-   const m=preview({...settings,planform},[trait('rim','fuselage','Capped convex rim'),trait('cells','internal','Hexagonal tessellation')]);
-   outlines.add(JSON.stringify(m.baseline[1].pts));
+  for(const planform of ['manta','sickle','gull','kite']){
+   const m=preview({...settings,wingStudy:{form:planform}},[trait('rim','fuselage','Capped convex rim'),trait('cells','internal','Hexagonal tessellation')]);
+   outlines.add(JSON.stringify(m.at(100)[1].pts));
+   assert.deepEqual(m.baseline,preview(settings).baseline);
    for(const amount of [0,50,100]){
     const paths=m.at(amount),r=inspectFixedWing(paths);
     assert(r.ok,planform+' '+r.errors.join(' '));
@@ -121,6 +122,16 @@ test('planform alternatives remain distinct and symmetric with fixed motor inter
     }
    }
   }
-  assert.equal(outlines.size,5);
+  assert.equal(outlines.size,4);
  }
+});
+
+test('AI decision overrides legacy settings and falls back to traits for older studies',()=>{
+ const traits=[trait('rim','fuselage','Capped convex rim')];
+ const m=preview({planform:'gull',wingStudy:{form:'kite',reason:'Polygonal cells suggest angular edges.'}},traits);
+ assert.equal(m.form,'kite');
+ assert.match(m.explanation,/Polygonal cells/);
+ assert.equal(preview({planform:'gull'},traits).form,'manta');
+ assert.equal(preview({wingStudy:{form:'unknown'}},traits).form,'manta');
+ assert.deepEqual(preview({planform:'gull'}).at(100),preview().baseline);
 });

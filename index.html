@@ -180,11 +180,6 @@
 #tourPanel button:focus-visible{outline:2px solid white;outline-offset:2px}
 @media print{#studioTourToggle,#studioTour{display:none!important}}
 
-#wingChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#wingChoices button{display:grid;justify-items:center;padding:7px 2px;font-size:12px}
-#wingChoices button:first-child{grid-column:1/-1}
-#wingChoices button[aria-pressed=true]{color:var(--lime);background:#203625;border-color:var(--lime)}
-#wingChoices svg{height:55px;width:100%;max-width:126px;pointer-events:none}
 #bankPanel{margin:14px 0;padding:12px;border:1px solid #496744;background:#13221e}
 #bankPanel summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #bankPanel summary span{font-size:10px;color:#a8c9a6}
@@ -335,10 +330,6 @@
 </div><label><input type="checkbox" id="qGuard"> Perimeter guards</label>
 <p class="muted">Electronics bay 40 × 46 × 10 mm. Blue outlines show reserved space. Confirm actual fit before fabrication.</p>
 </details></div><div id="fixedConfiguration" hidden>
-<p class="eyebrow">Wing shape</p>
-<select id="fwPlan" hidden aria-label="Wing shape"><option value="auto">Follow reference</option><option value="manta">Manta</option><option value="sickle">Crescent</option><option value="gull">Gull</option><option value="kite">Kite</option></select>
-<div id="wingChoices" role="group" aria-label="Wing shape"></div>
-<p id="wingAdvice" class="muted">Choose a shape or let the reference guide the wings. Switch shapes during preview to compare.</p>
 <p class="muted">Conventional layout with an aft tail and single rear propulsion unit. Nominal concept dimensions; not a fabrication specification.</p>
 <div class="quadInputs">
 <label>Wingspan (mm)<input id="fwSpan" type="number" min="440" max="720" value="620"></label>
@@ -917,48 +908,7 @@ function openBankPreview(q){
 function resetQualities(){discoveryRun?.abort();discoveryRun=null;$('applicationStatus').textContent='';qualityData=[];chosenQuality.clear();visualData=[];chosenVisual.clear();referenceTopic='';referenceId='';$('visualQualityList').textContent='Analyse a photograph to discover its visual character.';$('qualityList').replaceChildren();$('sketchReason').classList.add('hidden');syncQualityButtons()}
 function currentConfiguration(){return $('aircraftType').value==='swept'?'swept':'multirotor'}
 const fixedFields=['fwSpan','fwChord','fwTaper','fwSweep','fwLength','fwTail'];
-function fixedInputs(){const [span,chord,taper,sweep,length,tail]=fixedFields.map(k=>$(k).value);return {span,chord,taper,sweep,length,tail,planform:$('fwPlan').value}}
-function refreshWingChoices(){
- const v=visualPreview?.fixed?visualPreview:null;
- const settings=fixedInputs(),traits=v?[...v.qualities,...v.visuals]:[];
- const level=v?visualLevel():0;
- const grid=$('wingChoices');
- const signature=JSON.stringify([settings,level,traits.map(fixedOperation),!!v,generationRun!==null]);
- if(grid.dataset.signature===signature)return;
- grid.dataset.signature=signature;
- for(const option of $('fwPlan').options){
-  const planform=option.value;
-  let button=grid.querySelector('[data-plan="'+planform+'"]');
-  if(!button){
-   button=node('button',option.textContent);button.type='button';button.dataset.plan=planform;
-   button.onclick=()=>{
-    $('fwPlan').value=planform;
-    if(visualPreview?.fixed){
-     const draft=visualPreview,ids=draft.base.map(p=>p.id);
-     draft.component=fixedWingPreview(fixedInputs(),[...draft.qualities,...draft.visuals],lensId,()=>ids.shift());
-     draft.scaffold=draft.base=draft.component.baseline;
-     $('adaptationComparison').value='adapted';refreshVisualPreview();
-    }else{
-     refreshWingChoices();
-     $('wingAdvice').textContent=option.textContent+' selected. Generate a sketch to see this shape on the canvas.';
-    }
-   };
-   grid.append(button);
-  }
-  button.disabled=generationRun!==null;
-  button.setAttribute('aria-pressed',String(settings.planform===planform));
-  if(planform==='auto')continue;
-  let n=0;
-  const paths=fixedWingPreview({...settings,planform},traits,lensId,()=>++n).at(level);
-  const icon=document.createElementNS(NS,'svg');icon.setAttribute('viewBox','48 110 804 510');icon.setAttribute('aria-hidden','true');
-  for(const p of paths.filter(p=>p.kind==='line')){
-   const poly=document.createElementNS(NS,'polygon');
-   poly.setAttribute('points',p.pts.map(q=>q.x+','+q.y).join(' '));poly.setAttribute('fill','currentColor');icon.append(poly);
-  }
-  button.querySelector('svg')?.remove();button.prepend(icon);
- }
- $('wingAdvice').textContent=v?'Select another shape to compare it on the canvas before accepting.':'Choose a shape or let the reference guide the wings. Switch shapes during preview to compare.';
-}
+function fixedInputs(){const [span,chord,taper,sweep,length,tail]=fixedFields.map(k=>$(k).value);return {span,chord,taper,sweep,length,tail}}
 function fixedMode(){return currentConfiguration()==='swept'}
 $('aircraftType').onchange=()=>{
  seq++;clearAI();const selected=new Set([...chosenQuality].filter(i=>qualityData[i]).map(i=>lensId({...qualityData[i],source:referenceTopic,referenceId})));if(qualityData.length){showQualities(qualityData);chosenQuality=new Set(qualityData.map((q,i)=>supportsFunctional(q)&&selected.has(lensId({...q,source:referenceTopic,referenceId}))?i:-1).filter(i=>i>=0));[...$('qualityList').querySelectorAll('input[type=checkbox]')].forEach((b,i)=>b.checked=chosenQuality.has(i))}
@@ -987,7 +937,6 @@ function quadSettings(){
  return {architecture:frameSelection(),landing:$('qLanding').value,diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight,guard:$('qGuard').checked};
 }
 function syncConfiguration(){frameSelection();const fixed=fixedMode();
- if(fixed)refreshWingChoices();
  $('quadConfiguration').hidden=fixed;$('fixedConfiguration').hidden=!fixed;
  $('aircraftType').disabled=generationRun!==null||analysisRun!==null;
  $('frameArchitecture').value=fixed?'swept':$('qFrame').value;$('frameArchitecture').disabled=$('aircraftType').disabled;
@@ -1119,7 +1068,7 @@ $('findApplication').onclick=async()=>{
 function showQualities(data){$('applicationStatus').textContent='';data=assessTraits(data,referenceTopic||query.value);qualityData=data;chosenQuality.clear();let root=$('qualityList');root.replaceChildren();root.dataset.expanded='yes';$('primaryOpportunity').replaceChildren();$('primaryOpportunity').dataset.ids='';$('visualChoices').open=false;for(let [i,q] of data.entries()){if(q.discovery){root.append(discoveryCard(q,i));continue}let card=node('div');card.className='quality-card';let lab=node('label'),check=node('input');check.type='checkbox';check.disabled=q.relevance.classification==='unsuitable';lab.append(check,node('strong',q.feature||q.quality));const operation=fixedMode()?fixedOperation(q):'',mapped=fixedMode()?(operation?{chain:[null,null,null,fixedOperationName[operation]]}:null):[...translations([{...q,source:referenceTopic}],lensId).values()][0];if(!mapped){check.disabled=true;card.hidden=true;card.dataset.unsupported='yes'}const modelState=mapped?'geometry':'study';const availability=node('p',q.relevance.classification==='unsuitable'?'UNSUITABLE':modelState==='geometry'?'GEOMETRY · '+mapped.chain[3].toUpperCase():'CREATIVE / RESEARCH OPPORTUNITY');availability.style.color=modelState==='geometry'?'#c6f184':'#91afa3';availability.style.fontSize='10px';const badge=node('span','SUGGESTED START');badge.className='firstHint';badge.hidden=true;card.append(badge,lab,availability,node('p',({strong:'Strong candidate',exploratory:'Exploratory candidate',unsuitable:'Unsuitable'}[q.relevance.classification])+' · '+q.relevance.component),node('p',q.relevance.benefit));const notes=node('details');notes.append(node('summary','Mechanism, evidence and validation'));for(let [k,v] of [['Observation',q.feature],['Biological mechanism',q.relevance.mechanism],['Conceptual translation',q.relevance.application],['Potential benefit',q.relevance.benefit],[fixedMode()?'Fixed-wing':'Quadcopter',mapped?'Component geometry available':'Check applicability in the sketch'],['Trade-offs',q.relevance.tradeoffs],['Evidence',q.relevance.evidence],['Validation',q.relevance.validation],['Alternative',q.relevance.alternative]]){let p=node('p');p.append(node('b',k+': '),document.createTextNode(v||''));if(k==='Conceptual translation'){p.textContent=v||q.feature;card.append(p)}else notes.append(p)}if(q.relevance.sourceUrl){const link=node('a',q.relevance.sourceTitle+' ↗');link.href=q.relevance.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';notes.append(link)}card.append(notes);check.onchange=()=>{if(check.checked)chosenQuality.add(i);else chosenQuality.delete(i);seq++;clearAI();syncQualityButtons();$('sketchReason').classList.add('hidden')};root.append(card)}}
 $('analyseRef').onclick=async()=>{if(analysisRun!==null)return;const run=++seq;clearAI();resetQualities();setAnalysing(run);const signal=referenceController.signal;syncProcess();out.classList.remove('hidden');out.textContent='Discovering engineering opportunities…';try{let url=chosen?.url||refURL,topic=chosen?.name||$('file').files[0]?.name||$('refName').textContent||query.value.trim();if(!url)throw Error('Generate, select or upload a reference image first.');const provenance=chosen?{name:chosen.name,sourceUrl:chosen.sourceUrl,license:chosen.license,artist:chosen.artist}:{name:topic,license:'User-supplied photograph'};let image;try{image=await encodePhoto(url)}catch{throw Error('Could not read this photograph. Download it from its source and upload it, or choose another.')}if(run!==seq)return;out.textContent='Reference loaded · exploring how it could improve drone design…';let j=await ai({mode:'qualities',topic,image,objective:inquiryObjective(),direction:{form:currentConfiguration()},source:chosen?.license?.startsWith('AI-generated reference')?'gemini-reference':'reference-photo'},signal,()=>{
  if(run===seq)out.textContent='Analysis interrupted. Retrying once with the same reference…';
-});if(run!==seq)return;if(!bambooSubject(topic)&&!bambooSubject(j.subjectEnglish)&&!(j.qualities||[]).length&&!(j.visualQualities||[]).length){resetQualities();out.textContent='No usable design attributes found. Please try another source of inspiration.';return;}referenceTopic=bambooSubject(j.subjectEnglish)?j.subjectEnglish:topic;referenceId='reference-'+run;biologicalReferences.set(referenceId,{...provenance,image,english:j.subjectEnglish||'',original:j.subjectOriginal||'',scientific:j.subjectScientific||''});out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);const first=suggestedPrinciple(qualityData,inquiryObjective());if(first>=0){chosenQuality.add(first);const check=$('qualityList').querySelectorAll('input[type=checkbox]')[first];if(check)check.checked=true;}$('visualInfluence').value=String(interpretationStrengths.Balanced);$('adaptationPreset').value='Balanced';$('adaptationComparison').value='difference';showVisual(j.visualQualities||[]);syncDNA();if(!qualityData.length&&!visualData.length){out.textContent='No usable design attributes found. Please try another source of inspiration.'}else{out.classList.add('hidden')}}catch(e){if(run===seq){resetQualities();const message=e.code==='timeout'?'Reference analysis timed out.':e.message;
+});if(run!==seq)return;if(!bambooSubject(topic)&&!bambooSubject(j.subjectEnglish)&&!(j.qualities||[]).length&&!(j.visualQualities||[]).length){resetQualities();out.textContent='No usable design attributes found. Please try another source of inspiration.';return;}referenceTopic=bambooSubject(j.subjectEnglish)?j.subjectEnglish:topic;referenceId='reference-'+run;biologicalReferences.set(referenceId,{...provenance,image,wingStudy:j.wingStudy,english:j.subjectEnglish||'',original:j.subjectOriginal||'',scientific:j.subjectScientific||''});out.textContent=j.observation||'Select relevant qualities below.';showQualities(j.qualities||[]);const first=suggestedPrinciple(qualityData,inquiryObjective());if(first>=0){chosenQuality.add(first);const check=$('qualityList').querySelectorAll('input[type=checkbox]')[first];if(check)check.checked=true;}$('visualInfluence').value=String(interpretationStrengths.Balanced);$('adaptationPreset').value='Balanced';$('adaptationComparison').value='difference';showVisual(j.visualQualities||[]);syncDNA();if(!qualityData.length&&!visualData.length){out.textContent='No usable design attributes found. Please try another source of inspiration.'}else{out.classList.add('hidden')}}catch(e){if(run===seq){resetQualities();const message=e.code==='timeout'?'Reference analysis timed out.':e.message;
 out.textContent=message+' Your reference is still available.'+(e.code==='quota'||e.code==='offline'?'':' Click Discover creative potential to retry.');}}finally{if(analysisRun===run){setAnalysing(null);syncProcess()}}};
 
 function droneScaffold(type){
@@ -1464,17 +1413,16 @@ function refreshCreativePreview(v){
  render();refreshVisualLabel();
 }
 function refreshFixedPreview(v){
- refreshWingChoices();
  const strength=visualLevel(),list=v.component.at(strength),checked=inspectGenerated(list,'swept',hoverInput());
  const old=new Map(v.base.map(p=>[p.id,p])),changed=new Set(list.filter(p=>JSON.stringify(p.pts)!==JSON.stringify(old.get(p.id)?.pts)||JSON.stringify(p.morphology)!==JSON.stringify(old.get(p.id)?.morphology)).map(p=>p.id));
  const links=new Set(list.flatMap(p=>p.inspirationKeys||[]));
  v.physics={...checked,mode:links.size?'geometry':'study',difference:{changed:[...changed],added:[]}};proposed=list;
  const unmodelled=[...v.qualities,...v.visuals].filter(q=>!links.has(lensId(q))).map(q=>q.feature||q.quality);
- v.application=$('fwPlan').selectedOptions[0].textContent+' · '+(links.size?'Reference traits applied.':'Base geometry.')+(unmodelled.length?' Not modelled: '+unmodelled.join('; ')+'.':'')+' Geometry screening only; aerodynamic and structural performance not validated.';
+ v.application=(strength&&v.component.explanation?v.component.explanation:links.size?'Reference traits applied.':'Base geometry.')+(unmodelled.length?' Not modelled: '+unmodelled.join('; ')+'.':'')+' Geometry screening only; aerodynamic and structural performance not validated.';
  showConstraints(v.physics,'swept');
  const panel=$('physicsReview');panel.hidden=false;panel.toggleAttribute('data-blocked',!checked.ok);
  panel.replaceChildren(node('strong',checked.ok?'Geometry checks passed':'Review geometry'),node('span',checked.ok?v.application:checked.errors.join(' ')));
- $('adaptationPreviewControls').hidden=!links.size&&!v.qualities.length&&!v.visuals.some(fixedOperation);
+ $('adaptationPreviewControls').hidden=!v.component.explanation&&!links.size&&!v.qualities.length&&!v.visuals.some(fixedOperation);
  $('compareFrames').hidden=true;$('partChoices').hidden=true;
  $('aiGhost').classList.remove('reveal-preview');$('aiGhost').replaceChildren();
  const comparison=$('adaptationComparison').value;
@@ -1622,7 +1570,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
   if(![...fixedFields,'fwMass','fwCG'].every(k=>$(k).reportValidity()))return;
   const describeFixed=q=>{const application=fixedApplication[fixedOperation(q)];return application?{...q,translation:application,...(q.relevance?{relevance:{...q.relevance,application}}:{})}:q};
   const q=selectedQualities().map(describeFixed),visuals=selectedVisual().map(describeFixed);if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();
-  const component=fixedWingPreview(fixedInputs(),[...q,...visuals],lensId,id);
+  const component=fixedWingPreview({...fixedInputs(),wingStudy:biologicalReferences.get(referenceId)?.wingStudy},[...q,...visuals],lensId,id);
   visualPreview={fixed:true,creative:false,frameOnly:!q.length&&!visuals.length,component,base:component.baseline,scaffold:component.baseline,qualities:q,visuals,topic:referenceTopic,form:'swept',purpose:currentPurpose(),direction:direction()};
   $('adaptationComparison').value='adapted';refreshVisualPreview();return;
  }
@@ -3453,7 +3401,7 @@ $('coherenceMode').onchange=()=>{clearCoherence('Review intention changed. Run a
 $('coherenceShow').onchange=drawCoherence;$('coherencePanel').addEventListener('toggle',drawCoherence);
 // Portable, versioned project files. No account, upload or remote storage is needed.
 const projectFormat='ProtoDrone Project',projectVersion=1,projectMaxBytes=64*1024*1024;
-const projectFields=['aircraftType','fwPlan',...fixedFields,'fwMass','fwCG',...hoverFields,'ambition','designPurpose','protectArchitecture','functionalShow','coherenceMode','coherenceShow','visualInfluence','organic','detail','freedom',...quadFields,'skinColour','skinAccent','skinFinish','skinPattern','skinFamily','skinRotation','skinStrength','skinScale','evoProtectParts','evoStrength','lensHighlight','partSize','partAngle','partMirror','assist','smooth','sym','weight','snap','showGuides','showGrid','opacity','surfaceRefine'];
+const projectFields=['aircraftType',...fixedFields,'fwMass','fwCG',...hoverFields,'ambition','designPurpose','protectArchitecture','functionalShow','coherenceMode','coherenceShow','visualInfluence','organic','detail','freedom',...quadFields,'skinColour','skinAccent','skinFinish','skinPattern','skinFamily','skinRotation','skinStrength','skinScale','evoProtectParts','evoStrength','lensHighlight','partSize','partAngle','partMirror','assist','smooth','sym','weight','snap','showGuides','showGrid','opacity','surfaceRefine'];
 const projectDisclosures=['bankPanel','designDNA','technologyLens','functionalLens','coherencePanel','designEvolution'];
 let projectBusy=false;
 function projectMessage(message){$('projectStatus').textContent=message}
@@ -3537,7 +3485,7 @@ async function saveProjectFile(){
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(p.title.replace(/[^a-zA-Z0-9 _-]/g,'').trim().replace(/\s+/g,'-')||'untitled-study')+'.protodrone';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);projectMessage('Project file created · '+(blob.size/1024/1024).toFixed(2)+' MB. Keep the file to reopen your design.');
  }catch(e){projectMessage('Save failed: '+e.message)}finally{projectSetBusy(false)}
 }
-function restoreProjectSettings(settings){$('fwPlan').value='auto';$('aircraftType').value='multirotor';$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';for(const key of [...hoverFields,'fwMass','fwCG'])$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
+function restoreProjectSettings(settings){$('aircraftType').value='multirotor';$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';for(const key of [...hoverFields,'fwMass','fwCG'])$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
  updateAmbition();
  for(const k of ['organic','detail','freedom'])$(k+'Val').textContent=$(k).value+'%';for(const [k,suffix] of [['smooth','%'],['weight',' px'],['opacity','%']])$(k+'Val').textContent=$(k).value+suffix;
  $('trace').setAttribute('opacity',+$('opacity').value/100);$('showGuides').onchange();$('showGrid').onchange();updateAssist();$('evoStrengthValue').textContent=$('evoStrength').value+'%';$('surfaceRefineValue').textContent=$('surfaceRefine').value+'%';surfaceRefinement=+$('surfaceRefine').value/100;refreshVisualLabel()
