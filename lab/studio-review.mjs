@@ -44,7 +44,7 @@ export function modelledTrait(t,paths){
 }
 
 // IndexedDB keeps the source photograph with the trait across project changes.
-async function vaultStore(entry){
+export async function vaultStore(entry){
  const db=await new Promise((resolve,reject)=>{
   const req=indexedDB.open('protodrone-traits',1);
   req.onupgradeneeded=()=>req.result.createObjectStore('traits',{keyPath:'id'});
@@ -66,7 +66,7 @@ function vaultUI(library,study){
  const undo=btn('Undo','Undo last trait change',()=>edit(null,'undo'));undo.hidden=!study.traitVault.undo;
  const dialog=make('dialog','','vtDialog');dialog.setAttribute('aria-label','Trait vault');
  const close=btn('Close','Close trait vault',()=>dialog.close());
- const intro=make('p','Saved in this browser. Choose a trait to add to the current design.');
+ const intro=make('p','Saved in this browser’s Adaptation bank. Choose a trait to add to the current design.');
  const list=make('div','','vtList'),message=make('p','');message.setAttribute('role','status');
  dialog.append(close,make('h2','Trait vault'),intro,list,message);library.append(dialog);
  head.insertBefore(open,head.lastElementChild);head.insertBefore(undo,head.lastElementChild);head.after(status);
@@ -109,7 +109,7 @@ function vaultUI(library,study){
   }
   for(const b of library.querySelectorAll('[data-vault-save]')){
    const saved=entries.some(e=>e.id===b.dataset.vaultSave);b.textContent=saved?'✓':'+';
-   b.title=saved?'Saved in trait vault':'Save to trait vault';
+   b.title=saved?'Saved in trait vault':'Save to Adaptation bank';
   }
  }
  async function read(){try{entries=await vaultStore();render()}catch{message.textContent='Browser storage is unavailable. Enable site storage to use the vault.'}}
@@ -125,9 +125,9 @@ function vaultUI(library,study){
  return (card,t)=>{
   const wrap=make('div','','vtCard'),controls=make('div','','vtActions');
   const entry=current(t);
-  const plus=btn('+','Save '+title(t)+' to trait vault',async()=>{
+  const plus=btn('+','Save '+title(t)+' to Adaptation bank',async()=>{
    if(!entry)return;
-   try{entries=await vaultStore(entry);render();status.textContent='Saved '+title(t)+' to this browser’s trait vault.'}
+   try{entries=await vaultStore(entry);window.dispatchEvent(new CustomEvent('traits-saved',{detail:entries}));render();status.textContent='Saved '+title(t)+' to the Adaptation bank in this browser.'}
    catch{status.textContent='Unable to save. Check available browser storage.'}
   });
   if(entry)plus.dataset.vaultSave=entry.id;else plus.disabled=true;
