@@ -2639,12 +2639,13 @@ function paintSkinPattern(g,mode,base,accent,alpha,scale,rotation){
   const mixTone=t=>'#'+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*(1-t)+parseInt(accent.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
   const step=mode==='scales'?.50:mode==='feathers'?.87:.94;
   g.scale(k,k);g.lineCap='round';g.lineJoin='round';
-  for(let row=Math.floor(lo/k/step)-2;row<hi/k/step+2;row++)for(let col=Math.floor(lo/k)-2;col<hi/k+2;col++){
+  // Draw lower rows first so the curved edges and feather tips overlap the next row.
+  for(let row=Math.ceil(hi/k/step)+2;row>=Math.floor(lo/k/step)-2;row--)for(let col=Math.floor(lo/k)-2;col<hi/k+2;col++){
    const r=rand(col,row),j=rand(row+18,col-12);
    g.save();g.translate(col+(row&1)*.5,row*step);
    if(mode==='scales'){
-    g.beginPath();g.moveTo(-.51,-.5);g.lineTo(.51,-.5);g.bezierCurveTo(.56,.04,.25,.37,0,.43);g.bezierCurveTo(-.25,.37,-.56,.04,-.51,-.5);
-    const grad=g.createLinearGradient(0,-.24,0,.44);grad.addColorStop(0,mixTone(.08+r*.16));grad.addColorStop(.77,mixTone(.47+r*.15));grad.addColorStop(1,accent);
+    g.beginPath();g.moveTo(-.51,-.61);g.lineTo(.51,-.61);g.bezierCurveTo(.56,.04,.25,.37,0,.43);g.bezierCurveTo(-.25,.37,-.56,.04,-.51,-.5);
+    const grad=g.createLinearGradient(0,-.18,0,.44);grad.addColorStop(0,mixTone(.08+r*.16));grad.addColorStop(.77,mixTone(.47+r*.15));grad.addColorStop(1,accent);
     g.fillStyle=grad;g.fill();g.lineWidth=.043;g.strokeStyle=base;g.stroke();
     g.globalAlpha=alpha*.65;g.strokeStyle=accent;g.lineWidth=.022;g.beginPath();g.moveTo(-.29,.015);g.quadraticCurveTo(0,.4,.29,.015);g.stroke();
    }else if(mode==='feathers'){
@@ -2756,7 +2757,7 @@ function slMatch(){
   const name=raw.toLowerCase().replace(/[_-]+/g,' ');
   if(/\b(leopard sharks?|leopard fish|leopard trout)\b/.test(name))return 'scales';
   if(/\b(leopards?|panthera pardus|panthera uncia|jaguars?|cheetahs?)\b/.test(name))return 'leopard';
-  if(/\b(birds?|seabirds?|songbirds?|kingfishers?|owls?|eagles?|falcons?|hawks?|swifts?|gulls?|seagulls?|albatross(?:es)?|hummingbirds?|swallows?|pigeons?|doves?|ducks?|geese|goose|swans?|peacocks?|parrots?|herons?|cranes?|ravens?|crows?|penguins?|puffins?|vultures?|sparrows?|woodpeckers?|ospreys?|feathers?|avian|plumage)\b/.test(name))return 'feathers';
+  if(/\b(birds?|seabirds?|songbirds?|kingfishers?|owls?|eagles?|falcons?|kestrels?|macaws?|hawks?|swifts?|gulls?|seagulls?|albatross(?:es)?|hummingbirds?|swallows?|pigeons?|doves?|ducks?|geese|goose|swans?|peacocks?|parrots?|herons?|cranes?|ravens?|crows?|penguins?|puffins?|vultures?|sparrows?|woodpeckers?|ospreys?|feathers?|avian|plumage)\b/.test(name))return 'feathers';
   if(/\b((?!jelly|star|cuttle|shell|cray)[a-z]*fish(?:es)?|koi|carp|salmon|tuna|trout|sardines?|perch|cod|mackerel|sharks?|bass|arowana|tilapia|snapper|grouper|betta|gupp(?:y|ies)|piranhas?|barracuda|marlin|sturgeon)\b/.test(name))return 'scales';
   if(/\b(stones?|rocks?|pebbles?|rocky|granite|marble|slate|basalt|sandstone|limestone|quartz|boulders?|shale|cobblestones?|obsidian|gneiss)\b/.test(name))return 'stone';
  }
