@@ -10,7 +10,7 @@ const styles=`
 #testPanel header,#testPanel .tl-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #testPanel header{position:static;height:auto;padding:0 0 14px;background:none}
 #testPanel h2,#testPanel h3,#testPanel p{margin:0}
-#testPanel h3,#testPanel summary{font-size:14px;color:#c3f686;padding:10px 0}
+#testPanel .tl-disclaimer{color:#ffdb9e;background:#352b1c;border:1px solid #ac803e;border-radius:8px;padding:10px 12px;margin:0 0 12px}#testPanel h3,#testPanel summary{font-size:14px;color:#c3f686;padding:10px 0}
 #testPanel p,#testPanel small{font-size:13px;line-height:1.45;color:#aec4bc}
 #testPanel .tl-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(335px,1fr);gap:20px}
 #testPanel .tl-screen{background:linear-gradient(#20312f55 1px,transparent 1px),linear-gradient(90deg,#20312f55 1px,transparent 1px),#071412;background-size:24px 24px;border:1px solid #263e39;border-radius:9px;padding:10px}
@@ -29,6 +29,7 @@ const styles=`
 `;
 const template=`
 <header><h2 id="tlHeading">06 / DESIGN CHECKS</h2><button id="tlClose">Back to design ×</button></header>
+<p class="tl-disclaimer"><b>ASSUMED &amp; NOT VERIFIED</b> · Geometry checks and calculations use concept geometry and assumed or supplied inputs. They are not physical tests, flight validation or safety approval.</p>
 <p id="tlMessage" role="status"></p>
 <div class="tl-grid" id="tlGrid">
 <section>
@@ -250,7 +251,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    if(current!==ticket)return;
    if(JSON.stringify(getPaths())!==JSON.stringify(paths))throw Error('Your design changed. Reopen Test Lab to refresh both models.');
    cases=samples;$('Grid').hidden=false;$('Grid').style.display='';
-   $('Message').textContent='Calculated from geometry and assumed or supplied inputs. Changes carry into the flight lab for this session.';render();
+   $('Message').textContent='Estimated from geometry and assumed or supplied inputs; not verified. Changes carry into the flight lab for this session.';render();
   }catch(e){if(current===ticket)$('Message').textContent=e.message}
  };
 }
