@@ -3,6 +3,7 @@ import {estimate} from './flight-model.mjs';
 import {makeView} from './flight-view.mjs';
 
 const key='protodrone.flight.v1',fmt=v=>v==null?'Unavailable':Number(v.toPrecision(4)).toLocaleString('en-GB',{maximumSignificantDigits:4});
+const accuracy='Results are estimates based on assumed conditions. They have not been verified by physical testing. Use them to compare designs. Actual performance may differ.';
 const scope='Concept estimates only. Flow, gust motion and heat maps are illustrative. No CFD, structural stress solver, flight controller or flight safety validation.';
 const hints=['Airflow illustration · nose to tail','Blue to red · low to high wind exposure','Blue to red · tip to root bending trend','Side gust · illustrative force angle','Accelerated discharge · usable energy','Load ramp · ideal thrust or lift limit'];
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -13,15 +14,15 @@ function budgetRows(b){
  ['Drive reference',b.drive||'Assumed or entered',''],['Pack reference',b.pack?'Tattu 4S 100C 3000 mAh 14.8 V':'Assumed or entered',''],...b.sources.map(url=>['Manufacturer',url,''])];
 }
 function rows(r){
- return [['Design',r.title,''],['Recorded',r.date,''],['Aircraft',r.g.fixed?'Fixed wing':'Quadcopter',''],
+ return [['Accuracy',accuracy,''],['Design',r.title,''],['Recorded',r.date,''],['Aircraft',r.g.fixed?'Fixed wing':'Quadcopter',''],
  ['Span',r.g.span,'m'],['Front projection',r.g.front,'m²'],['Side projection',r.g.side,'m²'],
  ...r.fields.map(([id,label,unit])=>[label+(r.origins?' · '+r.origins[id]:''),r.inputs[id]??'Unverified',unit]),
  ...(r.budget?budgetRows(r.budget):[]),
- ...r.results.map(([label,v,u])=>[label+' · '+(v==null?'Unavailable':label==='Endurance'&&r.ok===null?'Conditional':'Calculated'),v??'Unavailable',u]),
+ ...r.results.map(([label,v,u])=>[label+' · '+(v==null?'Unavailable':label==='Endurance'&&r.ok===null?'Conditional estimate':'Unverified estimate'),v??'Unavailable',u]),
  ['Interpretation',r.note,''],['Assumptions',r.method,''],['Limitations',scope,'']];
 }
 function report(r){
- return '<!doctype html><meta charset="utf-8"><title>PROTODRONE | Flight report</title><style>body{max-width:780px;margin:30px auto;font:14px system-ui;color:#19302b}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:5px}td:first-child{width:32%}img{width:100%;max-height:300px;object-fit:contain;background:#102522;print-color-adjust:exact}@media print{button{display:none}body{font-size:11px;margin:0}td{padding:3px}}</style><button onclick="window.print()">Print / Save PDF</button><h2>PROTODRONE / Virtual Testing Lab</h2><img alt="Simulation snapshot" src="'+escape(r.image)+'"><p>'+escape(r.caption)+'</p><table>'+rows(r).map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</table>';
+ return '<!doctype html><meta charset="utf-8"><title>PROTODRONE | Flight report</title><style>body{max-width:780px;margin:30px auto;font:14px system-ui;color:#19302b}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:5px}td:first-child{width:32%}img{width:100%;max-height:300px;object-fit:contain;background:#102522;print-color-adjust:exact}@media print{button{display:none}body{font-size:11px;margin:0}td{padding:3px}}</style><button onclick="window.print()">Print / Save PDF</button><h2>PROTODRONE / Virtual Testing Lab</h2><p><strong>'+escape(accuracy)+'</strong></p><img alt="Simulation snapshot" src="'+escape(r.image)+'"><p>'+escape(r.caption)+'</p><table>'+rows(r).map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</table>';
 }
 export async function openFlightLab(opts){
  const {fixed,wing,download,title}=opts;
@@ -49,7 +50,7 @@ export async function openFlightLab(opts){
  #skip{position:absolute;bottom:12px;right:12px}#legend{color:#c6f184;letter-spacing:.3px}
  @media(max-width:540px){#steps{grid-template-columns:repeat(3,1fr)}#drag{max-width:48%}}
  </style><section><header><div><b>PROTODRONE / 06</b><h2>Virtual Testing Lab</h2><p id="title"></p></div><div class="row"><button id="checks">Design checks · equipment</button><button id="close">Back to design ×</button></div></header>
- <main><div><div class="stage"><canvas id="view" aria-label="Animated model, drag to rotate"></canvas><span id="legend">Measuring geometry…</span><button id="pause" hidden>Ⅱ Pause</button><span id="drag">Drag to orbit</span><button id="skip" hidden>Skip to results</button><div id="progress"></div></div><div id="steps"></div><div id="cards"></div><p id="detail"></p></div>
+ <main><div><div class="stage"><canvas id="view" aria-label="Animated model, drag to rotate"></canvas><span id="legend">Measuring geometry…</span><button id="pause" hidden>Ⅱ Pause</button><span id="drag">Drag to orbit</span><button id="skip" hidden>Skip to results</button><div id="progress"></div></div><div id="steps"></div><p style="color:#ffce93;border-left:3px solid currentColor;padding:4px 12px">${accuracy}</p><div id="cards"></div><p id="detail"></p></div>
  <aside><b>TEST CONDITIONS</b><p id="geometry"></p><p id="budget"></p><p role="alert" id="issue"></p><form id="form"><button class="primary" id="test" disabled>Start test</button></form><label id="confirm"><input type="checkbox" id="weighed"> Base mass measured on a scale</label><p id="defaults"></p><p id="note" role="status"></p><p id="extra"></p><details><summary>Model assumptions</summary><p id="method"></p></details><p id="scope"></p></aside></main>
  <footer><button id="save" class="primary" disabled>Save run</button><button id="history">Saved runs</button><select id="format" aria-label="Export format"><option value="html">Printable report</option><option>CSV</option><option>JSON</option></select><button id="export" disabled>Export ↓</button><small>Saved in this browser</small></footer><p id="status" role="status"></p><div id="saved"></div></section>`;
  document.body.append(dialog);
@@ -172,7 +173,7 @@ export async function openFlightLab(opts){
   if(invalid)return;
   history=false;list();reset();
   const inputs=Object.fromEntries([...new FormData($('form'))].map(([name,v])=>[name,v===''?null:+v]));
-  run={version:3,title,g,inputs,origins:{...origins},budget,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
+  run={version:3,title,g,inputs,origins:{...origins},budget,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,accuracy,...estimate(g,inputs)};
   mode=-1;controls(true);
   $('pause').hidden=false;$('pause').textContent='Ⅱ Pause';
   $('drag').textContent='Illustrative simulation';
@@ -186,11 +187,11 @@ export async function openFlightLab(opts){
   $('cards').replaceChildren();
   run.results.slice(0,6).forEach(([label,v,u],i)=>{
    const btn=document.createElement('button');btn.textContent=label;
-   const value=document.createElement('strong');value.textContent=fmt(v)+(v==null?'':' '+u);const tag=document.createElement('small');tag.textContent=v==null?'Unverified':i===4&&run.ok===null?'Calculated · conditional':'Calculated';btn.append(value,tag);
+   const value=document.createElement('strong');value.textContent=fmt(v)+(v==null?'':' '+u);const tag=document.createElement('small');tag.textContent=v==null?'Unverified':i===4&&run.ok===null?'Conditional estimate':'Unverified estimate';btn.append(value,tag);
    btn.onclick=()=>select(i);$('cards').append(btn);
   });
   $('note').textContent=run.note;$('note').style.borderColor=run.ok?'#b5eb89':'#ffad70';
-  $('extra').textContent='Calculated · '+run.results.slice(6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
+  $('extra').textContent='Unverified estimates · '+run.results.slice(6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
   $('status').textContent='';$('save').disabled=$('export').disabled=false;select(0);
   $('detail').textContent='Test complete. Select a reading to replay that stage.';
   $('cards').scrollIntoView({block:'nearest'});
@@ -212,7 +213,7 @@ export async function openFlightLab(opts){
  function exportRun(r){
   const ext=$('format').value.toLowerCase();
   const csv=v=>'"'+String(typeof v==='string'&&/^[\s=+@-]/.test(v)?"'"+v:v).replaceAll('"','""')+'"';
-  const data=ext==='html'?report(r):ext==='json'?JSON.stringify(r,null,2):[['Parameter','Value','Unit'],...rows(r)].map(row=>row.map(csv).join(',')).join('\r\n');
+  const data=ext==='html'?report(r):ext==='json'?JSON.stringify({...r,accuracy},null,2):[['Parameter','Value','Unit'],...rows(r)].map(row=>row.map(csv).join(',')).join('\r\n');
   download(new Blob([data],{type:ext==='json'?'application/json':'text/'+ext}),'ProtoDrone-'+r.date.replace(/[:.]/g,'-')+'.'+ext);
  }
  $('export').onclick=()=>exportRun(snapshot());
@@ -228,7 +229,7 @@ export async function openFlightLab(opts){
     img.src=r.image;img.alt=r.caption;summary.textContent='View all inputs and results';details.append(summary);
     for(const row of rows(r)){const p=document.createElement('p');p.textContent=row.join(' ');details.append(p)}
     const actions=document.createElement('div');actions.className='row';
-    const summaryText=document.createElement('p');summaryText.textContent=r.results.slice(0,6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
+    const summaryText=document.createElement('p');summaryText.textContent=accuracy+' '+r.results.slice(0,6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
     for(const [label,fn] of [['Export ↓',()=>exportRun(r)],['Delete',()=>{if(confirm('Delete this saved test run?')){const latest=read();localStorage.setItem(key,JSON.stringify(latest.filter(x=>x.date!==r.date)));list()}}]]){
      const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);
     }
