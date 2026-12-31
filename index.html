@@ -2122,7 +2122,10 @@ $('runTestLab').onclick=async()=>{
  button.disabled=true;
  try{
   const {openFlightLab}=await import('./lab/flight.mjs');
-  const physics=currentPhysics(),input=hoverInput(),fixed=physics?physics.form==='swept':fixedMode();
+  const physics=currentPhysics(),input=hoverInput();
+   const config=physics?.form||(paths.some(p=>p.skeleton?.diameter)?'multirotor':null),fixed=config==='swept';
+   const quad=config==='multirotor'?(physics?.checks.quad||inspectGenerated(paths,'multirotor',input).checks.quad):null;
+   const supported=config==='swept'?!!physics?.checks.fixedWing:config==='multirotor'&&quad?.motors?.length===4;
   if(creativeStage<3){
    await loadGeometryTools();
    const snapshot=clone(paths);
@@ -2130,7 +2133,7 @@ $('runTestLab').onclick=async()=>{
    buildStudioParts(temporary,snapshot,snapshot.map(samplePath),[],[]);
   }
   await openFlightLab({T:THREE,group:temporary||modelGroup,release:temporary?()=>disposeGroup(temporary):null,visible:m=>visiblePart(m,showParts),title:$('projectTitle').value.trim()||'Untitled study',
-   fixed,wing:physics?.checks.fixedWing,diameter:paths.find(p=>p.skeleton?.diameter)?.skeleton.diameter,
+   fixed,configuration:config,quad,supported,wing:physics?.checks.fixedWing,diameter:paths.find(p=>p.skeleton?.diameter)?.skeleton.diameter,
    mass:fixed?input.fixedMass:input.mass,thrust:fixed?null:input.thrust,download:downloadDesign,checks:openGeometryTests});
  }catch(error){if(temporary)disposeGroup(temporary);console.error(error);$('processHint').textContent='Testing Lab unavailable · '+error.message}
  finally{button.disabled=false}
