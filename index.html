@@ -388,7 +388,7 @@
 <label>Allowable (MPa)<input id="armAllowable" type="number" min="0.001" step="any" placeholder="Unknown"></label>
 </div>
 <p>Centre of gravity relative to the sketch centre. Right and up are positive. Four equal vertical thrust limits. Static balance only. Recheck inputs after edits.</p>
-</details></section><div id="physicsReview" hidden role="status" class="physics-review"></div><div id="adaptationPreviewControls" hidden style="margin:8px 0"><label for="adaptationPreset">Reference expression</label><select id="adaptationPreset" style="width:100%"><option>Conservative</option><option selected>Balanced</option><option>Exploratory</option></select><label for="adaptationComparison" style="margin-top:8px">Compare geometry</label><select id="adaptationComparison" style="width:100%"><option value="adapted">Adapted</option><option value="baseline">Baseline</option><option value="difference" selected>Highlight differences</option></select></div><button id="useCompatibleForm" type="button" hidden style="width:100%;margin-top:6px">Use compatible configuration</button><button id="applySketch" disabled style="width:100%;margin-top:7px">Accept sketch</button><div id="sketchReason" class="hint hidden" role="status"></div><button id="localSketch" type="button" hidden style="width:100%;margin-top:5px">Build now from selected traits</button><button id="dismissSketch" disabled style="width:100%;margin-top:4px">Dismiss sketch</button></div></div><details id="bankPanel" class="student-options" hidden open><summary>Adaptation bank <span id="bankCount">0 applied</span></summary><p>Reuse a part from another drone. Preview the fit before replacing a component on this sketch.</p><button id="bankParts" type="button" class="active">Choose a saved part</button><p class="eyebrow">Biological adaptations</p><p id="bankHint" class="bank-hint"></p><div id="inspirationBank"></div><label for="bankLabChoice" class="muted">Add a studied reference</label><select id="bankLabChoice"><option value="dragonfly">Dragonfly · lattice arms</option><option value="owl">Barn owl · serrated blades</option><option value="kingfisher">Kingfisher · tapered body</option><option value="honeycomb">Honeycomb · cellular cover</option></select><button id="bankAddLab" type="button">Add Lab reference</button><button id="clearBank" type="button" disabled style="width:100%;margin-top:8px">Clear shortlist</button><p id="bankMessage" role="status" aria-live="polite"></p></details></div><div class="bottom muted">AI studies · Gemini / Real photos · Wikimedia Commons</div></aside>
+</details></section><div id="physicsReview" hidden role="status" class="physics-review"></div><div id="adaptationPreviewControls" hidden style="margin:8px 0"><label for="adaptationPreset">Reference expression</label><select id="adaptationPreset" style="width:100%"><option>Conservative</option><option selected>Balanced</option><option>Exploratory</option></select><label for="adaptationComparison" style="margin-top:8px">Compare geometry</label><select id="adaptationComparison" style="width:100%"><option value="adapted">Adapted</option><option value="baseline">Baseline</option><option value="difference" selected>Highlight differences</option></select></div><button id="useCompatibleForm" type="button" hidden style="width:100%;margin-top:6px">Use compatible configuration</button><button id="applySketch" disabled style="width:100%;margin-top:7px">Accept sketch</button><div id="sketchReason" class="hint hidden" role="status"></div><button id="localSketch" type="button" hidden style="width:100%;margin-top:5px">Build now from selected traits</button><button id="dismissSketch" disabled style="width:100%;margin-top:4px">Dismiss sketch</button></div></div><details id="bankPanel" class="student-options" hidden open><summary>Adaptation bank <span id="bankCount">0 applied</span></summary><p>Preview a saved part or design trait before applying it to this sketch.</p><button id="bankParts" type="button" class="active">Choose a saved part</button><div id="savedTraits"></div><div id="quadBank"><p class="eyebrow">Biological adaptations</p><p id="bankHint" class="bank-hint"></p><div id="inspirationBank"></div><label for="bankLabChoice" class="muted">Add a studied reference</label><select id="bankLabChoice"><option value="dragonfly">Dragonfly · lattice arms</option><option value="owl">Barn owl · serrated blades</option><option value="kingfisher">Kingfisher · tapered body</option><option value="honeycomb">Honeycomb · cellular cover</option></select><button id="bankAddLab" type="button">Add Lab reference</button><button id="clearBank" type="button" disabled style="width:100%;margin-top:8px">Clear shortlist</button></div><p id="bankMessage" role="status" aria-live="polite"></p></details></div><div class="bottom muted">AI studies · Gemini / Real photos · Wikimedia Commons</div></aside>
 <section class="panel canvasPanel"><div class="head canvasHead"><h2>Concept canvas <span class="muted">/ <input id="projectTitle" aria-label="Project name" maxlength="80" value="Untitled study"></span></h2><div class="actions"><div class="canvas-layout-actions" role="group" aria-label="Canvas workspace layout"><button id="toggleReferences" type="button" aria-controls="referencePanel" aria-expanded="true" title="Toggle visual reference" aria-label="Toggle visual reference"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button id="focusCanvas" type="button" aria-pressed="false" title="Focus mode — fold both side panels" aria-label="Focus canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span id="focusCanvasLabel">Focus</span></button><button id="toggleControls" type="button" aria-controls="controlsPanel" aria-expanded="true" title="Toggle design intelligence" aria-label="Toggle design intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button></div><button id="presentationMode" type="button" title="Open printable design presentation">Presentation ↗</button><button id="exportDesign" type="button" class="primary">Export ↓</button><button type="button" id="openParts" hidden>Saved parts</button><button id="saveProject" type="button" title="Save an editable ProtoDrone project file">Save project</button><button id="openProject" type="button" title="Open a saved ProtoDrone project">Open project</button><input id="projectFile" type="file" accept=".protodrone,.json,application/json" hidden><button class="active" id="assistTop">✧ Assisted drawing on</button><button id="undo" title="Undo">↶</button><button id="redo" title="Redo">↷</button><button id="clear">Clear</button></div></div><div class="stagebar"><b id="processTitle">01 / INSPIRED BY NATURE</b><span id="processHint" style="flex:1">Choose a reference and discover its design qualities.</span><button id="processBack" hidden type="button">← Edit sketch</button><button type="button" id="addComponents" aria-controls="droneComponentsPanel" aria-expanded="false">Components</button><button type="button" id="exploreDirections" hidden>Explore designs</button><button id="processNext" disabled>Generate sketch →</button><button type="button" id="studioChecks" hidden>Design checks</button><button type="button" id="studioReview" hidden disabled>Review in Biomimicry Lab ↗</button></div><div id="sketchAcceptance" hidden role="region" aria-label="Required sketch approval"><div><strong id="previewHeading">Sketch preview — approval required</strong><p id="sketchAcceptanceHint" role="status">Accept your sketch before continuing to the 3D wireframe.</p></div><button type="button" id="compareFrames" hidden>Compare aircraft</button><button id="sketchAcceptMain" type="button" disabled>Accept sketch →</button></div><div class="work"><div class="tools" id="tools"><button class="quick" type="button" data-tool="select" title="Select a component"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l13 10-6 1-3 6z"/></svg>Select</button><button class="quick" type="button" data-edit="resize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M4 4l16 16M14 20h6v-6"/></svg>Size</button><button class="quick" type="button" data-edit="shape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18Q6 2 21 5M3 18h18V5"/></svg>Reshape</button><button class="quick" type="button" data-edit="structure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg>Structure</button><button class="quick" type="button" data-edit="nature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L16 8M6 18C1 6 15 5 21 3c0 10-5 18-15 15Z"/></svg>Inspire</button><button class="quick" type="button" data-edit="swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>Swap</button><button class="quick" type="button" data-edit="form"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15Q7 0 12 10T22 7M2 20Q7 5 12 15T22 12"/></svg>Form</button><button class="quick" type="button" data-edit="goals" ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4"/><path d="M11 13 21 3m-5 1v4h4"/></svg>Goals</button><button class="quick" type="button" data-edit="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l3 6 6 3-6 2-3 6-2-6-6-2 6-3zM19 2v6M16 5h6"/></svg>AI ideas</button><button class="quick" type="button" data-edit="test"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8"/></svg>Test</button><button class="quick" type="button" data-edit="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h1m5 0h1m5 0h1"/></svg>More</button><div id="oldTools" hidden><button data-tool="pen"  title="Freehand sketch (P)"><svg viewBox="0 0 24 24"><path d="m4 19 2-6L17 2l5 5L11 18zM6 13l5 5M15 4l5 5"/></svg></button><button data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24"><path d="M4 19 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg></button><button data-tool="ellipse" title="Ellipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></button><button data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button><button data-tool="erase" title="Delete path (E)"><svg viewBox="0 0 24 24"><path d="m3 15 10-12 8 7-10 11H8zM8 9l9 8M11 21h10"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button id="componentTool" type="button" title="Drone components and editable layouts" aria-label="Drone components" aria-expanded="false" aria-controls="droneComponentsPanel"><svg viewBox="0 0 24 24"><path d="M8 8L16 16M16 8L8 16"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><rect x="9" y="9" width="6" height="6" rx="2" fill="#14221f"/></svg></button><button id="drawingSettingsTool" type="button" title="Drawing settings" aria-label="Drawing settings" aria-controls="drawingSettingsPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20M4 12H20M4 18H20"/><circle cx="8" cy="6" r="2.5" fill="#14221f"/><circle cx="16" cy="12" r="2.5" fill="#14221f"/><circle cx="10" cy="18" r="2.5" fill="#14221f"/></svg></button><div class="formToolDivider" aria-hidden="true"></div><button data-tool="form-thickness" title="3D Line" aria-label="3D Line"><svg viewBox="0 0 24 24"><path d="M4 18 17 5 21 9 8 22Z M4 18 8 22 M17 5 21 9 M6 20 19 7"/></svg></button><button data-tool="form-surface" title="Create surface" aria-label="Create surface"><svg viewBox="0 0 24 24"><path d="M3 16Q11 2 21 7L17 20Q9 15 3 16ZM3 16 21 7"/></svg></button><button data-tool="form-solid" title="3D Shape" aria-label="3D Shape"><svg viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7l9 5 9-5M12 12v10"/></svg></button><button data-tool="form-join" title="Join shapes" aria-label="Join shapes"><svg viewBox="0 0 24 24"><path d="M4 7h5l3 5 3-5h5M4 17h5l3-5 3 5h5"/></svg></button><button data-tool="form-construction" title="Construction line" aria-label="Construction line"><svg viewBox="0 0 24 24"><path d="M3 19l4-4m3-3 4-4m3-3 4-4M3 5v4m-2-2h4M19 17v4m-2-2h4"/></svg></button><button data-tool="form-automatic" title="Automatic interpretation" aria-label="Automatic interpretation"><svg viewBox="0 0 24 24"><path d="M4 20 16 8l3 3L7 23ZM15 3v4m-2-2h4M21 14v4m-2-2h4"/></svg></button></div></div><button id="quickEditPart" type="button" hidden></button><div id="droneComponentsPanel" role="region" aria-label="Drone components" hidden><div class="component-flyout-head"><strong>DRONE COMPONENTS</strong><button id="closeComponentLibrary" type="button" title="Close components" aria-label="Close components">×</button></div><div id="layoutPicker">
 <button type="button" id="browseParts" hidden>Saved parts</button><button type="button" id="addFrame">Insert quad from setup</button>
 </div>
@@ -455,14 +455,14 @@
 </dialog>
 <dialog id="partsDialog" aria-labelledby="partsHeading">
  <header><h2 id="partsHeading">Saved parts</h2><button type="button" id="closeParts" aria-label="Close saved parts">Close ×</button></header>
- <p class="muted">Parts are saved in this browser. Preview a compatible replacement on your current quadcopter.</p>
+ <p class="muted">Parts and design traits are saved in this browser. Preview the fit on your current design.</p>
  <form id="storePart">
   <label>From this sketch<select id="storeKind"></select></label>
   <label>Part name<input id="storeName" maxlength="60" required></label>
   <button class="primary" id="storeButton">Save part</button>
  </form>
  <div id="partsLayout">
-  <section><h3>My parts</h3><div id="storedList"></div></section>
+  <section><h3>My parts and traits</h3><div id="storedList"></div></section>
   <section><h3 id="partsPreviewTitle">Fit preview</h3>
    <svg viewBox="0 0 900 700" id="partsPreview" role="img" aria-label="Sketch with the chosen component in green"></svg>
    <p id="fitNote" aria-live="polite"></p>
@@ -857,10 +857,34 @@ function activeGenerationPlan(){
  return {action:'none',label:'Choose a reference'};
 }
 function syncQualityButtons(){syncPrimaryOpportunity();const plan=activeGenerationPlan();$('makeSketch').disabled=generationRun!==null||plan.action==='none';if(generationRun===null)$('makeSketch').textContent=plan.action==='generate'?plan.label:'Generate sketch';$('pinQualities').disabled=!currentQualities().length||generationRun!==null;$('clearBank').disabled=!pinned.length&&!pinnedVisual.length;syncProcess()}
+let savedTraits=[],openSavedTrait;
+function updateSavedTraits(entries){
+ savedTraits=entries;
+ const panel=$('savedTraits');panel.replaceChildren();
+ if(!entries.length)return;
+ const heading=node('p','Saved design traits · '+entries.length);heading.className='eyebrow';panel.append(heading);
+ for(const entry of entries){
+  const btn=node('button',entry.label);btn.type='button';
+  btn.style.cssText='display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-bottom:6px';
+  const desc=node('small',[entry.q.source,'Preview →'].filter(Boolean).join(' · '));
+  desc.style.cssText='display:block;color:#aac2b6;margin-top:3px';btn.append(desc);
+  btn.onclick=()=>openSavedTrait(entry.id);panel.append(btn);
+ }
+}
+window.addEventListener('traits-saved',e=>{$('bankPanel').open=true;updateSavedTraits(e.detail)});
+async function readSavedTraits(){
+ try{const {vaultStore}=await import('./lab/studio-review.mjs');updateSavedTraits(await vaultStore())}
+ catch{$('savedTraits').textContent='Saved traits unavailable. Check browser storage.'}
+}
+readSavedTraits();
+$('bankPanel').addEventListener('toggle',()=>{if($('bankPanel').open)readSavedTraits()});
 function drawBank(){
  const root=$('inspirationBank');
  const ready=!proposed.length&&generationRun===null&&paths.filter(p=>p.skeleton).length===1&&paths.some(p=>p.skeleton&&p.lab?.kind==='hull');
- for(const id of ['bankPanel','openParts','browseParts'])$(id).hidden=!ready;
+ const traitReady=!proposed.length&&generationRun===null&&paths.some(p=>p.fixedWingRole||p.lab?.kind==='hull');
+ $('bankPanel').hidden=!(ready||traitReady);$('quadBank').hidden=!ready;
+ $('bankCount').hidden=!ready;
+ for(const id of ['openParts','browseParts'])$(id).hidden=!ready;
  if(!ready){delete root.dataset.bankState;$('bankMessage').textContent='';return}
  const active=Object.keys(bankTargets).map(target=>activeBankLayer(paths,dnaRecords,target)).filter(v=>v?.trait);
  const cards=[...new Map([...pinned,...active.map(v=>v.trait)].map(q=>[lensId(q),q])).values()];
@@ -1858,9 +1882,25 @@ function initSavedParts(){
   const checks=inspectGenerated(result.paths,'multirotor',hoverInput());
   return {...result,checks,counter};
  }
- function showFit(){
-  const part=items[active];
+ let fitRun=0;
+ function traitEdit(entry,action){
+  return vaultController(paths,new Map(biologicalReferences),null).edit(entry,action,true);
+ }
+ async function showFit(){
+  const run=++fitRun,part=items[active];
   apply.disabled=true;fit.dataset.error='false';draw(source);
+  if(part?.trait){
+   $('partsPreviewTitle').textContent=part.name+' · trait preview';
+   apply.textContent='Apply trait to sketch';fit.textContent='Checking fit…';
+   try{
+    const result=await traitEdit(part.trait,'preview');
+    if(run!==fitRun)return;
+    draw(result.paths,result.ids);
+    fit.textContent='Green marks affected areas. Inspect surface patterns in 3D. Flight performance is unverified.';
+    apply.disabled=false;
+   }catch(e){if(run===fitRun){fit.dataset.error='true';fit.textContent=e.message}}
+   return;
+  }
   $('partsPreviewTitle').textContent=part?partNames[part.kind]+' · fit preview':'Fit preview';
   apply.textContent='Replace on this drone';
   if(!part){fit.textContent='Choose a saved part to preview it.';return}
@@ -1873,13 +1913,17 @@ function initSavedParts(){
   }catch(e){fit.dataset.error='true';fit.textContent=e.message}
  }
  function refresh(index){
-  items=store.read();active=items[index]?index:items.length?0:-1;list.replaceChildren();
+  items=[...store.read(),...savedTraits.map(trait=>({trait,name:trait.label}))];
+  if(typeof index==='string')index=items.findIndex(p=>p.trait?.id===index);
+  active=items[index]?index:items.length?0:-1;list.replaceChildren();
   if(!items.length)list.append(node('p','No parts saved yet. Open or generate a sketch, choose a component above and save it here.'));
   items.forEach((part,i)=>{
    const row=node('div'),pick=node('button',part.name),remove=node('button','×');
+   if(part.trait)pick.append(node('small',[part.trait.q.source,'Design trait'].filter(Boolean).join(' · ')));
+   else{
    const {layout,width,spacing,diameter}=part.spec;
    const details=part.kind==='arms'?layout+' · '+width+' × '+spacing+' mm':part.kind==='prop'?diameter+' inch':layout+' frame';
-   pick.append(node('small',partNames[part.kind]+' · '+details));
+   pick.append(node('small',partNames[part.kind]+' · '+details));}
    pick.setAttribute('aria-pressed',String(i===active));
    pick.onclick=()=>{active=i;for(const b of list.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===pick));showFit()};
    remove.setAttribute('aria-label','Delete '+part.name);
@@ -1887,11 +1931,11 @@ function initSavedParts(){
     if(!confirm('Remove “'+part.name+'” from saved parts? Existing sketches will keep their copies.'))return;
     try{store.remove(part);refresh(0);note.textContent='Saved copy removed.'}catch(e){note.textContent=e.message}
    };
-   row.append(pick,remove);list.append(row);
+   row.append(pick);if(!part.trait)row.append(remove);list.append(row);
   });
   showFit();
  }
- function open(){
+ async function open(event,traitId){
   source=proposed.length?proposed:paths;
   note.textContent='';list.replaceChildren();kind.replaceChildren();apply.disabled=true;
   const selectedKind=familyOf(source.find(p=>p.id===selected));
@@ -1900,11 +1944,15 @@ function initSavedParts(){
   }
   if(selectedKind&&[...kind.options].some(o=>o.value===selectedKind))kind.value=selectedKind;
   save.disabled=kind.disabled=name.disabled=!kind.options.length;
+  $('storePart').style.display=kind.options.length?'':'none';
   if(!kind.options.length)kind.add(new Option('Open a quad sketch',''));
   suggestName();dialog.showModal();
-  try{store=partsStore(window.localStorage);refresh(0)}
+  try{store=partsStore(window.localStorage);await readSavedTraits();if(!dialog.open)return;refresh(traitId??0);
+   list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+  }
   catch(e){save.disabled=true;note.textContent='Cannot open saved parts. '+e.message}
  }
+ openSavedTrait=id=>open(null,id);
  $('bankParts').onclick=$('openParts').onclick=$('saveSelectedPart').onclick=$('browseParts').onclick=open;
  $('storePart').onsubmit=e=>{
   e.preventDefault();
@@ -1914,9 +1962,13 @@ function initSavedParts(){
    store.save(part);refresh(0);list.scrollTop=0;note.textContent='Saved “'+part.name+'” in this browser.';
   }catch(e){note.textContent=e.name==='QuotaExceededError'?'Browser storage is full. Remove an unused part first.':e.message}
  };
- apply.onclick=()=>{
+ apply.onclick=async()=>{
   try{
-   const part=items[active],result=prepare(part);
+   const part=items[active];
+   if(part?.trait){
+    apply.disabled=true;await traitEdit(part.trait,'add');dialog.close();return;
+   }
+   const result=prepare(part);
    if(!result.checks.ok)throw Error(result.checks.errors.join(' '));
    dialog.close();if(!workspace.classList.contains('hidden'))returnToSketch(2);
    if(partMode)stopPart();
@@ -4137,10 +4189,12 @@ function vaultController(original,refs,previous){
   const finish=original.flatMap(p=>p.finishAdaptations||[]).find(s=>s.keys?.includes(k));
   return {id,label,q:{...q,...(q.study&&record.labState?{vaultValue:record.labState.values[q.study]}:{})},ref,finish:finish?.kind};
  }
- async function edit(entry,action){
-  if(location.hash!=='#review'||projectBusy||!bioLab.reviewing())throw Error('Reopen the current design to make changes.');
-  const adding=action==='add',undo=action==='undo';
-  let next,notice,reference,updated,batch,serial=uid;
+ async function edit(entry,action,studio=false){
+  if(studio){
+   if(!paths.length||proposed.length||projectBusy||generationRun!==null||drawing||drag||bioLab?.reviewing())throw Error('Finish editing and accept a sketch before adding a trait.');
+  }else if(location.hash!=='#review'||projectBusy||!bioLab.reviewing())throw Error('Reopen the current design to make changes.');
+  const adding=action==='add'||action==='preview',undo=action==='undo';
+  let next,notice,reference,updated,batch,previewKey,serial=uid;
   const prior={paths:clone(paths),concept:lastConcept,key:lensKey};
   if(undo){
    next=previous.paths;updated=previous.concept;notice='Trait change undone.';
@@ -4156,7 +4210,7 @@ function vaultController(original,refs,previous){
      reference=[q.referenceId,entry.ref];
     }else q.referenceId='vault-'+crypto.randomUUID();
    }
-   const key=lensId(q),allocate=()=>++serial;
+   const key=lensId(q),allocate=()=>++serial;previewKey=key;
    const bank=active.find(a=>a.record.bankAdaptation?.key===key);
    const linked=paths.some(p=>p.inspirationKeys?.includes(key));
    const list=raw.filter(t=>!active.some(a=>a.record.bankAdaptation?.key===lensId(t)));
@@ -4211,6 +4265,7 @@ function vaultController(original,refs,previous){
     if(result.skippedOpenings.length&&!undo)throw Error('An opening no longer fits its component.');
    }finally{disposeGroup(temp)}
   }
+  if(action==='preview')return {paths:next,ids:next.filter(p=>p.inspirationKeys?.includes(previewKey)).map(p=>p.id)};
   if(reference)biologicalReferences.set(...reference);
   if(batch){
    dnaRecords.set(batch,clone(updated));uid=serial;
@@ -4227,6 +4282,7 @@ function vaultController(original,refs,previous){
    }catch{ returnToSketch(2);notice+=' Rebuild the 3D view in Studio.' }
   }
   commit();$('status').textContent=notice;
+  if(studio){$('bankMessage').textContent=notice;return}
   const fresh=await studioStudy(undo?null:prior);
   if(fresh&&location.hash==='#review'){
    fresh.traitVault.notice=notice;
