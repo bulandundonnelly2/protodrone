@@ -205,7 +205,7 @@
 <link rel="preload" href="./assets/specimens/dragonfly.webp" as="image">
 <link rel="stylesheet" href="./lab/lab.css">
 <link rel="stylesheet" href="./lab/workbench.css">
-<style>.quadInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.quadInputs input,#qDiameter{width:100%;min-width:0;padding:5px;color:#e3eee8;background:#11201c;border:1px solid #39544c;border-radius:5px}#quadSetup summary,#quadTrace summary{cursor:pointer;color:#c0fb83}#quadTrace details{margin:8px 0;border-top:1px solid #345049;padding-top:7px}#quadTrace p{font-size:13px;line-height:1.4;margin:.4em 0}</style><style>
+<style>.quadInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.quadInputs input,#qDiameter{width:100%;min-width:0;padding:5px;color:#e3eee8;background:#11201c;border:1px solid #39544c;border-radius:5px}#quadSetup summary,#fixedSetup summary,#quadTrace summary{cursor:pointer;color:#c0fb83}#quadTrace details{margin:8px 0;border-top:1px solid #345049;padding-top:7px}#quadTrace p{font-size:13px;line-height:1.4;margin:.4em 0}</style><style>
 #frameChooser{width:min(1120px,94vw);max-height:90vh;padding:22px;background:#0c1715;color:#e6efeb;border:1px solid #415e57;border-radius:12px}
 #frameChooser::backdrop{background:#020909cf}
 #frameChooser form{float:right}
@@ -331,6 +331,12 @@
 <p class="muted">Electronics bay 40 × 46 × 10 mm. Blue outlines show reserved space. Confirm actual fit before fabrication.</p>
 </details></div><div id="fixedConfiguration" hidden>
 <p class="muted">Conventional layout with an aft tail and single rear propulsion unit. Nominal concept dimensions; not a fabrication specification.</p>
+<div style="margin:12px 0;border-block:1px solid #37514c;padding:12px 0">
+<label for="fwAmbition">Design ambition</label>
+<output id="fwAmbitionName" for="fwAmbition" style="display:block;color:#bcfa80;font-weight:700">Balanced</output>
+<input type="range" id="fwAmbition" min="1" max="4" step="1" value="2" aria-describedby="fwAmbitionNote" style="width:100%">
+<p class="muted" id="fwAmbitionNote"></p></div>
+<details id="fixedSetup" style="margin-bottom:10px"><summary>Wing and fuselage dimensions</summary>
 <div class="quadInputs">
 <label>Wingspan (mm)<input id="fwSpan" type="number" min="440" max="720" value="620"></label>
 <label>Root chord (mm)<input id="fwChord" type="number" min="100" max="170" value="135"></label>
@@ -338,7 +344,7 @@
 <label>Sweep (°)<input id="fwSweep" type="number" min="0" max="24" value="12"></label>
 <label>Fuselage length (mm)<input id="fwLength" type="number" min="360" max="440" value="390"></label>
 <label>Tail span (mm)<input id="fwTail" type="number" min="150" max="255" value="210"></label>
-</div><details><summary>Optional loading assumptions</summary><p class="muted">Enter a measured or estimated total mass and CG location. These are not predictions of flight stability.</p><div class="quadInputs"><label>Mass (g)<input id="fwMass" type="number" min="1" step="any" placeholder="Unknown"></label><label>CG aft of nose (mm)<input id="fwCG" type="number" min="0" step="any" placeholder="Unknown"></label></div></details></div><div id="quadTrace" hidden></div></section><div id="studentSketchActions" hidden><details id="partChoices" hidden style="margin:10px 0;padding:10px;border:1px solid #36504b;border-radius:7px"><summary style="cursor:pointer;font-weight:600">Design individual parts</summary>
+</div></details><details><summary>Optional loading assumptions</summary><p class="muted">Enter a measured or estimated total mass and CG location. These are not predictions of flight stability.</p><div class="quadInputs"><label>Mass (g)<input id="fwMass" type="number" min="1" step="any" placeholder="Unknown"></label><label>CG aft of nose (mm)<input id="fwCG" type="number" min="0" step="any" placeholder="Unknown"></label></div></details></div><div id="quadTrace" hidden></div></section><div id="studentSketchActions" hidden><details id="partChoices" hidden style="margin:10px 0;padding:10px;border:1px solid #36504b;border-radius:7px"><summary style="cursor:pointer;font-weight:600">Design individual parts</summary>
 <label for="partFamily">Shared shape</label><select id="partFamily" style="width:100%"><option value="">From reference</option><option value="arched">Arched</option><option value="slender">Slender</option><option value="rounded">Rounded</option><option value="faceted">Faceted</option><option value="broad">Broad</option><option value="swept">Swept</option><option value="segmented">Segmented</option></select>
 <div id="partTargets" style="display:grid;gap:6px;margin:10px 0"></div><small>Choose where to extend the shape. Original feature studies stay in place. Skids and stabilisers follow their parent outlines.</small></details><button id="makeSketch" disabled class="primary" style="width:100%;margin-top:10px">Generate sketch</button><section id="constraintPanel" hidden style="margin:10px 0;border:1px solid #36504b;border-radius:8px;padding:10px">
 <strong>Engineering checks</strong>
@@ -937,6 +943,7 @@ function quadSettings(){
  return {architecture:frameSelection(),landing:$('qLanding').value,diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight,guard:$('qGuard').checked};
 }
 function syncConfiguration(){frameSelection();const fixed=fixedMode();
+ $('adaptationPreset').hidden=fixed;document.querySelector('label[for="adaptationPreset"]').hidden=fixed;
  $('quadConfiguration').hidden=fixed;$('fixedConfiguration').hidden=!fixed;
  $('aircraftType').disabled=generationRun!==null||analysisRun!==null;
  $('frameArchitecture').value=fixed?'swept':$('qFrame').value;$('frameArchitecture').disabled=$('aircraftType').disabled;
@@ -1205,6 +1212,22 @@ function showConstraints(report,form){
 for(const key of [...hoverFields,'fwMass','fwCG'])$(key).oninput=()=>{
  if(visualPreview)refreshVisualPreview();
  syncProcess();
+};
+function updateFixedAmbition(){
+ const slider=$('fwAmbition'),i=Number(slider.value)-1;
+ const label=['Conservative','Balanced','Exploratory','Experimental'][i],strength=[35,65,85,100][i];
+ $('fwAmbitionName').textContent=label;
+ slider.setAttribute('aria-valuetext',label);
+ $('fwAmbitionNote').textContent='Start with '+strength+'% reference influence on supported shapes. The same geometry checks apply.';
+ return strength;
+}
+updateFixedAmbition();
+$('fwAmbition').oninput=()=>{
+ const strength=updateFixedAmbition();
+ if(visualPreview?.fixed){
+  $('visualInfluence').value=String(strength);
+  refreshVisualPreview();
+ }else if(paths.length)$('status').textContent='Generate a new preview to change the accepted design.';
 };
 function updateAmbition(){
  const level=Number($('ambition').value);
@@ -1567,7 +1590,11 @@ function windowlessShape(p){if(p.partType==='pusher'&&p.kind==='ellipse')return 
 function prepareGeneration(){return activeGenerationPlan().action==='generate'}
 $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())return;
  if(fixedMode()){
-  if(![...fixedFields,'fwMass','fwCG'].every(k=>$(k).reportValidity()))return;
+  for(const k of [...fixedFields,'fwMass','fwCG']){
+   const field=$(k);
+   if(!field.validity.valid){field.closest('details').open=true;field.reportValidity();return}
+  }
+  $('visualInfluence').value=String(updateFixedAmbition());
   const describeFixed=q=>{const application=fixedApplication[fixedOperation(q)];return application?{...q,translation:application,...(q.relevance?{relevance:{...q.relevance,application}}:{})}:q};
   const q=selectedQualities().map(describeFixed),visuals=selectedVisual().map(describeFixed);if(!workspace.classList.contains('hidden'))$('closeModel').click();setStage(2);clearAI();
   const component=fixedWingPreview({...fixedInputs(),wingStudy:biologicalReferences.get(referenceId)?.wingStudy},[...q,...visuals],lensId,id);
@@ -3401,7 +3428,7 @@ $('coherenceMode').onchange=()=>{clearCoherence('Review intention changed. Run a
 $('coherenceShow').onchange=drawCoherence;$('coherencePanel').addEventListener('toggle',drawCoherence);
 // Portable, versioned project files. No account, upload or remote storage is needed.
 const projectFormat='ProtoDrone Project',projectVersion=1,projectMaxBytes=64*1024*1024;
-const projectFields=['aircraftType',...fixedFields,'fwMass','fwCG',...hoverFields,'ambition','designPurpose','protectArchitecture','functionalShow','coherenceMode','coherenceShow','visualInfluence','organic','detail','freedom',...quadFields,'skinColour','skinAccent','skinFinish','skinPattern','skinFamily','skinRotation','skinStrength','skinScale','evoProtectParts','evoStrength','lensHighlight','partSize','partAngle','partMirror','assist','smooth','sym','weight','snap','showGuides','showGrid','opacity','surfaceRefine'];
+const projectFields=['aircraftType',...fixedFields,'fwMass','fwCG',...hoverFields,'ambition','fwAmbition','designPurpose','protectArchitecture','functionalShow','coherenceMode','coherenceShow','visualInfluence','organic','detail','freedom',...quadFields,'skinColour','skinAccent','skinFinish','skinPattern','skinFamily','skinRotation','skinStrength','skinScale','evoProtectParts','evoStrength','lensHighlight','partSize','partAngle','partMirror','assist','smooth','sym','weight','snap','showGuides','showGrid','opacity','surfaceRefine'];
 const projectDisclosures=['bankPanel','designDNA','technologyLens','functionalLens','coherencePanel','designEvolution'];
 let projectBusy=false;
 function projectMessage(message){$('projectStatus').textContent=message}
@@ -3485,8 +3512,8 @@ async function saveProjectFile(){
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(p.title.replace(/[^a-zA-Z0-9 _-]/g,'').trim().replace(/\s+/g,'-')||'untitled-study')+'.protodrone';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);projectMessage('Project file created · '+(blob.size/1024/1024).toFixed(2)+' MB. Keep the file to reopen your design.');
  }catch(e){projectMessage('Save failed: '+e.message)}finally{projectSetBusy(false)}
 }
-function restoreProjectSettings(settings){$('aircraftType').value='multirotor';$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';for(const key of [...hoverFields,'fwMass','fwCG'])$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
- updateAmbition();
+function restoreProjectSettings(settings){$('aircraftType').value='multirotor';$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';$('fwAmbition').value='2';for(const key of [...hoverFields,'fwMass','fwCG'])$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
+ updateAmbition();updateFixedAmbition();
  for(const k of ['organic','detail','freedom'])$(k+'Val').textContent=$(k).value+'%';for(const [k,suffix] of [['smooth','%'],['weight',' px'],['opacity','%']])$(k+'Val').textContent=$(k).value+suffix;
  $('trace').setAttribute('opacity',+$('opacity').value/100);$('showGuides').onchange();$('showGrid').onchange();updateAssist();$('evoStrengthValue').textContent=$('evoStrength').value+'%';$('surfaceRefineValue').textContent=$('surfaceRefine').value+'%';surfaceRefinement=+$('surfaceRefine').value/100;refreshVisualLabel()
 }
