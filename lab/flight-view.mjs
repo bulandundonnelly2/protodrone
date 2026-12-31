@@ -135,11 +135,11 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
   }
   c.restore();
   if(mode>=4&&value!=null){
-   const f=mode===4?1-.8*t/6:t/6;
+   const f=mode===4?1-t/6:t/6;
    c.fillStyle='#294540';c.fillRect(.16*w,.83*h,.68*w,7);
    c.fillStyle='#bcf586';c.fillRect(.16*w,.83*h,.68*w*f,7);
    c.font='bold '+Math.max(16,h*.034)+'px monospace';
-   if(!sequence)c.fillText(mode===4?(value*t/6).toFixed(1)+' min  /  '+Math.round(f*100)+'% charge':Math.round(value*f)+' g payload',w*.16,h*.81);
+   if(!sequence)c.fillText(mode===4?(value*t/6).toFixed(1)+' min  /  '+Math.round(f*100)+'% usable left':Math.round(value*f)+' g payload',w*.16,h*.81);
   }
  }
  function tick(now){
@@ -182,3 +182,4 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
  toggle(){play(!playing);return playing},
  destroy(){observer.disconnect();cancelAnimationFrame(frame);meshes.forEach((m,i)=>{if(m.geometry!==original[i][1])m.geometry.dispose()});heat.dispose();renderer.dispose?.()}};
 }
+

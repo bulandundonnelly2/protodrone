@@ -4,7 +4,7 @@ import {makeView} from './flight-view.mjs';
 
 const key='protodrone.flight.v1',fmt=v=>v==null?'Unavailable':Number(v.toPrecision(4)).toLocaleString('en-GB',{maximumSignificantDigits:4});
 const scope='Concept estimates only. Flow, gust motion and heat maps are illustrative. No CFD, structural stress solver, flight controller or flight safety validation.';
-const hints=['Airflow illustration · nose to tail','Blue to red · low to high wind exposure','Blue to red · tip to root bending trend','Side gust · illustrative force angle','Accelerated discharge · 20% reserve','Load ramp · ideal thrust or lift limit'];
+const hints=['Airflow illustration · nose to tail','Blue to red · low to high wind exposure','Blue to red · tip to root bending trend','Side gust · illustrative force angle','Accelerated discharge · usable energy','Load ramp · ideal thrust or lift limit'];
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function budgetRows(b){
  return [['Plain frame · calculated',fmt(b.plainFrame),'g'],['Frame · calculated',fmt(b.frame),'g'],['Relief · calculated',fmt(b.relief),'g'],['Equipment subtotal',fmt(b.equipment),'g'],['Design Checks mass',b.mass,'g'],
@@ -17,7 +17,7 @@ function rows(r){
  ['Span',r.g.span,'m'],['Front projection',r.g.front,'m²'],['Side projection',r.g.side,'m²'],
  ...r.fields.map(([id,label,unit])=>[label+(r.origins?' · '+r.origins[id]:''),r.inputs[id]??'Unverified',unit]),
  ...(r.budget?budgetRows(r.budget):[]),
- ...r.results.map(([label,v,u])=>[label+' · '+(v==null?'Unverified':'Calculated'),v??'Unavailable',u]),
+ ...r.results.map(([label,v,u])=>[label+' · '+(v==null?'Unavailable':label==='Endurance'&&r.ok===null?'Conditional':'Calculated'),v??'Unavailable',u]),
  ['Interpretation',r.note,''],['Assumptions',r.method,''],['Limitations',scope,'']];
 }
 function report(r){
@@ -66,6 +66,9 @@ export async function openFlightLab(opts){
  const g=view.g;
  const fields=[
  ['speed','Airspeed','m/s',fixed?16:8,fixed?1:0,100],
+ ['rho','Air density','kg/m³',1.225,.1,2],
+ ['efficiency','Effective efficiency','%',fixed?65:58,1,100],
+ ['aux','Electronics','W',5,0,1000],
  ['gust','Side gust','m/s',6,0,80],
  ['mass','Base mass','g',opts.mass||(fixed?480:850),1,100000],
  ['payload','Payload','g',0,0,50000],
@@ -125,7 +128,7 @@ export async function openFlightLab(opts){
   if(run)reset();
   source('mass',$('weighed').checked?'Measured':'Entered');
  };
- const method='Mesh projections in mm, air density 1.225 kg/m³, 5 W electronics, constant power, usable energy after reserve (default 36 Wh assumes 45 Wh with 20% held back). Gust is evaluated separately with side Cd 1. '+(fixed?'Level flight, parabolic drag polar, span efficiency 0.8, drive efficiency 65%, uniform wing load.':'Four equal rotors, static induced power plus drag × speed, 58% efficiency. Arm lever estimated as span/3.')+' '+$('defaults').textContent;
+ const method='Mesh projections in mm, constant air density and efficiency, constant power, usable energy after reserve (default 36 Wh assumes 45 Wh with 20% held back). Gust is evaluated separately with side Cd 1. '+(fixed?'Level flight, parabolic drag polar, span efficiency 0.8,  uniform wing load.':'Four equal rotors, uniform inflow at the estimated tilt, fixed frontal area. Effective efficiency combines drive and rotor losses. Blade profile power is not modelled separately, so forward flight endurance may be optimistic. Arm lever estimated as span/3.')+' '+$('defaults').textContent;
  $('method').textContent=method;
  $('pause').onclick=()=>$('pause').textContent=view.toggle()?'Ⅱ Pause':'▷ Play';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -169,7 +172,7 @@ export async function openFlightLab(opts){
   if(invalid)return;
   history=false;list();reset();
   const inputs=Object.fromEntries([...new FormData($('form'))].map(([name,v])=>[name,v===''?null:+v]));
-  run={version:2,title,g,inputs,origins:{...origins},budget,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
+  run={version:3,title,g,inputs,origins:{...origins},budget,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
   mode=-1;controls(true);
   $('pause').hidden=false;$('pause').textContent='Ⅱ Pause';
   $('drag').textContent='Illustrative simulation';
@@ -239,3 +242,4 @@ export async function openFlightLab(opts){
   catch{$('status').textContent='Storage full or blocked. Export your run to keep a copy.'}
  };
 }
+
