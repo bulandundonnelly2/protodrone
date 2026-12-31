@@ -41,7 +41,7 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
  if(!meshes.length||!(size.x>0&&size.z>0&&size.y>0)){renderer.dispose?.();throw Error("A solid model with measurable dimensions is required.")}
  const g={fixed,span:(wing?.span||size.x)/1000,front:silhouette(T,meshes,box,'x'),side:silhouette(T,meshes,box,'y')};
  const original=meshes.map(m=>[m.material,m.geometry]),heat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
- let yaw=.65,pitch=.56,mode=-1,cache='',frame,playing=true,time=0,last=0,run;
+ let yaw=.65,pitch=.56,mode=-1,cache='',frame,playing=false,time=0,last=0,run,sequence;
  function render(){
   const {width:w,height:h}=canvas;
   renderer.setSize(w,h,false);camera.aspect=w/h;
@@ -76,7 +76,9 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
  }
  const c=canvas.getContext('2d');
  function paint(){
-  if(!run)return;
+  if(!run){
+   c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(still,0,0);return;
+  }
   const w=canvas.width,h=canvas.height,t=time%6,R=run.results,value=R[mode][1];
   c.clearRect(0,0,w,h);c.save();c.scale(w,h);
   const speed=mode===3?run.inputs.gust:run.inputs.speed;
@@ -86,15 +88,35 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
    wind.transformDirection(camera.matrixWorldInverse);
    c.save();c.translate(.5,.5);c.scale(1/w,1/h);
    c.rotate(Math.atan2(-wind.y,wind.x));c.scale(w,h);c.translate(-.5,-.5);
+   const ramp=sequence&&mode===0?Math.min(1,time*.7):1;
+   c.globalAlpha=ramp;
    for(let i=start;i<end;i++){
     const y=.14+.72*((i*17)%41)/41;
-    const x=((i*.618+time*speed*.022)%1.15)-.08;
+    const x=((i*.618+time*speed*.026*(.45+.55*ramp))%1.15)-.08;
     c.beginPath();
     for(let j=0;j<12;j++){
-     const u=x+j*.008;
+     const u=x+j*.012;
      c.lineTo(u,y+(y>.5?1:-1)*.115*Math.exp(-40*(u-.5)**2-28*(y-.5)**2));
     }
-    c.strokeStyle=i<30?'#72e6df77':'#b0ffec99';c.lineWidth=1.4/h;c.stroke();
+    const jet=c.createLinearGradient(x,0,x+.132,0);
+    jet.addColorStop(0,'#57ccc500');jet.addColorStop(.8,i<30?'#65dedabb':'#befaf388');jet.addColorStop(1,'#dcfff8');
+    c.strokeStyle=jet;c.lineWidth=(i%3+1)*.95/h;c.stroke();
+   }
+   c.restore();
+  }
+  if(mode===0&&speed){
+   // Long streamlines behind the moving tracers show the tunnel envelope.
+   c.save();c.lineWidth=1/h;c.strokeStyle='#55d8d340';
+   const axis=new T.Vector3(0,1,0).transformDirection(camera.matrixWorldInverse);
+   c.translate(.5,.5);c.scale(1/w,1/h);c.rotate(Math.atan2(-axis.y,axis.x));c.scale(w,h);
+   if(sequence)c.globalAlpha=Math.min(1,time*.7);
+   for(let k=-12;k<=12;k++){
+    c.beginPath();
+    for(let j=-60;j<=60;j++){
+     const x=j/90,y=k*.033;
+     c.lineTo(x,y+Math.sign(y)*.115*Math.exp(-40*x*x-28*y*y));
+    }
+    c.stroke();
    }
    c.restore();
   }
@@ -117,11 +139,26 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
    c.fillStyle='#294540';c.fillRect(.16*w,.83*h,.68*w,7);
    c.fillStyle='#bcf586';c.fillRect(.16*w,.83*h,.68*w*f,7);
    c.font='bold '+Math.max(16,h*.034)+'px monospace';
-   c.fillText(mode===4?(value*t/6).toFixed(1)+' min  /  '+Math.round(f*100)+'% charge':Math.round(value*f)+' g payload',w*.16,h*.81);
+   if(!sequence)c.fillText(mode===4?(value*t/6).toFixed(1)+' min  /  '+Math.round(f*100)+'% charge':Math.round(value*f)+' g payload',w*.16,h*.81);
   }
  }
  function tick(now){
-  if(playing&&now-last>32){time+=Math.min(.1,(now-last)/1000);last=now;paint()}
+  if(playing&&now-last>32){
+   const dt=Math.min(.15,(now-last)/1000);last=now;
+   if(sequence){
+    const s=sequence;
+    s.elapsed+=dt;
+    const next=s.ends.findIndex(end=>s.elapsed<end);
+    if(next<0){
+     sequence=null;playing=false;s.done();return;
+    }
+    const start=s.ends[next-1]||0;
+    time=6*(s.elapsed-start)/(s.ends[next]-start);
+    if(mode!==next){mode=next;tint(mode)}
+    s.progress(mode,s.elapsed/s.ends.at(-1));
+   }else time+=dt;
+   paint();
+  }
   if(playing)frame=requestAnimationFrame(tick);
  }
  function resize(){canvas.width=Math.max(300,Math.round(canvas.clientWidth*1.5));canvas.height=Math.max(200,Math.round(canvas.clientHeight*1.5));render();paint()}
@@ -130,8 +167,18 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
  canvas.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.01;pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];render();paint()};
  canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
- frame=requestAnimationFrame(tick);
- return {g,show(data,n){run=data;mode=n;time=0;tint(n);paint()},
- toggle(){playing=!playing;if(playing)frame=requestAnimationFrame(tick);else cancelAnimationFrame(frame);return playing},
+ function play(active){
+  cancelAnimationFrame(frame);playing=active;last=performance.now();
+  if(active)frame=requestAnimationFrame(tick);
+ }
+ return {g,
+ idle(){play(false);run=sequence=null;mode=-1;tint(0);paint()},
+ start(data,progress,done){
+  run=data;mode=0;time=0;tint(0);
+  sequence={elapsed:0,ends:[3.6,5.5,7.3,9.5,11.5,13.5],progress,done};
+  progress(0,0);paint();play(true);
+ },
+ show(data,n,animate=true){sequence=null;run=data;mode=n;time=0;tint(n);paint();play(animate)},
+ toggle(){play(!playing);return playing},
  destroy(){observer.disconnect();cancelAnimationFrame(frame);meshes.forEach((m,i)=>{if(m.geometry!==original[i][1])m.geometry.dispose()});heat.dispose();renderer.dispose?.()}};
 }

@@ -30,13 +30,20 @@ export async function openFlightLab(opts){
  form,.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}input{display:block;min-width:0;width:100%;margin-top:4px;font-size:15px;cursor:text}label{min-width:0}aside>*{margin-bottom:12px}form button{grid-column:1/-1}summary{cursor:pointer;color:#c6f184}#note{padding:11px;border-left:2px solid #b5eb89;background:#172c28;color:#def0e7}
  footer{border-top:1px solid #304541;padding-top:14px;margin-top:16px}#status{color:#ffce93;margin-top:8px}#saved{display:grid;gap:7px;margin-top:12px}article{border-top:1px solid #38534c;padding:10px 0;overflow-wrap:anywhere}article img{width:170px;vertical-align:middle;background:#142724}#title{overflow-wrap:anywhere}#extra{margin:9px 0}select{max-width:160px}
  @media(max-width:800px){main{grid-template-columns:1fr}section{padding:12px}#cards button{padding:7px;font-size:11px}strong{font-size:14px}#legend{max-width:65%}canvas{height:310px}}
+ [hidden]{display:none!important}
+ #test{min-height:44px;font-size:16px}#steps{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:15px 0}
+ #steps span{border-top:3px solid #34504a;padding-top:8px;color:#a5bbb6;font-size:12px}
+ #steps .done{border-color:#8bc9bd}#steps .now{color:#c6f184;border-color:#c6f184}
+ #progress{height:4px;background:#c6f184;position:absolute;bottom:0;left:0;width:0}
+ #skip{position:absolute;bottom:12px;right:12px}#legend{color:#c6f184;letter-spacing:.3px}
+ @media(max-width:540px){#steps{grid-template-columns:repeat(3,1fr)}#drag{max-width:48%}}
  </style><section><header><div><b>PROTODRONE / 06</b><h2>Virtual Testing Lab</h2><p id="title"></p></div><div class="row"><button id="checks">Design checks</button><button id="close">Back to design ×</button></div></header>
- <main><div><div class="stage"><canvas id="view" aria-label="Animated model, drag to rotate"></canvas><span id="legend">Measuring geometry…</span><button id="pause">Ⅱ Pause</button><span id="drag">Drag to orbit · illustrative replay</span></div><div id="cards"></div><p id="detail"></p></div>
- <aside><b>TEST CONDITIONS</b><p id="geometry"></p><form id="form"><button class="primary">Run simulation →</button></form><p id="defaults"></p><p id="note" role="status"></p><p id="extra"></p><details><summary>Model assumptions</summary><p id="method"></p></details><p id="scope"></p></aside></main>
- <footer><button id="save" class="primary">Save run</button><button id="history">Saved runs</button><select id="format" aria-label="Export format"><option value="html">Printable report</option><option>CSV</option><option>JSON</option></select><button id="export">Export ↓</button><small>Saved in this browser</small></footer><p id="status" role="status"></p><div id="saved"></div></section>`;
+ <main><div><div class="stage"><canvas id="view" aria-label="Animated model, drag to rotate"></canvas><span id="legend">Measuring geometry…</span><button id="pause" hidden>Ⅱ Pause</button><span id="drag">Drag to orbit</span><button id="skip" hidden>Skip to results</button><div id="progress"></div></div><div id="steps"></div><div id="cards"></div><p id="detail"></p></div>
+ <aside><b>TEST CONDITIONS</b><p id="geometry"></p><form id="form"><button class="primary" id="test" disabled>Start test</button></form><p id="defaults"></p><p id="note" role="status"></p><p id="extra"></p><details><summary>Model assumptions</summary><p id="method"></p></details><p id="scope"></p></aside></main>
+ <footer><button id="save" class="primary" disabled>Save run</button><button id="history">Saved runs</button><select id="format" aria-label="Export format"><option value="html">Printable report</option><option>CSV</option><option>JSON</option></select><button id="export" disabled>Export ↓</button><small>Saved in this browser</small></footer><p id="status" role="status"></p><div id="saved"></div></section>`;
  document.body.append(dialog);
  let view,run,mode=0,history=false;
- dialog.onclose=()=>{view?.destroy();dialog.remove()};
+ dialog.onclose=()=>{view?.destroy();opts.release?.();dialog.remove()};
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  $('close').onclick=()=>dialog.close();
  $('checks').onclick=()=>{dialog.close();opts.checks()};
@@ -67,15 +74,57 @@ export async function openFlightLab(opts){
  const method='Mesh projections in mm, air density 1.225 kg/m³, 5 W electronics, constant power, 80% usable battery. Gust is evaluated separately with side Cd 1. '+(fixed?'Level flight, parabolic drag polar, span efficiency 0.8, drive efficiency 65%, uniform wing load.':'Four equal rotors, static induced power plus drag × speed, 58% efficiency. Arm lever estimated as span/3.')+' '+$('defaults').textContent;
  $('method').textContent=method;
  $('pause').onclick=()=>$('pause').textContent=view.toggle()?'Ⅱ Pause':'▷ Play';
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('pause').click();
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const phases=['Wind tunnel','Pressure','Root load','Side gust','Endurance','Payload'];
+ const steps=phases.map((name,i)=>{
+  const step=document.createElement('span');step.textContent='0'+(i+1)+' / '+name;$('steps').append(step);return step;
+ });
+ function controls(running){
+  for(const input of $('form').querySelectorAll('input'))input.disabled=running;
+  $('skip').hidden=!running;
+  $('history').disabled=running;
+  $('test').disabled=false;
+  $('test').textContent=running?'Stop test':run?'Run again':'Start test';
+ }
+ function reset(){
+  view.idle();run=null;controls(false);
+  $('pause').hidden=true;$('progress').style.width='0';
+  $('steps').hidden=false;steps.forEach(step=>step.className='');
+  $('save').disabled=$('export').disabled=true;
+  $('legend').textContent='READY  /  Drag to inspect';
+  $('drag').textContent='3D preview';
+  $('detail').textContent='Start the test to watch all six stages. Readings appear at the end.';
+  $('cards').replaceChildren();$('extra').textContent=$('status').textContent='';
+  $('note').hidden=true;
+ }
+ function progress(n,fraction){
+  $('progress').style.width=fraction*100+'%';
+  if(n===mode)return;
+  mode=n;
+  $('legend').textContent='0'+(n+1)+' / 06   '+phases[n].toUpperCase();
+  $('detail').textContent=hints[n];
+  steps.forEach((step,i)=>step.className=i===n?'now':i<n?'done':'');
+ }
+
  function select(n){
-  mode=n;view.show(run,n);
+  mode=n;view.show(run,n,!reduced);$('pause').textContent=reduced?'▷ Play':'Ⅱ Pause';
   $('legend').textContent=hints[n];$('detail').textContent=run.results[n][3];
   [...$('cards').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===n));
  }
- function calculate(){
+ function start(){
+  history=false;list();reset();
   const inputs=Object.fromEntries([...new FormData($('form'))].map(([name,v])=>[name,+v]));
   run={version:1,title,g,inputs,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
+  mode=-1;controls(true);
+  $('pause').hidden=false;$('pause').textContent='Ⅱ Pause';
+  $('drag').textContent='Illustrative simulation';
+  if(reduced){finish();return}
+  $('view').scrollIntoView({block:'nearest'});
+  view.start(run,progress,finish);
+ }
+ function finish(){
+  controls(false);$('steps').hidden=true;$('note').hidden=false;
+  $('progress').style.width='100%';$('drag').textContent='Illustrative replay · drag to orbit';
   $('cards').replaceChildren();
   run.results.slice(0,6).forEach(([label,v,u],i)=>{
    const btn=document.createElement('button');btn.textContent=label;
@@ -84,11 +133,14 @@ export async function openFlightLab(opts){
   });
   $('note').textContent=run.note;$('note').style.borderColor=run.ok?'#b5eb89':'#ffad70';
   $('extra').textContent=run.results.slice(6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
-  $('status').textContent='';$('save').disabled=$('export').disabled=false;select(mode);
+  $('status').textContent='';$('save').disabled=$('export').disabled=false;select(0);
+  $('detail').textContent='Test complete. Select a reading to replay that stage.';
+  $('cards').scrollIntoView({block:'nearest'});
  }
- $('form').oninput=()=>{$('save').disabled=$('export').disabled=true;$('status').textContent='Inputs changed. Run simulation to update the results.';$('note').textContent='Showing previous run. Apply the new conditions to recalculate.'};
- $('form').onsubmit=e=>{e.preventDefault();calculate()};
- calculate();
+ $('form').oninput=()=>{if(run)reset()};
+ $('form').onsubmit=e=>{e.preventDefault();if(!$('skip').hidden)reset();else start()};
+ $('skip').onclick=finish;
+ reset();
  function snapshot(){
   const src=$('view'),c=document.createElement('canvas');c.width=720;c.height=720*src.height/src.width;
   const ctx=c.getContext('2d');ctx.fillStyle='#102522';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,0,0,c.width,c.height);

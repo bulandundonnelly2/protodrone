@@ -2117,18 +2117,25 @@ const openGeometryTests=installTestPanel({
  shape,el
 });
 $('runTestLab').onclick=async()=>{
- if(creativeStage<4||!sculptReady)return openGeometryTests();
- if(!exportReady()){ $('processHint').textContent='Wait for the current model to finish building, then try again.';return }
+ if(!paths.length||proposed.length||!canInspectConcept(currentPhysics()))return openGeometryTests();
+ let temporary;
+ if(creativeStage>=3&&!exportReady()){ $('processHint').textContent='Wait for the current model to finish building, then try again.';return }
  const button=$('runTestLab');
  if(button.disabled)return;
  button.disabled=true;
  try{
   const {openFlightLab}=await import('./lab/flight.mjs');
   const physics=currentPhysics(),input=hoverInput(),fixed=physics?physics.form==='swept':fixedMode();
-  await openFlightLab({T:THREE,group:modelGroup,visible:m=>visiblePart(m,assembled()),title:$('projectTitle').value.trim()||'Untitled study',
+  if(creativeStage<3){
+   await loadGeometryTools();
+   const snapshot=clone(paths);
+   temporary=new THREE.Group();
+   buildStudioParts(temporary,snapshot,snapshot.map(samplePath),[],[]);
+  }
+  await openFlightLab({T:THREE,group:temporary||modelGroup,release:temporary?()=>disposeGroup(temporary):null,visible:m=>visiblePart(m,showParts),title:$('projectTitle').value.trim()||'Untitled study',
    fixed,wing:physics?.checks.fixedWing,diameter:paths.find(p=>p.skeleton?.diameter)?.skeleton.diameter,
    mass:fixed?input.fixedMass:input.mass,thrust:fixed?null:input.thrust,download:downloadDesign,checks:openGeometryTests});
- }catch(error){console.error(error);$('processHint').textContent='Testing Lab unavailable · '+error.message}
+ }catch(error){if(temporary)disposeGroup(temporary);console.error(error);$('processHint').textContent='Testing Lab unavailable · '+error.message}
  finally{button.disabled=false}
 };
 $('addFrame').onclick=()=>{
