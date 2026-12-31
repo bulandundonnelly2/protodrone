@@ -288,6 +288,10 @@
 #surfaceLab label{display:block;font-size:12px;margin:5px 0}
 #surfaceLab select,#surfaceLab button,#surfaceLab input{width:100%;max-width:none}
 #surfaceLab output{float:right;color:var(--lime);font-weight:600}
+#slTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:5px 0 12px}
+#slTiles button{padding:4px;min-width:0;font-size:11px;line-height:1.3;display:block}
+#slTiles canvas{display:block;width:100%;height:auto;border-radius:3px;margin-bottom:4px}
+#slSuggestion{color:var(--lime);font-size:12px;margin:8px 0}
 #slOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #slOptions button{padding:4px;min-width:0;font-size:11px}
 #slOptions canvas{display:block;width:100%;height:auto;aspect-ratio:1.3;border-radius:3px;margin-bottom:5px}
@@ -394,6 +398,7 @@
 <aside class="panel design-controls foldable-panel" id="controlsPanel"><div class="head"><h2>Design Intelligence</h2><span class="tag">02</span><button id="expandIntelligence" class="panel-fold" type="button" aria-label="Expand Design Intelligence reading view" title="Expand reading view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H5v8M5 5l7 7M11 19h8v-8m0 8-7-7"/></svg></button><button type="button" class="panel-fold" id="foldControls" aria-controls="controlsPanel" aria-expanded="true" aria-label="Collapse design intelligence" title="Collapse design intelligence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div><div class="body"><section id="skinPanel" hidden class="component-disclosure"><p class="eyebrow">05 / BIOMIMETIC SKIN LAB</p>
 <div id="surfaceLab">
 <div class="slSource"><img id="slPhoto" alt="Selected surface reference" hidden><div><label for="slRef">Surface reference</label><select id="slRef"></select></div></div>
+<p id="slSuggestion"></p><div id="slTiles" role="group" aria-label="Nature patterns"></div>
 <button type="button" id="slAnalyse">Analyse surface with AI</button>
 <p class="muted" role="status" id="slStatus"></p>
 <div id="slOptions" aria-label="Skin proposals"></div>
@@ -407,7 +412,7 @@
 <button id="slLens" type="button" aria-pressed="false">Surface Intelligence Lens</button>
 <div id="slInfo" hidden role="status"></div>
 <p class="muted">Visual simulation only. Relief leaves geometry unchanged. Functional ideas are unverified hypotheses requiring physical tests.</p>
-</div><div class="setting"><label>Skin colour <input id="skinColour" type="color" value="#aeb7be"></label><label>Pattern colour <input id="skinAccent" type="color" value="#273e37"></label><label>Finish <select id="skinFinish"><option value="iridescent">Iridescent</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="gloss">Gloss</option><option value="ceramic">Ceramic look</option><option value="rubber">Soft-touch look</option><option value="brushed">Brushed metal look</option><option value="anodised">Anodised look</option></select></label><label>Skin <select id="skinPattern"><option value="plain">Solid colour</option><optgroup label="Nature inspired"><option value="scales">Scale rhythm</option><option value="cells">Cellular pattern</option><option value="veins">Branching pattern</option><option value="stripes">Flowing stripes</option><option value="ripples">Water ripples</option><option value="rings">Growth rings</option><option value="feathers">Feather rhythm</option><option value="spots">Organic spots</option><option value="marble">Mineral veins</option><option value="dunes">Sand contours</option></optgroup><optgroup label="Geometric"><option value="triangles">Triangular tessellation</option><option value="diamonds">Diamond lattice</option><option value="dots">Halftone dots</option><option value="topography">Topographic contours</option><option value="gradient">Colour gradient</option></optgroup><optgroup label="Industrial"><option value="carbon">Carbon weave look</option><option value="brushedLines">Brushed texture</option><option value="panels">Panel graphics</option><option value="chevrons">Chevron graphics</option><option value="racing">Racing stripes</option></optgroup><optgroup label="Camo-inspired fashion graphics"><option value="woodland">Woodland camo print</option><option value="desert">Desert camo print</option><option value="arctic">Arctic camo print</option><option value="urban">Urban camo print</option><option value="digitalCamo">Digital camo print</option></optgroup><optgroup label="Nature"><option value="leaf">Leaf veins</option><option value="bark">Tree bark</option><option value="stone">Stone mosaic</option><option value="moss">Moss &amp; lichen</option></optgroup><optgroup label="Animal"><option value="tiger">Tiger stripes</option><option value="zebra">Zebra stripes</option><option value="leopard">Leopard rosettes</option><option value="shark">Shark-inspired micro pattern</option><option value="owl">Owl feather marks</option><option value="butterfly">Butterfly wing graphics</option><option value="reptile">Reptile scales</option></optgroup><optgroup label="Digital"><option value="pixels">Pixel grid</option><option value="circuit">Circuit traces</option><option value="glitch">Glitch art</option><option value="mesh">Data mesh</option><option value="hextech">Hex tech</option><option value="blueprint">Blueprint graphics</option></optgroup><optgroup label="Images"><option value="reference">Original reference photo</option><option value="upload">Custom image</option></optgroup></select></label><label>Browse collection <select id="skinFamily"><option value="all">All styles</option><option>Nature inspired</option><option>Geometric</option><option>Industrial</option><option>Camo-inspired fashion graphics</option><option>Nature</option><option>Animal</option><option>Digital</option></select></label><div id="skinSwatches" aria-label="Pattern previews"></div><label>Pattern rotation <output id="skinRotationVal">0°</output></label><input id="skinRotation" type="range" min="0" max="360" step="5" value="0"><label>Pattern strength <output id="skinStrengthVal">70%</output></label><input id="skinStrength" type="range" min="0" max="100" value="70"><label>Pattern scale <output id="skinScaleVal">100%</output></label><input id="skinScale" type="range" min="50" max="300" value="100"><label class="upload">＋ Upload custom skin<input id="skinFile" type="file" accept="image/png,image/jpeg,image/webp"></label><p id="skinStatus" class="muted" role="status"></p><button id="skinReset" style="width:100%">Reset skin</button><button id="skinSave" style="width:100%;margin-top:6px">Save rendered image</button><p class="muted">Patterns are visual interpretations, not functional surface treatments. Photo skins use a planar projection; sides may stretch. OBJ export remains geometry-only.</p></div></section><details id="designDNA" class="component-disclosure"><summary>DESIGN DNA <span id="dnaCount" class="component-count">0 traits</span></summary><p class="muted">The creative record of this concept: where its ideas came from, how they were translated and what is actually represented.</p><div id="dnaOverview"></div><div id="dnaTraits"></div><label for="dnaDecision" class="muted">Your design decisions</label><textarea id="dnaDecision" rows="3" maxlength="3000" placeholder="What did you keep, change or reject, and why?" style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;padding:6px"></textarea><div class="stack" style="margin-top:8px"><button id="dnaCapture" style="width:100%">Capture design version</button><button id="dnaExport" style="width:100%">Export Design DNA · JSON</button></div><p id="dnaStatus" class="muted" role="status">Versions stay in this session; export to keep a record.</p><div id="dnaVersions"></div><p class="muted">Creative correspondence is not scientific or flight validation. Cosmetic skins do not establish a functional benefit.</p></details><details id="technologyLens" class="component-disclosure"><summary>TECHNOLOGY LENS</summary><div id="lensContent" class="muted"></div><label class="muted" for="lensQuality">Natural quality</label><select id="lensQuality" style="width:100%"></select><div id="lensDiscovery"></div><div id="biologicalConnection" hidden><p class="eyebrow">ORIGINAL NATURAL REFERENCE</p><div id="bioPhotoWrap" style="position:relative;width:100%;line-height:0"><img id="bioPhoto" alt="Original photograph used for analysis" style="display:block;width:100%;height:auto;border-radius:6px;cursor:crosshair"><span id="bioMarker" hidden style="position:absolute;width:24px;height:24px;border:2px solid #c6f184;border-radius:50%;box-shadow:0 0 0 3px #10221c99;transform:translate(-50%,-50%);pointer-events:none"></span></div><p id="bioAttribution" class="muted"></p><a id="bioSource" target="_blank" rel="noopener noreferrer" style="color:#c6f184;font-size:11px" hidden>Original photograph and rights</a><p id="bioEvidence" class="muted" role="status"></p><button id="bioClearMark" style="width:100%;margin-bottom:8px" disabled>Clear marked feature</button></div><div id="lensConnection"></div><button id="lensLink" style="width:100%">Link selected sketch line</button><button id="lensUnlink" style="width:100%;margin-top:4px">Remove selected link</button><label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="lensHighlight" type="checkbox" checked> Highlight linked regions</label><label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="lensIsolate" type="checkbox" disabled> Isolate linked components in 3D</label><p id="lensMatchStatus" class="muted" role="status"></p><div id="lensInvestigation"></div><label for="lensHypothesis" class="muted">Your hypothesis</label><textarea id="lensHypothesis" rows="2" placeholder="I think… because…" style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px"></textarea><label for="lensObservation" class="muted">Your experimental observation</label><textarea id="lensObservation" rows="2" placeholder="What did you observe? Include units and method if measured." style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px"></textarea></details><details id="functionalLens" class="component-disclosure"><summary>FUNCTIONAL LENS <span class="component-count">Concept</span></summary><p class="muted">Review the concept against selected exploration objectives. This is a visual concept review, not an assessment of flight readiness.</p><div id="functionalPurpose"></div><label class="review-check"><input id="functionalShow" type="checkbox"> Highlight core concept geometry in Sketch</label><button id="functionalReview" type="button" style="width:100%">Review concept</button><div id="functionalResults"></div><label class="muted" for="functionalNotes">Questions for an engineering review</label><textarea id="functionalNotes" rows="4" maxlength="1500" placeholder="What needs to be investigated before this becomes a real product?"></textarea><p class="muted">Physical feasibility, mass, propulsion, clearances, stability, and aerodynamic performance require independent engineering evaluation. No flight capability is inferred from visual symbols.</p></details><details id="coherencePanel" class="component-disclosure"><summary>SYMMETRY &amp; COHERENCE <span id="coherenceCount" class="component-count">Review</span></summary><p class="muted">Find possible accidental geometry conflicts without removing the natural character of your design.</p><label class="muted" for="coherenceMode">Symmetry intention</label><select id="coherenceMode"><option value="precise">Precise · close bilateral match</option><option value="balanced" selected>Balanced · allow small deviations</option><option value="natural">Natural · welcome organic asymmetry</option><option value="free">Free · no mirroring expectation</option></select><p id="coherenceModeHint" class="muted"></p><button id="runCoherence" style="width:100%">Review sketch geometry</button><label class="review-check"><input id="coherenceShow" type="checkbox" checked> Show selected finding on sketch</label><p id="coherenceStatus" class="muted" role="status">Accept a sketch, then run a review.</p><div id="coherenceResults"></div><p class="muted">Visual heuristics only. Intersections may be deliberate joints, internal details or layered forms. This is not a structural, aerodynamic or flight assessment.</p></details><details id="designEvolution" class="component-disclosure"><summary>DESIGN EVOLUTION <span class="component-count">BETA</span></summary><p class="muted">Explore variations of your current sketch. Protect inherited traits and retain the original. This is a visual design experiment, not engineering optimisation.</p><p class="eyebrow">01 / PROTECT TRAITS</p><div id="evoLocks"></div><label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="evoProtectParts" type="checkbox" checked> Protect placed components and construction geometry</label><label class="review-check"><input id="protectArchitecture" type="checkbox" checked> Preserve core concept symbols during automatic variations</label><p class="muted">Manual sketch edits remain available.</p><p class="eyebrow">02 / EVOLVE FORM</p><label for="evoStrength" class="muted">Variation strength <output id="evoStrengthValue">65%</output></label><input id="evoStrength" type="range" min="10" max="100" value="65" style="width:100%"><button id="evoGenerate" style="width:100%">Explore three forms</button><p class="eyebrow">03 / CROSS-POLLINATE</p><p class="muted">Analyse a second natural reference and select its qualities. The studio can propose additional visual motifs while leaving your existing geometry untouched.</p><button id="evoCross" style="width:100%">Explore new natural influence</button><p id="evoStatus" class="muted" role="status">Accept or draw a sketch to begin.</p><button id="evoOpenComparison" type="button" hidden style="width:100%;margin:8px 0">Open large comparison ↗</button><div id="evoCompare"></div><button id="evoRestore" style="width:100%;margin-top:6px" hidden>Restore previous generation</button><p class="muted">Accepting a variation captures the parent sketch. Changed geometry needs a fresh review of biological correspondence.</p></details></div></aside></main><dialog id="bankPreview" aria-labelledby="bankPreviewTitle"><header><h2 id="bankPreviewTitle">Component adaptation</h2><button id="bankClose" type="button" aria-label="Close adaptation preview">Close</button></header><p id="bankPreviewDesc"></p><div class="bank-compare"><figure><figcaption>Current component</figcaption><div id="bankBefore"></div></figure><figure><figcaption>Proposed component</figcaption><div id="bankAfter"></div></figure></div><label for="bankStrength">Adaptation influence <strong id="bankStrengthValue">65%</strong></label><input type="range" id="bankStrength" min="5" max="100" step="5" value="65"><p id="bankReport" role="status" aria-live="polite"></p><div class="bank-preview-actions"><button id="bankRemove" type="button" hidden>Preview original</button><button id="bankApply" type="button" class="active">Apply adaptation</button></div></dialog><dialog id="presentationDialog" aria-labelledby="presentationTitle"><header class="presentation-toolbar"><div><strong>PROTODRONE / PRESENTATION</strong><p>Review the current accepted design and its recorded creative journey.</p></div><div class="presentation-actions"><button id="printPresentation" type="button">Print / Save PDF</button><button id="closePresentation" type="button">Close ×</button></div></header><article id="presentationReport"></article></dialog><dialog id="directionLab" aria-labelledby="labTitle">
+</div><div class="setting"><label>Skin colour <input id="skinColour" type="color" value="#aeb7be"></label><label>Pattern colour <input id="skinAccent" type="color" value="#273e37"></label><label>Finish <select id="skinFinish"><option value="iridescent">Iridescent</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="gloss">Gloss</option><option value="ceramic">Ceramic look</option><option value="rubber">Soft-touch look</option><option value="brushed">Brushed metal look</option><option value="anodised">Anodised look</option></select></label><label>Skin <select id="skinPattern"><option value="plain">Solid colour</option><optgroup label="Nature inspired"><option value="scales">Fish scales</option><option value="cells">Cellular pattern</option><option value="veins">Branching pattern</option><option value="stripes">Flowing stripes</option><option value="ripples">Water ripples</option><option value="rings">Growth rings</option><option value="feathers">Bird feathers</option><option value="spots">Organic spots</option><option value="marble">Mineral veins</option><option value="dunes">Sand contours</option></optgroup><optgroup label="Geometric"><option value="triangles">Triangular tessellation</option><option value="diamonds">Diamond lattice</option><option value="dots">Halftone dots</option><option value="topography">Topographic contours</option><option value="gradient">Colour gradient</option></optgroup><optgroup label="Industrial"><option value="carbon">Carbon weave look</option><option value="brushedLines">Brushed texture</option><option value="panels">Panel graphics</option><option value="chevrons">Chevron graphics</option><option value="racing">Racing stripes</option></optgroup><optgroup label="Camo-inspired fashion graphics"><option value="woodland">Woodland camo print</option><option value="desert">Desert camo print</option><option value="arctic">Arctic camo print</option><option value="urban">Urban camo print</option><option value="digitalCamo">Digital camo print</option></optgroup><optgroup label="Nature"><option value="leaf">Leaf veins</option><option value="bark">Tree bark</option><option value="stone">Stone mosaic</option><option value="moss">Moss &amp; lichen</option></optgroup><optgroup label="Animal"><option value="tiger">Tiger stripes</option><option value="zebra">Zebra stripes</option><option value="leopard">Leopard rosettes</option><option value="shark">Shark-inspired micro pattern</option><option value="owl">Owl feather marks</option><option value="butterfly">Butterfly wing graphics</option><option value="reptile">Reptile scales</option></optgroup><optgroup label="Digital"><option value="pixels">Pixel grid</option><option value="circuit">Circuit traces</option><option value="glitch">Glitch art</option><option value="mesh">Data mesh</option><option value="hextech">Hex tech</option><option value="blueprint">Blueprint graphics</option></optgroup><optgroup label="Images"><option value="reference">Original reference photo</option><option value="upload">Custom image</option></optgroup></select></label><label>Browse collection <select id="skinFamily"><option value="all">All styles</option><option>Nature inspired</option><option>Geometric</option><option>Industrial</option><option>Camo-inspired fashion graphics</option><option>Nature</option><option>Animal</option><option>Digital</option></select></label><div id="skinSwatches" aria-label="Pattern previews"></div><label>Pattern rotation <output id="skinRotationVal">0°</output></label><input id="skinRotation" type="range" min="0" max="360" step="5" value="0"><label>Pattern strength <output id="skinStrengthVal">70%</output></label><input id="skinStrength" type="range" min="0" max="100" value="70"><label>Pattern scale <output id="skinScaleVal">100%</output></label><input id="skinScale" type="range" min="50" max="300" value="100"><label class="upload">＋ Upload custom skin<input id="skinFile" type="file" accept="image/png,image/jpeg,image/webp"></label><p id="skinStatus" class="muted" role="status"></p><button id="skinReset" style="width:100%">Reset skin</button><button id="skinSave" style="width:100%;margin-top:6px">Save rendered image</button><p class="muted">Patterns are visual interpretations, not functional surface treatments. Photo skins use a planar projection; sides may stretch. OBJ export remains geometry-only.</p></div></section><details id="designDNA" class="component-disclosure"><summary>DESIGN DNA <span id="dnaCount" class="component-count">0 traits</span></summary><p class="muted">The creative record of this concept: where its ideas came from, how they were translated and what is actually represented.</p><div id="dnaOverview"></div><div id="dnaTraits"></div><label for="dnaDecision" class="muted">Your design decisions</label><textarea id="dnaDecision" rows="3" maxlength="3000" placeholder="What did you keep, change or reject, and why?" style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;padding:6px"></textarea><div class="stack" style="margin-top:8px"><button id="dnaCapture" style="width:100%">Capture design version</button><button id="dnaExport" style="width:100%">Export Design DNA · JSON</button></div><p id="dnaStatus" class="muted" role="status">Versions stay in this session; export to keep a record.</p><div id="dnaVersions"></div><p class="muted">Creative correspondence is not scientific or flight validation. Cosmetic skins do not establish a functional benefit.</p></details><details id="technologyLens" class="component-disclosure"><summary>TECHNOLOGY LENS</summary><div id="lensContent" class="muted"></div><label class="muted" for="lensQuality">Natural quality</label><select id="lensQuality" style="width:100%"></select><div id="lensDiscovery"></div><div id="biologicalConnection" hidden><p class="eyebrow">ORIGINAL NATURAL REFERENCE</p><div id="bioPhotoWrap" style="position:relative;width:100%;line-height:0"><img id="bioPhoto" alt="Original photograph used for analysis" style="display:block;width:100%;height:auto;border-radius:6px;cursor:crosshair"><span id="bioMarker" hidden style="position:absolute;width:24px;height:24px;border:2px solid #c6f184;border-radius:50%;box-shadow:0 0 0 3px #10221c99;transform:translate(-50%,-50%);pointer-events:none"></span></div><p id="bioAttribution" class="muted"></p><a id="bioSource" target="_blank" rel="noopener noreferrer" style="color:#c6f184;font-size:11px" hidden>Original photograph and rights</a><p id="bioEvidence" class="muted" role="status"></p><button id="bioClearMark" style="width:100%;margin-bottom:8px" disabled>Clear marked feature</button></div><div id="lensConnection"></div><button id="lensLink" style="width:100%">Link selected sketch line</button><button id="lensUnlink" style="width:100%;margin-top:4px">Remove selected link</button><label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="lensHighlight" type="checkbox" checked> Highlight linked regions</label><label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="lensIsolate" type="checkbox" disabled> Isolate linked components in 3D</label><p id="lensMatchStatus" class="muted" role="status"></p><div id="lensInvestigation"></div><label for="lensHypothesis" class="muted">Your hypothesis</label><textarea id="lensHypothesis" rows="2" placeholder="I think… because…" style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px"></textarea><label for="lensObservation" class="muted">Your experimental observation</label><textarea id="lensObservation" rows="2" placeholder="What did you observe? Include units and method if measured." style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px"></textarea></details><details id="functionalLens" class="component-disclosure"><summary>FUNCTIONAL LENS <span class="component-count">Concept</span></summary><p class="muted">Review the concept against selected exploration objectives. This is a visual concept review, not an assessment of flight readiness.</p><div id="functionalPurpose"></div><label class="review-check"><input id="functionalShow" type="checkbox"> Highlight core concept geometry in Sketch</label><button id="functionalReview" type="button" style="width:100%">Review concept</button><div id="functionalResults"></div><label class="muted" for="functionalNotes">Questions for an engineering review</label><textarea id="functionalNotes" rows="4" maxlength="1500" placeholder="What needs to be investigated before this becomes a real product?"></textarea><p class="muted">Physical feasibility, mass, propulsion, clearances, stability, and aerodynamic performance require independent engineering evaluation. No flight capability is inferred from visual symbols.</p></details><details id="coherencePanel" class="component-disclosure"><summary>SYMMETRY &amp; COHERENCE <span id="coherenceCount" class="component-count">Review</span></summary><p class="muted">Find possible accidental geometry conflicts without removing the natural character of your design.</p><label class="muted" for="coherenceMode">Symmetry intention</label><select id="coherenceMode"><option value="precise">Precise · close bilateral match</option><option value="balanced" selected>Balanced · allow small deviations</option><option value="natural">Natural · welcome organic asymmetry</option><option value="free">Free · no mirroring expectation</option></select><p id="coherenceModeHint" class="muted"></p><button id="runCoherence" style="width:100%">Review sketch geometry</button><label class="review-check"><input id="coherenceShow" type="checkbox" checked> Show selected finding on sketch</label><p id="coherenceStatus" class="muted" role="status">Accept a sketch, then run a review.</p><div id="coherenceResults"></div><p class="muted">Visual heuristics only. Intersections may be deliberate joints, internal details or layered forms. This is not a structural, aerodynamic or flight assessment.</p></details><details id="designEvolution" class="component-disclosure"><summary>DESIGN EVOLUTION <span class="component-count">BETA</span></summary><p class="muted">Explore variations of your current sketch. Protect inherited traits and retain the original. This is a visual design experiment, not engineering optimisation.</p><p class="eyebrow">01 / PROTECT TRAITS</p><div id="evoLocks"></div><label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="evoProtectParts" type="checkbox" checked> Protect placed components and construction geometry</label><label class="review-check"><input id="protectArchitecture" type="checkbox" checked> Preserve core concept symbols during automatic variations</label><p class="muted">Manual sketch edits remain available.</p><p class="eyebrow">02 / EVOLVE FORM</p><label for="evoStrength" class="muted">Variation strength <output id="evoStrengthValue">65%</output></label><input id="evoStrength" type="range" min="10" max="100" value="65" style="width:100%"><button id="evoGenerate" style="width:100%">Explore three forms</button><p class="eyebrow">03 / CROSS-POLLINATE</p><p class="muted">Analyse a second natural reference and select its qualities. The studio can propose additional visual motifs while leaving your existing geometry untouched.</p><button id="evoCross" style="width:100%">Explore new natural influence</button><p id="evoStatus" class="muted" role="status">Accept or draw a sketch to begin.</p><button id="evoOpenComparison" type="button" hidden style="width:100%;margin:8px 0">Open large comparison ↗</button><div id="evoCompare"></div><button id="evoRestore" style="width:100%;margin-top:6px" hidden>Restore previous generation</button><p class="muted">Accepting a variation captures the parent sketch. Changed geometry needs a fresh review of biological correspondence.</p></details></div></aside></main><dialog id="bankPreview" aria-labelledby="bankPreviewTitle"><header><h2 id="bankPreviewTitle">Component adaptation</h2><button id="bankClose" type="button" aria-label="Close adaptation preview">Close</button></header><p id="bankPreviewDesc"></p><div class="bank-compare"><figure><figcaption>Current component</figcaption><div id="bankBefore"></div></figure><figure><figcaption>Proposed component</figcaption><div id="bankAfter"></div></figure></div><label for="bankStrength">Adaptation influence <strong id="bankStrengthValue">65%</strong></label><input type="range" id="bankStrength" min="5" max="100" step="5" value="65"><p id="bankReport" role="status" aria-live="polite"></p><div class="bank-preview-actions"><button id="bankRemove" type="button" hidden>Preview original</button><button id="bankApply" type="button" class="active">Apply adaptation</button></div></dialog><dialog id="presentationDialog" aria-labelledby="presentationTitle"><header class="presentation-toolbar"><div><strong>PROTODRONE / PRESENTATION</strong><p>Review the current accepted design and its recorded creative journey.</p></div><div class="presentation-actions"><button id="printPresentation" type="button">Print / Save PDF</button><button id="closePresentation" type="button">Close ×</button></div></header><article id="presentationReport"></article></dialog><dialog id="directionLab" aria-labelledby="labTitle">
 <div class="labRow"><h2 id="labTitle">Explore designs</h2><button id="labClose">Close ×</button></div>
 <p class="muted">Balanced keeps your sketch exactly as drawn. Click a line in the middle view to lock its shape. Click again to release it.</p>
 <div class="labRow labTools">
@@ -2629,13 +2634,44 @@ function paintSkinPattern(g,mode,base,accent,alpha,scale,rotation){
  const line=(pts)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};
  const circle=(x,y,r,fill=false)=>{g.beginPath();g.arc(x,y,r,0,2*Math.PI);fill?g.fill():g.stroke()};
  const rand=(x,y)=>{let n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
- if(mode==='cells'||mode==='scales'||mode==='feathers'||mode==='spots'||mode==='dots'||mode==='diamonds'||mode==='triangles'||mode==='carbon'){
- const step=mode==='scales'||mode==='feathers'?k*.5:k;
+ if(['scales','feathers','leopard','stone'].includes(mode)){
+  // Paint the same layers at every resolution, including the small proposal tiles.
+  const mixTone=t=>'#'+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*(1-t)+parseInt(accent.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+  const step=mode==='scales'?.50:mode==='feathers'?.87:.94;
+  g.scale(k,k);g.lineCap='round';g.lineJoin='round';
+  for(let row=Math.floor(lo/k/step)-2;row<hi/k/step+2;row++)for(let col=Math.floor(lo/k)-2;col<hi/k+2;col++){
+   const r=rand(col,row),j=rand(row+18,col-12);
+   g.save();g.translate(col+(row&1)*.5,row*step);
+   if(mode==='scales'){
+    g.beginPath();g.moveTo(-.51,-.5);g.lineTo(.51,-.5);g.bezierCurveTo(.56,.04,.25,.37,0,.43);g.bezierCurveTo(-.25,.37,-.56,.04,-.51,-.5);
+    const grad=g.createLinearGradient(0,-.24,0,.44);grad.addColorStop(0,mixTone(.08+r*.16));grad.addColorStop(.77,mixTone(.47+r*.15));grad.addColorStop(1,accent);
+    g.fillStyle=grad;g.fill();g.lineWidth=.043;g.strokeStyle=base;g.stroke();
+    g.globalAlpha=alpha*.65;g.strokeStyle=accent;g.lineWidth=.022;g.beginPath();g.moveTo(-.29,.015);g.quadraticCurveTo(0,.4,.29,.015);g.stroke();
+   }else if(mode==='feathers'){
+    g.rotate((r-.5)*.21);g.beginPath();g.moveTo(0,-.94);g.bezierCurveTo(-.81,-.53,-.55,.21,.04,.73);g.bezierCurveTo(.58,.07,.76,-.49,0,-.94);
+    g.fillStyle=mixTone(.13+.21*j);g.fill();g.strokeStyle=base;g.lineWidth=.035;g.stroke();g.clip();
+    g.strokeStyle=accent;g.lineWidth=.04;line([[0,-.8],[.04,.68]]);
+    for(let i=0;i<12;i++){const y=-.63+i*.105;g.lineWidth=i===7?.075:.021;line([[-.55,y-.31],[.025,y],[.55,y-.36]])}
+   }else if(mode==='leopard'){
+    g.translate((j-.5)*.29,(r-.5)*.28);g.rotate(j*5);g.scale(.77+r*.42,.72+j*.35);
+    g.fillStyle=mixTone(.28);circle(0,0,.28,true);g.fillStyle=accent;
+    for(let i=0;i<7;i++){if(rand(i+col,row)<.16)continue;g.rotate(Math.PI*2/7);g.beginPath();g.ellipse(.28,.01,.066+.058*rand(row,i),.15,0,0,Math.PI*2);g.fill()}
+    circle(.45,-.39,.052+.05*r,true);circle(-.36,.48,.06,true);
+   }else{
+    g.translate((j-.5)*.19,(r-.5)*.2);g.rotate(r*3);g.fillStyle=mixTone(.16+j*.76);
+    g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=.39+.14*rand(col+i,row);g.lineTo(q*Math.cos(a),q*.91*Math.sin(a))}g.closePath();g.fill();g.clip();
+    g.strokeStyle=mixTone(.08);g.lineWidth=.028;line([[-.55,.23],[-.07,.14],[.07,-.02],[.22,-.05],[.51,-.41]]);
+    for(let i=0;i<24;i++){g.fillStyle=i%2?accent:base;circle(rand(i,col)-.5,rand(row,i)-.5,.008+.019*rand(i,row),true)}
+   }
+   g.restore();
+  }
+  g.restore();return;
+ }
+ if(mode==='cells'||mode==='spots'||mode==='dots'||mode==='diamonds'||mode==='triangles'||mode==='carbon'){
+ const step=k;
  for(let row=Math.floor(lo/step);row<hi/step;row++)for(let col=Math.floor(lo/k);col<hi/k;col++){
  let x=col*k+(row%2)*k*.5,y=row*step;
  if(mode==='cells'){g.beginPath();for(let j=0;j<=6;j++){let a=Math.PI/3*j+Math.PI/6,px=x+Math.cos(a)*k*.57,py=y+Math.sin(a)*k*.57;j?g.lineTo(px,py):g.moveTo(px,py)}g.stroke()}
- else if(mode==='scales'){g.beginPath();g.arc(x,y,k*.5,0,Math.PI);g.stroke()}
- else if(mode==='feathers'){g.beginPath();g.moveTo(x-k*.45,y);g.quadraticCurveTo(x,y+k*.8,x+k*.45,y);g.moveTo(x,y-k*.1);g.lineTo(x,y+k*.52);g.stroke()}
  else if(mode==='spots'){g.save();g.translate(x+(rand(col,row)-.5)*k*.4,y);g.rotate(rand(row,col)*Math.PI);g.beginPath();g.ellipse(0,0,k*(.12+.18*rand(col+3,row)),k*.18,0,0,Math.PI*2);g.fill();g.restore()}
  else if(mode==='dots')circle(x,y,k*(.07+.31*(.5+.5*Math.sin(x*.018+y*.014))),true);
  else if(mode==='diamonds')line([[x,y-k*.5],[x+k*.5,y],[x,y+k*.5],[x-k*.5,y],[x,y-k*.5]]);
@@ -2674,12 +2710,10 @@ function paintSkinPattern(g,mode,base,accent,alpha,scale,rotation){
   for(let x=lo;x<hi;x+=k*.8){g.beginPath();for(let y=lo;y<=hi;y+=4){let a=x+k*.32*Math.sin(y/(k*.8)+x*.027)+k*.13*Math.cos(y/(k*.29));y===lo?g.moveTo(a,y):g.lineTo(a,y)}g.stroke();
   if(mode==='leaf')for(let y=lo;y<hi;y+=k){let a=x+k*.32*Math.sin(y/(k*.8)+x*.027);line([[a-k*.36,y-k*.35],[a,y],[a+k*.36,y-k*.35]])}}
  }
- if(mode==='stone'||mode==='moss'||mode==='leopard'||mode==='shark'||mode==='owl'||mode==='reptile'){
+ if(mode==='moss'||mode==='shark'||mode==='owl'||mode==='reptile'){
   const step=mode==='shark'?k*.3:k;
   for(let row=Math.floor(lo/step);row<hi/step;row++)for(let col=Math.floor(lo/step);col<hi/step;col++){let n=rand(row,col),x=col*step+(row%2)*step*.5,y=row*step;
-  if(mode==='stone'){g.fillStyle=mix(base,accent,.15+n*.7);blob(x,y,k*.58,n*9)}
   if(mode==='moss'){g.fillStyle=mix(base,accent,.3+n*.7);for(let j=0;j<5;j++)circle(x+step*(rand(j+row,col)-.5),y+step*(rand(row,j+col)-.5),step*(.05+.2*rand(j,col+row)),true)}
-  if(mode==='leopard'){g.save();g.translate(x,y);g.rotate(n*6.28);g.lineWidth=k*.09;g.beginPath();g.ellipse(0,0,k*.28,k*.19,0,.2,2.8);g.stroke();g.beginPath();g.ellipse(0,0,k*.28,k*.19,0,3.4,6);g.stroke();g.fillStyle=mix(base,accent,.45);circle(0,0,k*.09,true);g.restore()}
   if(mode==='shark'){g.lineWidth=1;line([[x-step*.4,y-step*.3],[x,y+step*.35],[x+step*.4,y-step*.3]])}
   if(mode==='owl'){g.lineWidth=k*.08;g.beginPath();g.ellipse(x,y,k*.25,k*.4,0,.25,Math.PI*1.8);g.stroke();line([[x,y-k*.28],[x,y+k*.32]])}
   if(mode==='reptile'){g.lineWidth=2;line([[x,y-k*.52],[x+k*.48,y],[x,y+k*.52],[x-k*.48,y],[x,y-k*.52]])}
@@ -2700,20 +2734,65 @@ function paintSkinPattern(g,mode,base,accent,alpha,scale,rotation){
  g.restore();
 }
 const skinPreviewModes=['plain','scales','cells','veins','stripes','ripples','rings','feathers','spots','marble','dunes','triangles','diamonds','dots','topography','gradient','carbon','brushedLines','panels','chevrons','racing',"woodland","desert","arctic","urban","digitalCamo","leaf","bark","stone","moss","tiger","zebra","leopard","shark","owl","butterfly","reptile","pixels","circuit","glitch","mesh","hextech","blueprint"];
-const skinPalettes={woodland:['#d6aa91','#573e58'],desert:['#efc9a0','#a65e86'],arctic:['#f4f5ff','#8998bd'],urban:['#a5a9c9','#53475d'],digitalCamo:['#bcc9eb','#7545ad'],tiger:['#e5a050','#33231d'],zebra:['#f1eee6','#24242a'],leopard:['#d8aa69','#513a2c'],shark:['#a6bdca','#395463'],owl:['#cbb69e','#665043'],butterfly:['#5b437e','#e5a0cb'],reptile:['#b9bf86','#536047'],leaf:['#dbe4af','#4a7851'],bark:['#bba18a','#624a39'],stone:['#d3c8bf','#77798b'],moss:['#b9bf8d','#566e49'],circuit:['#173c44','#81e6c4'],glitch:['#302b64','#f281cf'],blueprint:['#254979','#c8edff'],pixels:['#372f62','#9acbe8'],mesh:['#203c45','#a8eeb7'],hextech:['#2e435c','#90cfea']};
+const skinPalettes={scales:['#103649','#83efe0'],feathers:['#342937','#f3ce93'],woodland:['#d6aa91','#573e58'],desert:['#efc9a0','#a65e86'],arctic:['#f4f5ff','#8998bd'],urban:['#a5a9c9','#53475d'],digitalCamo:['#bcc9eb','#7545ad'],tiger:['#e5a050','#33231d'],zebra:['#f1eee6','#24242a'],leopard:['#d8aa69','#513a2c'],shark:['#a6bdca','#395463'],owl:['#cbb69e','#665043'],butterfly:['#5b437e','#e5a0cb'],reptile:['#b9bf86','#536047'],leaf:['#dbe4af','#4a7851'],bark:['#bba18a','#624a39'],stone:['#d3c8bf','#77798b'],moss:['#b9bf8d','#566e49'],circuit:['#173c44','#81e6c4'],glitch:['#302b64','#f281cf'],blueprint:['#254979','#c8edff'],pixels:['#372f62','#9acbe8'],mesh:['#203c45','#a8eeb7'],hextech:['#2e435c','#90cfea']};
 const slModes=['Visual','Functional','Hybrid'],slLevels=['Conservative','Balanced','Exploratory','Experimental'];
 let slMode='',slRun=0,slDown=null,slActive=null;
 function slCurrent(){return biologicalReferences.get($('slRef').value)}
 function slValid(p){
  return p&&['visual','functional','hybrid'].every(k=>skinPreviewModes.includes(p[k])&&p[k]!=='plain')&&[p.base,p.accent].every(c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c))&&['satin','matte','gloss','metallic','iridescent'].includes(p.finish)&&typeof p.observation==='string'&&typeof p.question==='string';
 }
+const slNature={
+ scales:{label:'Fish scales',base:'#103649',accent:'#83efe0',functional:'ripples',hybrid:'reptile',finish:'satin',question:'Does the reflected light change when the rows run across the surface instead of along it?'},
+ feathers:{label:'Bird feathers',base:'#342937',accent:'#f3ce93',functional:'owl',hybrid:'stripes',finish:'matte',question:'How does the direction of the feather ribs change the visibility of the edges?'},
+ leopard:{label:'Leopard spots',base:'#ecb863',accent:'#24161a',functional:'spots',hybrid:'dots',finish:'matte',question:'How does the spacing of the spots affect the visibility of panel seams?'},
+ stone:{label:'Stone',base:'#e7ded0',accent:'#363f4d',functional:'cells',hybrid:'marble',finish:'matte',question:'Would an uneven finish change glare compared with a smooth sample?'}
+};
+let slPicked='',slRemember=false,slOrigin='';
+function slMatch(){
+ const ref=slCurrent();
+ const names=ref?[ref.english,ref.name,ref.original,ref.scientific]:[lastConcept?.topic,referenceTopic,...dnaAcceptedTraits().map(q=>q.source)];
+ for(const raw of names){
+  if(typeof raw!=='string')continue;
+  const name=raw.toLowerCase().replace(/[_-]+/g,' ');
+  if(/\b(leopard sharks?|leopard fish|leopard trout)\b/.test(name))return 'scales';
+  if(/\b(leopards?|panthera pardus|panthera uncia|jaguars?|cheetahs?)\b/.test(name))return 'leopard';
+  if(/\b(birds?|seabirds?|songbirds?|kingfishers?|owls?|eagles?|falcons?|hawks?|swifts?|gulls?|seagulls?|albatross(?:es)?|hummingbirds?|swallows?|pigeons?|doves?|ducks?|geese|goose|swans?|peacocks?|parrots?|herons?|cranes?|ravens?|crows?|penguins?|puffins?|vultures?|sparrows?|woodpeckers?|ospreys?|feathers?|avian|plumage)\b/.test(name))return 'feathers';
+  if(/\b((?!jelly|star|cuttle|shell|cray)[a-z]*fish(?:es)?|koi|carp|salmon|tuna|trout|sardines?|perch|cod|mackerel|sharks?|bass|arowana|tilapia|snapper|grouper|betta|gupp(?:y|ies)|piranhas?|barracuda|marlin|sturgeon)\b/.test(name))return 'scales';
+  if(/\b(stones?|rocks?|pebbles?|rocky|granite|marble|slate|basalt|sandstone|limestone|quartz|boulders?|shale|cobblestones?|obsidian|gneiss)\b/.test(name))return 'stone';
+ }
+ return '';
+}
+function slTiles(){
+ const el=$('slTiles'),match=slMatch();
+ if(!el.childElementCount){
+  for(const [key,p] of Object.entries(slNature)){
+   const b=node('button'),c=node('canvas');b.type='button';b.dataset.motif=key;
+   c.width=184;c.height=100;const ctx=c.getContext('2d');ctx.scale(.36,.36);
+   paintSkinPattern(ctx,key,p.base,p.accent,.97,1.52,0);
+   b.append(c,node('span',p.label));b.onclick=()=>{slPicked=key;slApply('Visual')};el.append(b);
+  }
+ }
+ for(const b of el.children){
+  const key=b.dataset.motif,active=$('skinPattern').value===key;
+  b.setAttribute('aria-pressed',String(active));b.title=slNature[key].label+(match===key?' · Suggested for this reference':'');
+ }
+ $('slSuggestion').textContent=match?'Suggested for this reference · '+slNature[match].label:'Nature patterns';
+}
 function slStudy(){
+ const match=slPicked||slMatch();
+ if(match&&(slPicked||!slValid(slCurrent()?.skinStudy))){
+  const p=slNature[match];return {...p,visual:match,observation:p.label+' · illustrative surface pattern.'};
+ }
  const r=slCurrent();
  if(slValid(r?.skinStudy))return r.skinStudy;
  return {visual:'butterfly',functional:'shark',hybrid:'veins',base:'#12384e',accent:'#77e6dc',finish:'iridescent',question:'Would parallel ridges change water runoff compared with a smooth sample?',observation:'Example studies · butterfly wings, shark skin and leaf veins.'};
 }
 function slPlan(mode){
  const s=slStudy(),i=+$('slAmbition').value-1,idx=slModes.indexOf(mode);
+ if(idx===0&&slNature[s.visual]&&(slPicked||!slValid(slCurrent()?.skinStudy))){
+  return {pattern:s.visual,base:s.base,accent:s.accent,finish:i===3?'iridescent':s.finish,rotation:[0,0,20,45][i],
+   scale:[65,95,135,185][i],strength:[72,94,98,100][i],density:[0,0,12,22][i],relief:[12,28,46,65][i]};
+ }
  const motifs=[];
  for(const key of ['functional','visual','hybrid']){
   const pattern=[s[key],'cells','ripples','feathers'].find(x=>!motifs.includes(x));motifs.push(pattern);
@@ -2747,6 +2826,7 @@ function slLabels(){
  for(const id of ['slDensity','slRelief'])$(id+'Val').textContent=$(id).value+'%';
 }
 function slCards(){
+ slTiles();
  slLabels();const el=$('slOptions');el.replaceChildren();
  for(const mode of slModes){
   const p=slPlan(mode),b=node('button'),c=node('canvas');b.type='button';b.setAttribute('aria-pressed',String(slMode===mode));
@@ -2759,7 +2839,7 @@ function slCards(){
  $('slDescription').textContent=slMode?slMode+' · '+$('skinPattern').selectedOptions[0].textContent+' · '+slHypothesis(slMode):'Choose a study to preview it on the sculpt, or customise the finish below.';
 }
 function slApply(mode){
- const p=slPlan(mode);slMode=mode;
+ const p=slPlan(mode);slMode=mode;slRemember=true;
  for(const [key,id] of Object.entries({pattern:'skinPattern',base:'skinColour',accent:'skinAccent',finish:'skinFinish',strength:'skinStrength',scale:'skinScale',rotation:'skinRotation',density:'slDensity',relief:'slRelief'}))$(id).value=p[key];
  $('skinFamily').value='all';slCards();refreshSkin();
 }
@@ -2767,7 +2847,7 @@ function slSource(){
  slRun++;const r=slCurrent(),img=$('slPhoto'),real=slValid(r?.skinStudy);
  img.hidden=!r;if(r)img.src=r.image;else img.removeAttribute('src');
  $('slAnalyse').disabled=!r;$('slAnalyse').textContent=real?'Reanalyse surface':'Analyse surface with AI';
- $('slStatus').textContent=real?'AI interpretation · '+r.skinStudy.observation:(r?'Analyse to preview Hybrid on your sculpt, or try the examples. ':'Add a reference in step 1 for AI analysis. ')+slStudy().observation;
+ $('slStatus').textContent=real?'AI interpretation · '+r.skinStudy.observation:slMatch()?'Pattern suggested from the subject name. Choose any tile to change it.':r?'Choose a pattern or analyse the reference for more ideas.':'Choose a pattern to apply it to the sculpt.';
  slCards();
 }
 function slInit(saved){cancelAnimationFrame(slFrame);slFrame=0;
@@ -2777,12 +2857,28 @@ function slInit(saved){cancelAnimationFrame(slFrame);slFrame=0;
  for(const id of ids){const r=biologicalReferences.get(id);select.add(new Option(r.english||r.name||id,id))}
  if(!ids.length)select.add(new Option('Example surfaces',''));
  select.disabled=ids.length<2;
- if(saved!==undefined){slMode=slModes.includes(saved?.mode)?saved.mode:'';if(ids.includes(saved?.reference))select.value=saved.reference}
- else if(ids.includes(prior)&&slActive===biologicalReferences.get(prior))select.value=prior;
- else slMode='';
+ const origin=[referenceId,...dnaAcceptedTraits().map(q=>q.referenceId),lastConcept?.topic].join('|');
+ const changed=origin!==slOrigin;
+ slOrigin=origin;
+ if(saved!==undefined){
+  slPicked=Object.hasOwn(slNature,saved?.picked)?saved.picked:'';
+  slRemember=!!saved?.remember||$('skinPattern').value!=='plain'||$('skinColour').value!=='#aeb7be';
+  slMode=slModes.includes(saved?.mode)?saved.mode:'';if(ids.includes(saved?.reference))select.value=saved.reference}
+ else if(!changed&&(ids.includes(prior)||!ids.length)&&slActive===biologicalReferences.get(prior))select.value=prior;
+ else {
+  slMode='';slPicked='';slRemember=false;
+  if(ids.includes(referenceId))select.value=referenceId;
+ }
  slActive=slCurrent();slSource();slToggle(false);
+ if(saved===undefined){if(!slRemember)slSuggest();else refreshSkin()}
 }
-$('slRef').onchange=()=>{slActive=slCurrent();slMode='';slSource();slToggle(false);refreshSkin()};
+function slSuggest(){
+ slPicked=slMatch();
+ if(slPicked)slApply('Visual');
+ else if(slValid(slCurrent()?.skinStudy))slApply('Hybrid');
+ else refreshSkin();
+}
+$('slRef').onchange=()=>{slActive=slCurrent();slMode='';slPicked='';slSource();slToggle(false);slSuggest()};
 $('slAnalyse').onclick=async()=>{
  const rev=skinRevision,r=slCurrent(),run=++slRun;if(!r)return;
  $('slAnalyse').disabled=true;$('slStatus').textContent='Reading surface colour, texture and repetition…';
@@ -2790,7 +2886,10 @@ $('slAnalyse').onclick=async()=>{
   const study=await ai({mode:'skin',topic:r.english||r.name,image:r.image});
   if(run!==slRun||r!==slCurrent())return;
   if(!slValid(study))throw Error('No complete surface study returned.');
-  r.skinStudy=study;slMode='';slSource();slToggle(false);if(creativeStage===5&&rev===skinRevision)slApply('Hybrid');
+  r.skinStudy=study;
+  const apply=creativeStage===5&&rev===skinRevision;
+  if(apply){slPicked='';slMode=''}
+  slSource();slToggle(false);if(apply)slApply('Hybrid');
  }catch(e){if(run===slRun){$('slStatus').textContent=e.message+' '+(slValid(r.skinStudy)?'Previous analysis retained.':'Showing examples.');$('slAnalyse').disabled=false}}
 };
 $('slAmbition').oninput=()=>slApply(slMode||'Hybrid');
@@ -2817,7 +2916,7 @@ canvas.addEventListener('pointerup',e=>{
  const region=String(part?.fixedWingRole||part?.partType||m.name||'Surface').replaceAll('_',' ');
  info.append(node('strong',region));
  if(!slEligible(m)){info.append(node('p','This component retains its original finish.'));return}
- const ref=slCurrent(),inspired=slMode&&slValid(ref?.skinStudy);
+ const ref=slCurrent(),inspired=slMode&&!slPicked&&slValid(ref?.skinStudy);
  info.append(node('p',slMode?(inspired?(ref.english||ref.name)+' · '+ref.skinStudy.observation:slStudy().observation):'Custom finish · no biological function inferred.'),
  node('p',$('skinPattern').selectedOptions[0].textContent+' · '+$('skinFinish').selectedOptions[0].textContent+' · '+$('slRelief').value+'% simulated relief.'));
  if(slMode){
@@ -2830,7 +2929,7 @@ canvas.addEventListener('pointerup',e=>{
  info.append(node('small','Unverified surface concept. Physical testing required.'));
 },true);
 function slEligible(m){return m.isMesh&&!m.userData.fitting&&!/^bio_(shaft|optic|blade|deck)$/.test(m.name)}
-function slData(){return {reference:$('slRef').value,mode:slMode,ambition:+$('slAmbition').value,density:+$('slDensity').value,relief:+$('slRelief').value}}
+function slData(){return {picked:slPicked,remember:slRemember,reference:$('slRef').value,mode:slMode,ambition:+$('slAmbition').value,density:+$('slDensity').value,relief:+$('slRelief').value}}
 
 function slOverlay(g,base,accent,alpha,scale,rotation){
  const layer=document.createElement('canvas');layer.width=layer.height=512;
@@ -2839,7 +2938,7 @@ function slOverlay(g,base,accent,alpha,scale,rotation){
  g.save();g.globalAlpha=.32;g.drawImage(layer,0,0);g.restore();
 }
 function slCustom(){
- slMode='';slToggle(false);slCards();
+ slRemember=true;slPicked='';slMode='';slToggle(false);slCards();
 }
 function slIridescence(shader){
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
@@ -2862,7 +2961,7 @@ function slMaterial(mat){
  if(skinTexture&&+$('slRelief').value){mat.bumpMap=skinTexture;mat.bumpScale=+$('slRelief').value*.045}
 }
 
-function chooseSkin(mode){slCustom();$('skinPattern').value=mode;const p=skinPalettes[mode];if(p){$('skinColour').value=p[0];$('skinAccent').value=p[1]}refreshSkin()}
+function chooseSkin(mode){$('skinPattern').value=mode;slCustom();const p=skinPalettes[mode];if(p){$('skinColour').value=p[0];$('skinAccent').value=p[1]}refreshSkin()}
 $('skinFamily').onchange=drawSkinSwatches;
 function drawSkinSwatches(){
  const root=$('skinSwatches');if(!root.childElementCount){for(const mode of skinPreviewModes){let b=document.createElement('button'),c=document.createElement('canvas'),label=document.createElement('span');b.type='button';b.dataset.pattern=mode;c.width=c.height=72;label.textContent=$('skinPattern').querySelector('option[value="'+mode+'"]').textContent;b.append(c,label);b.onclick=()=>chooseSkin(mode);root.append(b)}}
@@ -2876,7 +2975,7 @@ function makeSkinTexture(){
  const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,512,512);g.globalAlpha=alpha;g.strokeStyle=accent;g.fillStyle=accent;g.lineWidth=2;
  const scale=+$('skinScale').value/100,k=48*scale;
  if(mode==='reference'||mode==='upload'){
-  const q=lensQualities().find(q=>lensId(q)===lensKey),ref=q&&biologicalReferences.get(q.referenceId),url=mode==='upload'?skinUpload:ref?.image;
+  const q=lensQualities().find(q=>lensId(q)===lensKey),ref=q&&biologicalReferences.get(q.referenceId),url=mode==='upload'?skinUpload:slCurrent()?.image||ref?.image;
   if(!url){$('skinStatus').textContent=mode==='upload'?'Upload a custom image first.':'Select an original natural reference in the Technology Lens first.';return}
   const rev=++skinRevision,im=new Image(),status=$('skinStatus');
   setWorking(true,status);status.textContent='Applying the image to your design…';
@@ -2922,14 +3021,14 @@ $('skinFile').onchange=()=>{
  setWorking(true,status);status.textContent='Reading the skin image…';
  reader.onload=()=>{
   if(rev!==skinRevision)return;
-  slCustom();skinUpload=reader.result;$('skinPattern').value='upload';refreshSkin();
+  skinUpload=reader.result;$('skinPattern').value='upload';slCustom();refreshSkin();
  };
  reader.onerror=reader.onabort=()=>{
   if(rev===skinRevision){setWorking(false,status);status.textContent='Image could not be read.'}
  };
  reader.readAsDataURL(f);
 };
-$('skinReset').onclick=()=>{$('slDensity').value=$('slRelief').value=0;$('slAmbition').value=2;slCustom();$('skinColour').value='#aeb7be';$('skinAccent').value='#273e37';$('skinPattern').value='plain';$('skinFinish').value='satin';$('skinStrength').value=70;$('skinScale').value=100;$('skinRotation').value=0;refreshSkin()};
+$('skinReset').onclick=()=>{$('slDensity').value=$('slRelief').value=0;$('slAmbition').value=2;$('skinColour').value='#aeb7be';$('skinAccent').value='#273e37';$('skinPattern').value='plain';$('skinFinish').value='satin';$('skinStrength').value=70;$('skinScale').value=100;$('skinRotation').value=0;slCustom();refreshSkin()};
 $('skinSave').onclick=async()=>{
  if(!renderer||!scene||!camera)return;
  const button=$('skinSave'),status=$('skinStatus');
@@ -3279,7 +3378,7 @@ function goStage(n){
  if(n<=2){if(generationRun!==null){seq++;clearAI();syncQualityButtons()}returnToSketch(n);return}
  if(n===3){$('preview3DBtn').click();return}
  if(n===4&&wireReady)$('modelBtn').click();
- if(n===5&&wireReady&&sculptReady&&modelGroup){displayMode='solid';moveMode=false;$('move3D').classList.remove('active');setStage(5);slInit();refreshSkin();drawLensHighlight();$('modelStatus').textContent=$('modelStatus').hasAttribute('data-working')?'Skin & finish · refining the model…':'Skin & finish · visual material study';drawModel()}
+ if(n===5&&wireReady&&sculptReady&&modelGroup){displayMode='solid';moveMode=false;$('move3D').classList.remove('active');setStage(5);slInit();drawLensHighlight();$('modelStatus').textContent=$('modelStatus').hasAttribute('data-working')?'Skin & finish · refining the model…':'Skin & finish · visual material study';drawModel()}
 }
 for(const b of document.querySelectorAll('[data-stage]'))b.onclick=()=>goStage(+b.dataset.stage);
 $('sketchAcceptMain').onclick=()=>{if(!$('applySketch').disabled)$('applySketch').click()};
@@ -3728,7 +3827,7 @@ async function restoreProject(p){
  slInit(p.skinLab||null);out.textContent=q.analysis;out.classList.add('hidden');$('sketchReason').textContent=q.reason;$('sketchReason').classList.add('hidden');drawBank();wireReady=sculptReady=false;wireSignature=lastLive='';creativeStage=paths.length?2:1;setTool('select');for(const k of projectDisclosures)$(k).open=Array.isArray(p.layout?.open)&&p.layout.open.includes(k);focusRestore=null;setReferencesWidth(false);setIntelligenceWidth(!!p.layout?.wide);setReferencesWidth(!!p.layout?.referencesWide);setWorkspaceLayout(!!p.layout?.left,!!p.layout?.right);syncQualityButtons();refreshVisualLabel();drawSkinSwatches();$('skinRotationVal').textContent=$('skinRotation').value+'°';$('skinStrengthVal').textContent=$('skinStrength').value+'%';$('skinScaleVal').textContent=$('skinScale').value+'%';$('skinStatus').textContent='Saved skin settings restored.';
  syncLabFromStudio();
  if(p.stage>=3&&p.model&&paths.length&&paths.length<=120&&canInspectConcept(currentPhysics())){
- const run=++modelRun;try{await init3D();if(run!==modelRun)return;const snapshot=clone(paths);creativeStage=p.stage;workspace.classList.remove('hidden');workspace.style.pointerEvents='auto';viewYaw=p.model.yaw;viewPitch=Math.max(-Math.PI/2+.001,Math.min(Math.PI/2-.001,p.model.pitch));viewZoom=Math.max(.45,Math.min(2.5,p.model.zoom));displayMode=p.model.mode;overlayOn=!!p.model.overlay;lineSketchOn=creativeStage===3;buildScene(snapshot,snapshot.map(samplePath),p.model.styles,p.model.volumeGroups);wireReady=true;sculptReady=p.stage>=4;wireSignature=lastLive=JSON.stringify(paths);$('wireModel').textContent=overlayOn?'Hide sketch overlay':'Show sketch overlay';syncProcess();if(p.stage===5)refreshSkin();else{updateSketchDisplay();drawLensHighlight();drawModel()}$('modelStatus').textContent='Saved 3D reconstruction restored · no new interpretation.';projectMessage('Project opened · editable sketch, references, DNA, evolution and 3D view restored.');
+ const run=++modelRun;try{await init3D();if(run!==modelRun)return;const snapshot=clone(paths);creativeStage=p.stage;workspace.classList.remove('hidden');workspace.style.pointerEvents='auto';viewYaw=p.model.yaw;viewPitch=Math.max(-Math.PI/2+.001,Math.min(Math.PI/2-.001,p.model.pitch));viewZoom=Math.max(.45,Math.min(2.5,p.model.zoom));displayMode=p.model.mode;overlayOn=!!p.model.overlay;lineSketchOn=creativeStage===3;buildScene(snapshot,snapshot.map(samplePath),p.model.styles,p.model.volumeGroups);wireReady=true;sculptReady=p.stage>=4;wireSignature=lastLive=JSON.stringify(paths);$('wireModel').textContent=overlayOn?'Hide sketch overlay':'Show sketch overlay';syncProcess();if(p.stage===5){if(!slRemember)slSuggest();else refreshSkin()}else{updateSketchDisplay();drawLensHighlight();drawModel()}$('modelStatus').textContent='Saved 3D reconstruction restored · no new interpretation.';projectMessage('Project opened · editable sketch, references, DNA, evolution and 3D view restored.');
  }catch(err){returnToSketch(2);projectMessage('Project opened in Sketch. Saved 3D reconstruction unavailable: '+err.message);return}
  }else{projectMessage(p.stage>=3?'Project opened in Sketch · rebuild the 3D view using the saved geometry.':'Project opened · editable sketch, references and creative history restored.')}
 }
