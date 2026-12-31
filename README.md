@@ -75,6 +75,16 @@ Serve the repository over HTTP with `python3 -m http.server 8000`. The lab, proj
 
 Run `node --test tests/*.test.mjs` to test the mathematics, input limits, sketch budgets and Three.js reconstruction. Use a current Node.js release. No npm install is required.
 
+## Virtual Testing Lab — assumed and not verified
+
+The animated Virtual Testing Lab is an educational, analytical scenario tool, not a computational fluid dynamics (CFD) simulation, physical wind tunnel, structural solver or flight validation. Every performance result is marked unverified, including in saved runs and HTML, CSV and JSON exports. Legacy saved runs should be rerun.
+
+- Quantitative performance is supported only for a generated four-rotor design with recognised motor stations or a conventional fixed wing with measured-in-model wing planform. Other configurations are visual previews only. Geometry is assumed to use millimetres; component show/hide settings do not change the projection used in estimates.
+- Drag and dynamic pressure use simplified equations; fixed-wing drag uses a parabolic drag polar and adjustable span efficiency and maximum lift coefficient. The fixed-wing model suppresses level-flight/endurance estimates below estimated stall. Coefficients are assumptions, not inferred from a biomimetic shape or validated by a wind tunnel.
+- Quadrotor power uses ideal independent-disk momentum theory, with an entered effective efficiency and auxiliary demand. Disk overlap suppresses the independent-rotor power and payload calculations. Actual propeller losses, interactions and attitude are unresolved.
+- Payload uses an optional continuous thrust entered for the selected condition, with an adjustable scenario reserve (20% by default, not a safety recommendation). If thrust is unknown, payload is unavailable and endurance is conditional. Side gust is a force estimate, not an aircraft motion or stability simulation. Arm moment is a centre-to-motor proxy, not a structural assessment.
+- References: [NASA drag equation and induced drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/modern-drag-equation/), [NASA lift equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/). The mathematical tests check equations and boundary handling, not performance against physical measurements.
+
 ## What the numbers mean
 
 - The checks use the current plan. Clearance is the nearest centre distance minus the two envelope radii, using the larger semi-axis of each tagged rotor or duct ring. Attachment screening looks for chains of touching or overlapping projected outlines from the body to other recognised parts, using hubs for drive assemblies. Untagged curves and height differences need separate review.
