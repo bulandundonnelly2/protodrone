@@ -27,19 +27,31 @@ function silhouette(T,meshes,bounds,axis){
  return sum*w*h/(255*512*256*1e6);
 }
 
-export async function makeView({T,group,visible,fixed,wing},canvas){
+export async function makeView({T,group,visible,fixed,wing,quad},canvas){
  const off=document.createElement('canvas'),renderer=await createRenderer(T,off,true);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,50000);
  camera.up.set(0,0,1);lightScene(T,scene,renderer);
- const model=group.clone(),meshes=[];
+ const model=group.clone(),meshes=[],physical=[];
  model.visible=true;
- model.traverse(m=>{if(m.isMesh){m.visible=visible(m);if(m.visible)meshes.push(m)}});
+ model.traverse(m=>{if(m.isMesh){m.visible=visible(m);if(m.visible)meshes.push(m);if(!m.userData.symbol)physical.push(m)}});
  scene.add(model);model.updateMatrixWorld(true);
  const box=new T.Box3();
  for(const mesh of meshes)box.expandByObject(mesh);
  const size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
  if(!meshes.length||!(size.x>0&&size.z>0&&size.y>0)){renderer.dispose?.();throw Error("A solid model with measurable dimensions is required.")}
- const g={fixed,span:(wing?.span||size.x)/1000,front:silhouette(T,meshes,box,'x'),side:silhouette(T,meshes,box,'y')};
+ // Measurements do not change when the designer toggles component visibility.
+ const physicalBox=new T.Box3();
+ for(const mesh of physical)physicalBox.expandByObject(mesh);
+ const physicalSize=physicalBox.getSize(new T.Vector3());
+ if(!physical.length||!(physicalSize.x>0&&physicalSize.y>0&&physicalSize.z>0)){renderer.dispose?.();throw Error('Physical mesh dimensions unavailable.')}
+ const g={fixed,span:(wing?.span||physicalSize.x)/1000,front:silhouette(T,physical,physicalBox,'x'),side:silhouette(T,physical,physicalBox,'y')};
+ const motors=quad?.motors;
+ if(!fixed&&motors?.length===4){
+  let spacing=Infinity;
+  for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)spacing=Math.min(spacing,Math.hypot(motors[i].x-motors[j].x,motors[i].y-motors[j].y));
+  g.minRotorSpacing=spacing/1000;
+  g.armLever=Math.max(...motors.map(m=>Math.hypot(m.x,m.y)))/1000;
+ }
  const original=meshes.map(m=>[m.material,m.geometry]),heat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  let yaw=.65,pitch=.56,mode=-1,cache='',frame,playing=false,time=0,last=0,run,sequence;
  function render(){
@@ -122,7 +134,7 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
   }
   if(mode<2||mode===3)trails(0,30);
   c.restore();c.save();c.translate(w/2,h/2);
-  if(mode===3)c.rotate(-value*Math.PI/180*Math.sin(Math.PI*t/3)**4);
+  // Gust vectors illustrate direction only; no predicted roll or attitude.
   c.drawImage(still,-w/2,-h/2);
   c.restore();c.save();c.scale(w,h);
   if(mode===0||mode===3)trails(30,41);
@@ -139,7 +151,7 @@ export async function makeView({T,group,visible,fixed,wing},canvas){
    c.fillStyle='#294540';c.fillRect(.16*w,.83*h,.68*w,7);
    c.fillStyle='#bcf586';c.fillRect(.16*w,.83*h,.68*w*f,7);
    c.font='bold '+Math.max(16,h*.034)+'px monospace';
-   if(!sequence)c.fillText(mode===4?(value*t/6).toFixed(1)+' min  /  '+Math.round(f*100)+'% usable left':Math.round(value*f)+' g payload',w*.16,h*.81);
+   if(!sequence)c.fillText(mode===4?(value*t/6).toFixed(1)+' est. min / '+Math.round(f*100)+'% usable left':Math.round(value*f)+' g est. payload',w*.16,h*.81);
   }
  }
  function tick(now){
