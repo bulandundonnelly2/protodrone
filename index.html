@@ -491,7 +491,8 @@ import {conceptSurfaces,pusherSweep,sampleMorphologyCurve} from './lab/physical-
 import {planSketch,cancelSketchPlan} from './lab/sketch-planning.mjs';
 import {composeLanguage,airframeLanguagePreview,prepareLanguagePaths} from './lab/airframe-language.mjs';
 import {createIntegratedPreview,componentTarget,referenceContourPreview,referenceMorphology} from './lab/component-exploration.mjs';
-import {surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
+import {aircraft as vaultAircraft} from './lab/geometry.mjs';
+import {surfaceCategory,surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
 import {bambooSubject,assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
 import {buildComponents,visiblePart,hasParts,isHybridBoom,isLiftEnvelope,hybridBoomVisualTop} from './lab/component-detail.mjs';
 import {createRenderer,lightScene} from './lab/hardware.mjs';
@@ -1671,7 +1672,7 @@ $('makeSketch').onclick=async()=>{if(generationRun!==null||!prepareGeneration())
  let tempId=0;const model=quadPreview({traits:[],key:lensId,id:()=>++tempId,settings,style});
  const controls=partControls(model.baseline,form,style,traits.length?lensId(traits[0]):'');
  const variants=new Map();
- const component={target:'quad',architecture:settings.architecture,landing:settings.landing,option:'reference',mixes:{},get baseline(){return this.current().baseline},current(option=this.option){
+ const component={vaultSettings:()=>({guard:settings.guard,objective,style:controls.style(),options:controls.options,overrides:controls.overrides}),target:'quad',architecture:settings.architecture,landing:settings.landing,option:'reference',mixes:{},get baseline(){return this.current().baseline},current(option=this.option){
   const direction=concepts[option];
   const ambition=direction?4:Number($('ambition').value);
   const variant=direction?.variant||(ambition===1?'reference':option);
@@ -1699,7 +1700,7 @@ $('applySketch').onclick=()=>{if($('applySketch').disabled||!canAcceptPreview(vi
    if(delta.some(([x,y])=>Math.hypot(x,y)>.00001))p.bioOffset=delta;
   }
  }
- lastConcept={qualities:clone(visualPreview.qualities),visualQualities:clone(visualPreview.visuals),visualInfluence:visualLevel(),ambition:Number($('ambition').value),adaptationMode:visualPreview.manualGear&&visualPreview.physics.mode==='study'?'manual':visualPreview.physics.mode,creativeDraft:visualPreview.creative===true,initialGeometryWarnings:clone(visualPreview.physics.errors||[]),adaptationDifference:visualPreview.physics.difference||null,topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form,purpose:clone(visualPreview.purpose||currentPurpose()),direction:clone(visualPreview.direction||direction())};const batch=id();dnaRecords.set(batch,clone(lastConcept));for(const q of [...lastConcept.qualities,...lastConcept.visualQualities.map(v=>({...v,visualOnly:true}))])dnaRegistry.set(lensId(q),clone(q));for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2;p.dnaBatches=[batch];p.generatedConfiguration=visualPreview.form}}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent=lastConcept?.creativeDraft&&currentPhysics()?.ok===false?'Editable draft · resolve engineering warnings before 3D':lastConcept?.adaptationMode==='study'?'Baseline study accepted · mechanism not modelled':lastConcept?.adaptationMode==='manual'?'Manual landing-gear concept accepted · biological landing feature not modelled':'Drone concept accepted · all lines editable · not flight validated'};
+ lastConcept={vaultSettings:visualPreview.fixed?{...fixedInputs(),wingStudy:biologicalReferences.get(referenceId)?.wingStudy}:visualPreview.component?.vaultSettings?.()||{},qualities:clone(visualPreview.qualities),visualQualities:clone(visualPreview.visuals),visualInfluence:visualLevel(),ambition:Number($('ambition').value),adaptationMode:visualPreview.manualGear&&visualPreview.physics.mode==='study'?'manual':visualPreview.physics.mode,creativeDraft:visualPreview.creative===true,initialGeometryWarnings:clone(visualPreview.physics.errors||[]),adaptationDifference:visualPreview.physics.difference||null,topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form,purpose:clone(visualPreview.purpose||currentPurpose()),direction:clone(visualPreview.direction||direction())};const batch=id();dnaRecords.set(batch,clone(lastConcept));for(const q of [...lastConcept.qualities,...lastConcept.visualQualities.map(v=>({...v,visualOnly:true}))])dnaRegistry.set(lensId(q),clone(q));for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2;p.dnaBatches=[batch];p.generatedConfiguration=visualPreview.form}}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent=lastConcept?.creativeDraft&&currentPhysics()?.ok===false?'Editable draft · resolve engineering warnings before 3D':lastConcept?.adaptationMode==='study'?'Baseline study accepted · mechanism not modelled':lastConcept?.adaptationMode==='manual'?'Manual landing-gear concept accepted · biological landing feature not modelled':'Drone concept accepted · all lines editable · not flight validated'};
 $('dismissSketch').onclick=()=>{clearAI();refreshVisualLabel();render()};
 
 
@@ -4031,7 +4032,211 @@ function labQuestion(q){
 }
 // A custom review owns a separate, disposable model. Reuse the current
 // reconstruction recipe and photo records without navigating away from the editor.
-async function studioStudy(){
+
+// Replay the subject operations against this aircraft's settings. Use the
+// difference between runs so independent path edits stay in the sketch.
+function vaultPaths(current,before,after,record,key,adding,allocate){
+ const fixed=current.some(p=>p.fixedWingRole),form=fixed?'swept':'multirotor';
+ const strength=record.visualInfluence||65;
+ const rig=current.find(p=>p.skeleton);
+ const settings=fixed?null:bankSettings(current);
+ const base=record.vaultSettings||{};
+ const native=record.labState;
+ const recipe=traits=>{
+  let n=0;const makeId=()=>++n;
+  if(fixed){
+   const study=traits.some(fixedOperation)?base.wingStudy:null;
+   const model=fixedWingPreview({...base,wingStudy:study},traits,lensId,makeId);
+   return model.at(strength);
+  }
+  if(native){
+   const applied=Object.fromEntries(traits.filter(q=>q.study).map(q=>[q.study,q.vaultValue??native.values[q.study]]));
+   return vaultAircraft(native.inputs,applied).map(p=>{
+    const q=traits.find(t=>t.study===p.lab.trait);
+    return {...p,id:makeId(),inspirationKeys:q?[lensId(q)]:[]};
+   });
+  }
+  if(!settings)return [];
+  const chosen={...settings,ambition:rig.ambition||record.ambition||2,variant:rig.skeleton.variant||'reference'};
+  if(base.guard!==undefined)chosen.guard=base.guard;
+  if(adding&&chosen.ambition===1)chosen.ambition=2;
+  const style=base.style&&traits.some(t=>lensId(t)===base.style.key)?base.style:null;
+  const controls=style?{style:()=>style,options:base.options||{},overrides:base.overrides||[]}:undefined;
+  return quadPreview({traits,key:lensId,id:makeId,settings:chosen,style,controls,objective:base.objective||''}).at(strength).paths;
+ };
+ const index=list=>{
+  const out=new Map(),counts=new Map();
+  for(const p of list){
+   const token=p.fixedWingRole||JSON.stringify([p.lab?.kind,p.lab?.part,p.lab?.assembly,p.spatial?.profile]);
+   const i=counts.get(token)||0;counts.set(token,i+1);out.set(token+'/'+i,p);
+  }
+  return out;
+ };
+ const prev=index(recipe(before)),next=index(recipe(after)),live=index(clone(current));
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const linked=p=>p?.inspirationKeys?.includes(key);
+ const result=[];
+ for(const [name,p] of live){
+  const a=prev.get(name),b=next.get(name);
+  const touches=linked(p)||linked(a)||linked(b);
+  if(!adding){
+   for(const field of ['inspirationKeys','lensLinks','adaptationTargetKeys'])if(p[field])p[field]=p[field].filter(k=>k!==key);
+   if(p.finishAdaptations)p.finishAdaptations=p.finishAdaptations.map(s=>({...s,keys:(s.keys||[]).filter(k=>k!==key)})).filter((s,i)=>s.keys.length||!p.finishAdaptations[i].keys?.includes(key));
+   if(p.finishAdaptation?.keys?.includes(key))delete p.finishAdaptation;
+   if(p.morphology?.keys?.includes(key)){
+    p.morphology.keys=p.morphology.keys.filter(k=>k!==key);
+    if(!p.morphology.keys.length)delete p.morphology;
+   }
+  }
+  if(!a||!b){
+   if(a&&!b&&(touches||a.bioLayer||a.lab?.kind==='opening'))continue;
+   if(!adding&&touches&&p.bioLayer&&!p.inspirationKeys?.length)continue;
+   result.push(p);continue;
+  }
+  const field=(dst,old,newer,k)=>{
+   if(same(old[k],newer[k]))return;
+   if(newer[k]===undefined)delete dst[k];else dst[k]=clone(newer[k]);
+  };
+  if(!same(a.pts,b.pts)){
+   if(p.pts.length===a.pts.length&&a.pts.length===b.pts.length){
+    p.bioOffset=p.pts.map((q,i)=>{
+     const dx=b.pts[i].x-a.pts[i].x,dy=b.pts[i].y-a.pts[i].y;
+     q.x+=dx;q.y+=dy;
+     const [x,y]=p.bioOffset?.[i]||[0,0];return [x+dx,y+dy];
+    });
+   }else{
+    if(!same(p.pts,a.pts))throw Error('This component has custom edits. Undo them before changing its topology.');
+    p.pts=clone(b.pts);delete p.bioOffset;
+   }
+  }
+  for(const k of ['partDesign','morphology','flexure','studyRole','referenceGuard','spatial'])field(p,a,b,k);
+  if(p.lab&&a.lab&&b.lab)for(const k of new Set([...Object.keys(a.lab),...Object.keys(b.lab)]))field(p.lab,a.lab,b.lab,k);
+  if(b.skeleton){p.skeleton.guard=b.skeleton.guard;p.designRationale=clone(b.designRationale||[])}
+  if(b.inspirationKeys?.length)p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),...b.inspirationKeys])];
+  result.push(p);
+ }
+ for(const [name,p] of next)if(!prev.has(name)&&!live.has(name)){
+  const fresh=clone(p);fresh.id=allocate();delete fresh.partGroup;
+  if(fresh.lab?.kind==='opening'){
+   const parent=result.find(r=>['arm','deck'].includes(r.lab?.kind)&&r.lab.part===fresh.lab.part);
+   if(parent)fresh.partGroup=parent.partGroup;
+  }
+  result.push(fresh);
+ }
+ return groupLabParts(result);
+}
+
+function vaultController(original,refs,previous){
+ const raw=dnaAcceptedTraits(),active=dnaAccepted(),main=active.find(a=>!a.record.bankAdaptation);
+ const fixed=original.some(p=>p.fixedWingRole),record=main?.record||{form:fixed?'swept':'multirotor',visualInfluence:65};
+ const find=k=>raw.find(q=>lensId(q)===k)||dnaRegistry.get(k);
+ function item(k,label){
+  const q=find(k);if(!q)return null;
+  const ref=refs.get(q.referenceId);
+  const id=JSON.stringify([ref?.english||ref?.name||q.source,q.quality,q.feature||q.description,q.discovery?.application]);
+  const finish=original.flatMap(p=>p.finishAdaptations||[]).find(s=>s.keys?.includes(k));
+  return {id,label,q:{...q,...(q.study&&record.labState?{vaultValue:record.labState.values[q.study]}:{})},ref,finish:finish?.kind};
+ }
+ async function edit(entry,action){
+  if(location.hash!=='#review'||projectBusy||!bioLab.reviewing())throw Error('Reopen the current design to make changes.');
+  const adding=action==='add',undo=action==='undo';
+  let next,notice,reference,updated,batch,serial=uid;
+  const prior={paths:clone(paths),concept:lastConcept,key:lensKey};
+  if(undo){
+   next=previous.paths;updated=previous.concept;notice='Trait change undone.';
+  }else{
+   const q=adding?clone(entry.q):find(entry);
+   if(!q)throw Error('This link has no saved trait definition.');
+   if(adding){
+    if(raw.some(v=>item(lensId(v))?.id===entry.id))throw Error('This trait is already in your design.');
+    if(entry.ref?.image){
+     if(!projectImage(entry.ref.image))throw Error('The saved reference cannot be loaded.');
+     const existing=[...refs].find(([,r])=>r.image===entry.ref.image);
+     q.referenceId=existing?.[0]||'vault-'+crypto.randomUUID();
+     reference=[q.referenceId,entry.ref];
+    }else q.referenceId='vault-'+crypto.randomUUID();
+   }
+   const key=lensId(q),allocate=()=>++serial;
+   const bank=active.find(a=>a.record.bankAdaptation?.key===key);
+   const linked=paths.some(p=>p.inspirationKeys?.includes(key));
+   const list=raw.filter(t=>!active.some(a=>a.record.bankAdaptation?.key===lensId(t)));
+   const after=adding?[...list,q]:list.filter(t=>lensId(t)!==key);
+   const finish=adding?(entry.finish||surfaceKind(q,q.designPlan)||(stripeTrait(q)?'stripes':'')):null;
+   if(!adding&&bank){
+    next=previewBankAdaptation({paths,records:dnaRecords,trait:q,key,target:bank.record.bankAdaptation.target,strength:0,uid,input:hoverInput()}).paths;
+   }else if(!adding&&!linked&&paths.some(p=>p.lensLinks?.includes(key))){
+    next=clone(paths);for(const p of next)if(p.lensLinks)p.lensLinks=p.lensLinks.filter(k=>k!==key);
+   }else{
+    if(adding&&!finish&&!record.labState&&!(fixed?fixedOperation(q):translations([q],lensId).size))throw Error('This trait has no compatible operation for this aircraft.');
+    if(record.labState&&adding&&!q.study&&!finish)throw Error('This imported study accepts matching Lab traits and surface patterns.');
+    if(!fixed&&!record.labState&&!bankSettings(paths)&&!finish&&adding)throw Error('This trait requires a generated airframe.');
+    next=vaultPaths(paths,list,after,record,key,adding,allocate);
+    if(adding&&finish){
+     const targets=next.filter(p=>fixed?/^(fuselage|wing-|tail-)/.test(p.fixedWingRole):p.lab?.kind==='hull');
+     for(const p of targets){
+      const specs=p.finishAdaptations||[];
+      if(specs.some(s=>s.kind!==finish&&surfaceCategory(s.kind)===surfaceCategory(finish)&&s.keys?.length))throw Error('Remove the existing surface trait first.');
+      p.finishAdaptations=[{kind:finish,keys:[key],strength:1},...specs.filter(s=>surfaceCategory(s.kind)!==surfaceCategory(finish))];
+      p.inspirationKeys=[...new Set([...(p.inspirationKeys||[]),key])];
+     }
+    }
+    if(adding&&!next.some(p=>p.inspirationKeys?.includes(key)))throw Error('This feature could not be applied to the current aircraft. Check for an existing trait on the same component.');
+    batch=allocate();
+    updated={...record,qualities:after.filter(t=>!t.visualOnly),visualQualities:after.filter(t=>t.visualOnly),
+     application:'Edited design traits · '+(after.map(t=>t.feature||t.quality).join(', ')||'Base design')};
+    if(record.labState){
+     const keys=after.map(v=>v.study).filter(Boolean);
+     updated.labState={...record.labState,focus:keys[0]||record.labState.focus,pins:keys.slice(1),values:{...record.labState.values}};
+     for(const t of after)if(t.study&&Number.isFinite(t.vaultValue))updated.labState.values[t.study]=t.vaultValue;
+    }
+    for(const p of next){
+     if(p.bankLayer)continue;
+     p.provenanceVersion=2;p.dnaBatches=[batch,...(p.dnaBatches||[]).filter(v=>v!==main?.id)];
+    }
+   }
+   notice=adding?'Trait added to this design.':'Trait removed from this design.';
+  }
+  projectGeometry(next);
+  if(next.length>120)throw Error('This change exceeds the 3D preview limit.');
+  const form=next.find(p=>p.generatedConfiguration)?.generatedConfiguration;
+  if(!undo&&form&&configurations[form]){
+   const check=inspectGenerated(next,form,hoverInput());
+   if(!check.ok)throw Error(check.errors?.[0]||'Geometry checks failed. The design is unchanged.');
+  }
+  const stage=creativeStage,was3D=stage>=3&&wireReady&&modelGroup;
+  if(THREE&&labBuild){
+   const temp=new THREE.Group();
+   try{
+    const result=buildStudioParts(temp,next,next.map(samplePath),[],[]);
+    if(result.skippedOpenings.length&&!undo)throw Error('An opening no longer fits its component.');
+   }finally{disposeGroup(temp)}
+  }
+  if(reference)biologicalReferences.set(...reference);
+  if(batch){
+   dnaRecords.set(batch,clone(updated));uid=serial;
+   for(const q of [...updated.qualities,...updated.visualQualities])dnaRegistry.set(lensId(q),clone(q));
+  }
+  if(updated!==undefined)lastConcept=updated;
+  lensKey=undo?previous.key:'';lensSignature='';selected=null;paths=next;
+  if(was3D){
+   modelRun++;clearTimeout(liveTimer);clearTimeout(refineTimer);cancelRefinement();
+   const snapshot=clone(paths);
+   try{
+    buildScene(snapshot,snapshot.map(samplePath),[],[]);
+    wireSignature=lastLive=JSON.stringify(paths);wireReady=true;sculptReady=stage>=4;
+   }catch{ returnToSketch(2);notice+=' Rebuild the 3D view in Studio.' }
+  }
+  commit();$('status').textContent=notice;
+  const fresh=await studioStudy(undo?null:prior);
+  if(fresh&&location.hash==='#review'){
+   fresh.traitVault.notice=notice;
+   bioLab.endReview();bioLab.review(fresh);
+  }
+ }
+ return {item,edit,undo:!!previous};
+}
+
+async function studioStudy(previous=null){
  if(!paths.length||proposed.length||generationRun!==null||projectBusy||drag?.move||drawing||paths.length>120)return null;
  const original=clone(paths),metadata=dnaData(),same=wireReady&&modelGroup&&wireSignature===JSON.stringify(paths);
  const recipe=same?refineSource:null;
@@ -4070,7 +4275,7 @@ async function studioStudy(){
  const renderable=!!(THREE&&labBuild);
  const notice=same&&!$('conversionNotice').hidden?$('conversionNotice').textContent:'';
  return {
-  title:$('projectTitle').value.trim()||'Untitled study',original,traits,refs,metadata,lensKey,recipe,notice,
+  title:$('projectTitle').value.trim()||'Untitled study',original,traits,refs,metadata,lensKey,recipe,notice,traitVault:vaultController(original,refs,previous),
   previewReference(rid,probe){
    const ref=refs.get(rid);
    if(!ref||rid!==referenceId)return false;
