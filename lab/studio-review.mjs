@@ -42,6 +42,100 @@ export function modelledTrait(t,paths){
  const translation=joint?'Thick upper links taper to four knee pivots. Slender lower struts angle back to the feet. Only the deployed shape is modelled.':change+'.';
  return {...t,modelComponent:component,modelTitle:title,translation};
 }
+
+// IndexedDB keeps the source photograph with the trait across project changes.
+async function vaultStore(entry){
+ const db=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('protodrone-traits',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('traits',{keyPath:'id'});
+  req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
+ });
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction('traits',entry?'readwrite':'readonly'),store=tx.objectStore('traits');
+  if(entry)store.put(entry);
+  const read=store.getAll();
+  tx.oncomplete=()=>resolve(read.result);tx.onabort=()=>reject(tx.error);
+ })}finally{db.close()}
+}
+function vaultUI(library,study){
+ const head=library.querySelector('.pd-libhead');
+ const make=(tag,txt,cls)=>{const el=document.createElement(tag);el.className=cls||'';el.textContent=txt;return el};
+ const btn=(txt,title,fn)=>{const b=make('button',txt);b.type='button';b.title=title;b.setAttribute('aria-label',title);b.onclick=fn;return b};
+ const status=make('div','','vtStatus');status.setAttribute('role','status');
+ const open=btn('Trait vault','Open trait vault',show);
+ const undo=btn('Undo','Undo last trait change',()=>edit(null,'undo'));undo.hidden=!study.traitVault.undo;
+ const dialog=make('dialog','','vtDialog');dialog.setAttribute('aria-label','Trait vault');
+ const close=btn('Close','Close trait vault',()=>dialog.close());
+ const intro=make('p','Saved in this browser. Choose a trait to add to the current design.');
+ const list=make('div','','vtList'),message=make('p','');message.setAttribute('role','status');
+ dialog.append(close,make('h2','Trait vault'),intro,list,message);library.append(dialog);
+ head.insertBefore(open,head.lastElementChild);head.insertBefore(undo,head.lastElementChild);head.after(status);
+ const css=make('style',`
+ #pdLab .pd-own-library .pd-libhead{flex-wrap:wrap;gap:6px 12px}
+ #pdLab .vtCard{position:relative;flex:1 0 clamp(210px,18vw,360px);max-width:440px;display:flex;scroll-snap-align:start}
+ #pdLab .vtCard .pd-trait{flex:1 1 auto;width:100%;padding:38px 12px 9px;min-height:99px}
+ #pdLab .vtActions{position:absolute;right:7px;top:6px;display:flex;gap:5px}
+ #pdLab .vtActions button{display:grid;place-items:center;padding:0;background:#081413e8;border:1px solid #ffffff65;border-radius:7px;width:29px;height:29px;font:600 19px system-ui;color:white}
+ #pdLab .vtActions button:first-child,#pdLab .vtOpen,#pdLab .vtUndo{color:var(--green)}
+ #pdLab .vtActions button:hover{border-color:var(--green);background:#234437}
+ #pdLab .vtOpen,#pdLab .vtUndo,#pdLab .vtDialog button{border:1px solid #48645a;border-radius:7px;padding:6px 10px;font-size:13px}
+ #pdLab .vtStatus{font-size:12px;color:var(--green);overflow-wrap:anywhere}
+ #pdLab .vtStatus:empty,#pdLab .vtUndo[hidden]{display:none}
+ #pdLab .vtDialog{margin:auto;padding:22px;color:#e4f1eb;background:#101e1b;border:1px solid #415c51;border-radius:14px;width:min(520px,92vw);max-height:80dvh;overflow:auto}
+ #pdLab .vtDialog::backdrop{background:#0009}
+ #pdLab .vtDialog>button{float:right}
+ #pdLab .vtDialog p{font-size:14px;margin:12px 0;color:#b8ccc0}
+ #pdLab .vtRow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #395047}
+ #pdLab .vtRow img{width:60px;height:56px;object-fit:cover;border-radius:6px}
+ #pdLab .vtRow span{flex:1;font-size:14px;overflow-wrap:anywhere}
+ #pdLab .vtRow small{display:block;margin-top:4px;color:#a0b6ac}
+ #pdLab .vtRow button{color:var(--green)}
+ #pdLab .vtDialog p:last-child{position:sticky;bottom:0;background:#101e1b;color:#c6f184}
+ `);library.append(css);open.className='vtOpen';undo.className='vtUndo';
+ let busy=false,entries=[];
+ const title=t=>t.modelTitle||t.quality||t.feature;
+ const current=t=>study.traitVault.item(t.key,title(t));
+ function render(){
+  open.textContent='Trait vault'+(entries.length?' · '+entries.length:'');
+  list.replaceChildren();
+  if(!entries.length)list.append(make('p','Use + on a design trait to save it here.'));
+  for(const entry of entries){
+   const row=make('div','','vtRow'),label=make('span',entry.label);
+   if(entry.ref?.image){const img=make('img','');img.alt='';img.src=entry.ref.image;row.append(img)}
+   label.append(make('small',[entry.q.source,entry.q.feature||entry.q.description].filter(Boolean).join(' · ')));
+   const here=study.traits.some(t=>current(t)?.id===entry.id);
+   const add=btn(here?'In design':'+ Add','Add '+entry.label+' to this design',()=>edit(entry,'add'));add.disabled=here;
+   row.append(label,add);list.append(row);
+  }
+  for(const b of library.querySelectorAll('[data-vault-save]')){
+   const saved=entries.some(e=>e.id===b.dataset.vaultSave);b.textContent=saved?'✓':'+';
+   b.title=saved?'Saved in trait vault':'Save to trait vault';
+  }
+ }
+ async function read(){try{entries=await vaultStore();render()}catch{message.textContent='Browser storage is unavailable. Enable site storage to use the vault.'}}
+ function show(){message.textContent='';dialog.showModal();read()}
+ async function edit(entry,action){
+  if(busy)return;busy=true;
+  const out=dialog.open?message:status;out.textContent='Checking design…';
+  try{await study.traitVault.edit(entry,action)}
+  catch(e){out.textContent=e.message||'Cannot apply this trait.'}
+  finally{busy=false}
+ }
+ status.textContent=study.traitVault.notice||'';read();
+ return (card,t)=>{
+  const wrap=make('div','','vtCard'),controls=make('div','','vtActions');
+  const entry=current(t);
+  const plus=btn('+','Save '+title(t)+' to trait vault',async()=>{
+   if(!entry)return;
+   try{entries=await vaultStore(entry);render();status.textContent='Saved '+title(t)+' to this browser’s trait vault.'}
+   catch{status.textContent='Unable to save. Check available browser storage.'}
+  });
+  if(entry)plus.dataset.vaultSave=entry.id;else plus.disabled=true;
+  controls.append(plus,btn('−','Remove '+title(t)+' from this design',()=>edit(t.key,'remove')));
+  wrap.append(card,controls);return wrap;
+ };
+}
+
 export function studioReview(study,{studio,redraw,fill}){
   const source=section('pd-source pd-own-source',`
     <img id="pdOwnPhoto" alt="">
@@ -122,9 +216,10 @@ export function studioReview(study,{studio,redraw,fill}){
     const liveIds=new Set(accepted.paths.map(p=>p.id));
     const hasModel=!!accepted.group?.children.length;
     study.traits=candidates.filter(t=>t.key&&(finishIntent(t)?renderedFinish(t):[...pathIds(t)].some(id=>liveIds.has(id)&&(!hasModel||accepted.solidIds.has(id)))));
-    library.hidden=!study.traits.length;
+    library.hidden=!study.traits.length&&!study.traitVault;
   }
   refreshAppliedTraits();
+  const decorate=study.traitVault?vaultUI(library,study):null;
   function cards(){
     gallery.replaceChildren();
     for(const t of study.traits){
@@ -138,7 +233,7 @@ export function studioReview(study,{studio,redraw,fill}){
         if(same){redraw();return}
         choose(t);if(matchMedia('(max-width:740px)').matches)source.scrollIntoView({block:'start'});
       };
-      press(b,false);gallery.append(b);
+      press(b,false);gallery.append(decorate?decorate(b,t):b);
     }
   }
   function mark(){
@@ -161,7 +256,7 @@ export function studioReview(study,{studio,redraw,fill}){
   }
   const resize=new ResizeObserver(()=>{mark();browse()});
   function syncTraitCards(highlighted){
-    for(const [i,b] of [...gallery.children].entries()){
+    for(const [i,b] of [...gallery.querySelectorAll('.pd-trait')].entries()){
       const current=study.traits[i]===trait;
       press(b,current&&highlighted);
       if(current)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
