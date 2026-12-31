@@ -1,4 +1,3 @@
-import {referenceForm} from './form-language.mjs';
 import {mixAssemblies} from './concept-mix.mjs';
 import {matchOperation,readMapping} from './reference-map.mjs';
 import {fairing,section} from './fairing.mjs';
@@ -55,7 +54,15 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
  for(const [k,v] of links)if((k==='impact'||landingRules.some(([name])=>name===k))&&v!==landing.ref)links.delete(k);
  const level=()=>Math.min(4,Math.max(1,Math.round(controls?.ambition??settings.ambition??2)));
  const whole=()=>controls?.ambition!=null||settings.ambition!=null;
- const planFor=t=>whole()?programme(links,level(),t,contours.overrides||[],settings.variant):null;
+ // Bring out the selected mechanism through the editable silhouette.
+ // Stay inside its full-strength envelope, preserving zero and all overrides.
+ const planFor=t=>{
+  const plan=whole()?programme(links,level(),t,contours.overrides||[],settings.variant):null;
+  if(plan&&level()===4&&(!settings.variant||settings.variant==='reference')){
+   plan.gain=t+.75*t*(1-t);
+  }
+  return plan;
+ };
  const variant=t=>planFor(t)?.gain?settings.variant:"reference";
  const params=skeleton({...settings,guard:!!(settings.guard||links.has('guard'))});
  const h=params.architecture==='H';
@@ -89,7 +96,11 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
   const directed=strong?6:agile?-19:11;
   const nativeBend=tailored?t*(directed+6*bias):aero&&gain&&frame==='solid'?aero.bow*gain:frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
   const route=plan?.arms?variant(t):"reference",width=tailored?t*(strong?2:agile?-4:-6):aero&&gain&&frame==='solid'?aero.width*gain:plan?.arms?plan.width*plan.gain:0;
-  const bend=route==='direct'?nativeBend*.18:route==='braced'?(nativeBend>=0?-36:36)*t:nativeBend;
+  // Accentuate the existing sweep of solid spars, retaining both fixed
+  // seats. Leave cut-outs, load-specific sections and manual choices alone.
+  const expressive=level()===4&&plan?.arms&&frame==='solid'&&!tailored&&(!route||route==='reference');
+  const sweepBend=expressive?Math.sign(nativeBend)*Math.min(43,Math.abs(nativeBend)*(1+.32*t)):nativeBend;
+  const bend=route==='direct'?nativeBend*.18:route==='braced'?(nativeBend>=0?-36:36)*t:sweepBend;
   const sectionWidth=route==='direct'?Math.max(-10*t,width-6*t):route==='braced'?width+6*t:width;
   const out=[],counts=new Map();
   function add(p){
@@ -120,7 +131,8 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
    if(k==='hull'&&t&&aero){
     const variation=plan?.hull?(variant(t)==='direct'?-1:variant(t)==='braced'?1:0):0;
     const body=variation?{...aero,tail:aero.tail*(1+.26*variation)+12*variation,shoulder:aero.shoulder+3*variation}:aero;
-    section(p,body,t,contours.overrides?.includes('fuselage')?0:t);
+    const taper=plan?.hull&&level()===4&&!variation?plan.gain:t;
+    section(p,body,t,contours.overrides?.includes('fuselage')?0:taper);
     if(plan?.hull&&plan.kind==='nose')extra(p,'hull');
    }else if(plan)extra(p,profilePart(p,plan));
    if(k==='hull'){
@@ -229,7 +241,8 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
     casing.partDesign.splay=t;
    if(landing.ref)mark(casing,landing.ref);
   }
-  if(level()>=3)referenceForm(paths,plan,t);
+  // Relief belongs to the explicit Form tool. Never layer automatic
+  // cladding onto the shell, spars or cover as ambition increases.
   const old=new Map(baseline.map(p=>[p.id,p])),changed=[],added=[];
   for(const p of paths){
    const origin=old.get(p.id);
