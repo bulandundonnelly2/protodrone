@@ -85,3 +85,42 @@ test('multiple reference families remain connected and paired over representativ
   }
  }
 });
+
+
+test('honeycomb rim and cells drive distinct linked outlines, including the tail',()=>{
+ const caps=preview({},[trait('rim','fuselage','Capped convex rim')]);
+ const cells=preview({},[trait('cells','internal','Hexagonal tessellation')]);
+ for(const p of [caps,cells]){
+  assert.deepEqual(p.at(0),p.baseline);
+  const design=p.at(100);
+  for(const i of [0,1,2,3,4]){
+   assert.notDeepEqual(design[i].pts,p.baseline[i].pts);
+   assert(design[i].inspirationKeys.length);
+  }
+  assert.deepEqual(design[6],p.baseline[6]);
+  assert(inspectFixedWing(design).ok);
+ }
+ assert.notDeepEqual(caps.at(100)[1].pts,cells.at(100)[1].pts);
+});
+test('planform alternatives remain distinct and symmetric with fixed motor interfaces',()=>{
+ for(const settings of [{},{span:440,length:360,chord:170,sweep:24,taper:85,tail:255},{span:720,length:440,chord:100,sweep:0,taper:35,tail:150}]){
+  const outlines=new Set();
+  for(const planform of ['auto','manta','sickle','gull','kite']){
+   const m=preview({...settings,planform},[trait('rim','fuselage','Capped convex rim'),trait('cells','internal','Hexagonal tessellation')]);
+   outlines.add(JSON.stringify(m.baseline[1].pts));
+   for(const amount of [0,50,100]){
+    const paths=m.at(amount),r=inspectFixedWing(paths);
+    assert(r.ok,planform+' '+r.errors.join(' '));
+    assert(r.metrics.asymmetry<1e-6);
+    assert.deepEqual(paths[6],m.baseline[6]);
+    assert.deepEqual(paths.map(p=>p.id),m.baseline.map(p=>p.id));
+    for(const p of paths.slice(0,-1)){
+     const mesh=fixedWingMesh(T,p);
+     assert(mesh.geometry.attributes.position.array.every(Number.isFinite));
+     mesh.geometry.dispose();mesh.material.dispose();
+    }
+   }
+  }
+  assert.equal(outlines.size,5);
+ }
+});
