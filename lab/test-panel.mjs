@@ -1,7 +1,8 @@
 import {formStock} from './form-language.mjs';
 import {edgeLength} from './objective-studies.mjs';
 import {fittings} from './part-design.mjs';
-import {balance,frameStock,sweepTest} from './test-lab.mjs';
+import {massBudget,driveReference,refs} from './aircraft-mass.mjs';
+import {balance,sweepTest} from './test-lab.mjs';
 
 const styles=`
 #testPanel{background:#0d1a18;color:#deebe6;border:1px solid #39514c;border-radius:14px;margin:auto;width:min(1080px,96vw);box-sizing:border-box;max-height:94dvh;overflow:auto;padding:20px;font-size:14px}
@@ -23,11 +24,11 @@ const styles=`
 #testPanel .tl-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 #testPanel :is(td,th){padding:6px 3px;text-align:right;border-bottom:1px solid #283930}
 #testPanel :is(td,th):first-child{text-align:left}
-#testPanel td:last-child{color:#c4f68b}
+#testPanel a{color:#b3e7f5}#testPanel input:read-only{opacity:.8}#testPanel td:last-child{color:#c4f68b}
 @media(max-width:820px){#testPanel .tl-grid{grid-template-columns:1fr}#testPanel{padding:12px}}
 `;
 const template=`
-<header><h2 id="tlHeading">06 / TEST LAB</h2><button id="tlClose">Back to design ×</button></header>
+<header><h2 id="tlHeading">06 / DESIGN CHECKS</h2><button id="tlClose">Back to design ×</button></header>
 <p id="tlMessage" role="status"></p>
 <div class="tl-grid" id="tlGrid">
 <section>
@@ -40,25 +41,39 @@ const template=`
 </section>
 <section>
 <h3>01 / Frame material</h3>
-<div class="tl-pair"><label>Solid stock<select id="tlStock"><option value="1.24">Prusament PLA</option><option value="1.27">Prusament PETG V0</option><option value="custom">Custom</option></select></label>
+<div class="tl-pair"><label>Material<select id="tlStock"><option value="1.24">Prusament PLA</option><option value="1.27">Prusament PETG V0</option><option value="custom">Custom</option></select></label>
 <label>Density · g/cm³<input id="tlDensity" type="number" min="0.001" step="any" value="1.24"></label></div>
+<div class="tl-pair"><label>Construction<select id="tlPrint"><option value="solid">Solid stock</option><option value="print">Printed · infill</option><option value="hollow">Hollow · shell only</option></select></label><label>Core infill · %<input id="tlInfill" type="number" min="0" max="100" value="20" disabled></label></div>
+<label id="tlShellRow" hidden>Solid shell share of volume · %<input id="tlShell" type="number" min="0" max="100" value="25"></label>
+<p id="tlFraction"></p>
 <h3>02 / Equipment assumptions</h3>
+<details><summary>Manufacturer references</summary>
+<p>For mass and energy comparisons only. Verify fit, voltage, prop rotation and continuous thrust separately.</p>
+<div class="tl-pair"><label>Motor and propeller<select id="tlDrive"><option value="">Manual motor set</option><option value="ref">MN2212 KV780 + APC MR</option></select></label><label>Mount · g<input type="number" id="tlMount" min="0" value="5" disabled></label></div>
+<p id="tlDriveInfo"></p>
+<label>Battery<select id="tlPack"><option value="">Manual battery</option><option value="tattu">Tattu 4S 100C 3000 mAh · 14.8 V · 290 g</option></select></label>
+<p>Pack estimate ±5 g · 44.4 Wh nominal · 35.52 Wh usable with 20% reserve. Check the 107 × 35 × 39 mm envelope.</p>
+<p><a href="${refs.motor}" target="_blank" rel="noopener">Motor data</a> · <a id="tlProp" target="_blank" rel="noopener">APC data</a> · <a href="${refs.pack}" target="_blank" rel="noopener">Tattu data</a></p>
+</details>
 <p>Example values. Replace with measured masses and locations. Motor set means one motor, mount and propeller at each of four stations.</p>
 <div class="tl-fields" id="tlInputs"><span>Component</span><span>Mass · g</span><span>X · mm</span><span>Y · mm</span></div>
 <div class="tl-pair"><label>Continuous thrust each · N<input id="tlThrust" type="number" min="0" step="any" placeholder="Unknown"></label><label>Rotor margin · mm<input id="tlGap" readonly></label></div>
 <div class="tl-pair"><label>Usable battery · Wh<input id="tlEnergy" type="number" min="0" step="any" placeholder="After reserve"></label><label>Current design power · W<input id="tlPower" type="number" min="0" step="any" placeholder="Measured mean"></label></div>
-<p>Enter body and drive masses without the added relief. Its volume uses frame density and assumes solid material. Include paint, seals, fasteners and trim in Other. Endurance assumes constant average power for the current configuration.</p>
+<p>Enter body and drive masses without the added relief. Its volume uses the same effective density as the frame. Include paint, seals, fasteners and trim in Other. Endurance assumes constant average power for the current configuration.</p>
 <p>Origin at frame centre. +X right, +Y up. X and Y specify mass centres only. They do not move the actual parts.</p>
 <h3>03 / Same equipment, same layout</h3>
 <table class="tl-table"><thead><tr><th>Estimate</th><th>Plain</th><th>Design</th></tr></thead><tbody id="tlNumbers"></tbody></table>
 <p id="tlDelta"></p>
 <details><summary>Assumptions and limits</summary>
-<p>Nominal frame stock includes arms, rails and bridges, less cut-outs and hollow cores. It ignores bevels, manufacturing tolerances, joint overlaps and print infill. Enter all other mass, including fasteners and guards. Each material applies to both frames. Density references are the Prusament PLA and PETG V0 data sheets.</p>
-<p>Static level hover assumes vertical shafts and equal torque-to-thrust ratios. Use measured continuous thrust for the actual motor, battery and blade combination. All inputs are local to this experiment. A centre-of-gravity estimate cannot verify manoeuvrability.</p>
+<p>Nominal frame stock includes arms, rails and bridges, less cut-outs and hollow cores. It ignores bevels, manufacturing tolerances, joint overlaps and local variations in print density. Enter all other mass, including fasteners and guards. Each material applies to both frames. Density references are the Prusament PLA and PETG V0 data sheets.</p>
+<p>Static level hover assumes vertical shafts and equal torque-to-thrust ratios. Use measured continuous thrust for the actual motor, battery and blade combination. These settings apply across quads in this tab until reload. Recheck hardware for each design. A centre-of-gravity estimate cannot verify manoeuvrability.</p>
 <p>The rotor check uses a conservative full cylinder spanning blade heights, expanded radially and vertically for the margin. It checks the generated solid triangles and other rotors, excluding each rotor’s own shaft. Deflection, wiring, motion, internal fit, strength, fatigue, noise and flight performance need separate validation.</p>
 </details>
 </section></div>`;
 
+// The studio installs one panel. Read live fields and rebuild against current
+// paths on every lab entry, even if Design Checks has never been opened.
+export let readQuadBudget=()=>null;
 export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
  const dialog=document.createElement('dialog'),style=document.createElement('style');
  style.textContent=styles;document.head.append(style);
@@ -78,15 +93,58 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
  });
  let cases=[],which=1,ticket=0;
  const fmt=(v,n=1)=>Number.isFinite(v)?Number(v.toFixed(n)).toFixed(n):'—';
+ function settings(paths){
+  const diameter=paths.find(p=>p.skeleton?.diameter)?.skeleton.diameter;
+  const drive=$('Drive').value?driveReference(diameter,$('Mount').valueAsNumber):null;
+  const pack=!!$('Pack').value,kind=$('Print').value;
+  const components=inputs.map(fields=>fields.map(f=>f.valueAsNumber));
+  if(drive)components[0][0]=drive.mass;
+  if(pack)components[1][0]=290;
+  return {density:$('Density').valueAsNumber,kind,diameter,drive,pack,components,
+   shell:kind==='solid'?100:$('Shell').valueAsNumber,
+   infill:kind==='solid'?100:kind==='hollow'?0:$('Infill').valueAsNumber};
+ }
+ readQuadBudget=group=>{
+  const paths=getPaths();
+  if(!paths.some(p=>p.skeleton?.diameter))return null;
+  if(paths.filter(p=>p.skeleton).length!==1)throw Error('Test one aircraft at a time.');
+  const config=settings(paths),budget=massBudget(paths,formStock(group),config);
+  const plain=massBudget(baseline(paths.find(p=>p.skeleton).skeleton),{volume:0},config);
+  const componentOrigins=inputs.map((row,i)=>i===0&&config.drive?'Calculated':i===1&&config.pack?'Manufacturer':row[0].valueAsNumber===items[i][1]?'Assumed':'Entered');
+  const {density,kind,shell,infill,components,drive,pack,diameter}=config;
+  const energy=pack?35.52:$('Energy').valueAsNumber,thrust=$('Thrust').valueAsNumber;
+  if($('Energy').value&&!(energy>0)||$('Thrust').value&&!(thrust>0))throw Error('Check battery energy and thrust.');
+  return {plainFrame:plain.stock.g,componentOrigins,mass:+budget.total.toFixed(2),frame:budget.stock.g,relief:budget.relief.g,equipment:budget.equipment,
+   kind,density,shell,infill,components,pack,drive:drive?.description,energy:energy>0?energy:null,thrust:thrust>0?thrust:null,
+   sources:[...(drive?[refs.motor,refs.prop(diameter)]:[]),...(pack?[refs.pack]:[])]};
+ };
+ function syncFields(){
+  const kind=$('Print').value,drive=!!$('Drive').value,pack=!!$('Pack').value;
+  $('ShellRow').hidden=kind==='solid';$('Infill').disabled=kind!=='print';
+  $('Mount').disabled=!drive;inputs[0][0].readOnly=drive;inputs[1][0].readOnly=pack;$('Energy').readOnly=pack;
+  const config=settings(cases[1].paths);
+  inputs.forEach((row,i)=>{
+   const label=row[0].previousElementSibling;
+   label.textContent=items[i][0];
+   label.append(document.createElement('br'),text('small',i===0&&drive?'Calculated':i===1&&pack?'Manufacturer':row[0].valueAsNumber===items[i][1]?'Assumed':'Entered'));
+  });
+  $('Prop').href=refs.prop(config.diameter);
+  $('DriveInfo').textContent=config.drive?.description||'Manual mass includes propeller, mount and motor.';
+  if(drive)inputs[0][0].value=config.drive.mass;
+  if(pack){inputs[1][0].value=290;$('Energy').value=35.52}
+  const fill=config.shell+(100-config.shell)*config.infill/100;
+  $('Fraction').textContent=kind==='solid'?'Calculated using full density after modelled voids.':'Estimated material fraction '+fmt(fill)+'%. Shell share includes walls and top/bottom layers. Use a slicer estimate. Modelled voids are already excluded.';
+ }
  function run(sample){
-  const stock=frameStock(sample.paths,$('Density').valueAsNumber);
-  const [drive,...rows]=inputs.map(fields=>fields.map(f=>f.valueAsNumber));
+  const config=settings(sample.paths);
+  const {stock,relief}=massBudget(sample.paths,sample.extra,config);
+  const [drive,...rows]=config.components;
   const motors=sample.quad.motors;
   const payload=rows.map(([g,x,y])=>({g,x,y}));
   const g=drive[0],thrust=$('Thrust').valueAsNumber;
   if($('Thrust').value&&!(thrust>0))throw Error('Enter positive continuous thrust or leave it blank.');
   if(!(g>0&&payload[0].g>0))throw Error('Enter positive motor and battery masses.');
-  const relief={...sample.extra,g:sample.extra.volume*$('Density').valueAsNumber/1000};
+
   const energy=$('Energy').valueAsNumber,power=$('Power').valueAsNumber;
   const minutes=sample===cases[1]&&energy>0&&power>0?60*energy/power:null;
   const result=balance(stock,motors,[...motors.map(m=>({...m,g})),...payload,relief],thrust);
@@ -125,6 +183,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    p.append(title,text('p',message));$('Report').append(p);
   };
   try{
+   syncFields();
    const both=cases.map(run),s=both[which];
    $('Title').textContent=s.quad.architecture+' / '+(which?'Current design':'Plain frame');
    $('Compare').textContent=which?'Show plain frame':'Show design';$('Compare').setAttribute('aria-pressed',String(!which));
@@ -143,7 +202,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
     row('Arms vs straight spars',fmt(aero.stockDelta,1)+'% nominal stock · '+fmt(aero.projectionDelta,1)+'% arm area under rotor discs. Same motor positions. Excludes rails, hardware and joints.');
     row('Aerodynamics unverified','Plan half-angles of '+fmt(aero.front,1)+'° at the nose and '+fmt(aero.rear,1)+'° at the tail. Compare drag at equal speed and attitude, power at equal thrust, and spar deflection under matched loads.','warn');
    }
-   for(const [name,value] of [['Uncut members',r=>fmt(r.stock.gross)+' g'],['Side braces',r=>fmt(r.stock.rails)+' g'],['Material removed',r=>fmt(-r.stock.removed)+' g'],['Frame stock',r=>fmt(r.stock.g)+' g'],['Frame yaw inertia · g·m²',r=>fmt(r.stock.yawInertia,2)],['Mean blade leading edge · mm',r=>fmt(edgeLength(r.paths),1)],['Ground stance · mm',r=>fmt(r.quad.stance,1)],['Added relief',r=>fmt(r.relief.g)+' g'],['Energy budget · min',r=>r.minutes===null?'Unverified':fmt(r.minutes)],['Total mass',r=>fmt(r.mass)+' g'],['CG X / Y · mm',r=>fmt(r.x)+' / '+fmt(r.y)],['Support margin · mm',r=>fmt(r.support)],['Thrust / weight',r=>fmt(r.ratio,2)],['Peak hover load · N',r=>fmt(r.loads.length?Math.max(...r.loads):null,2)]]){
+   for(const [name,value] of [['Total mass · calculated',r=>fmt(r.mass)+' g'],['Uncut members',r=>fmt(r.stock.gross)+' g'],['Side braces',r=>fmt(r.stock.rails)+' g'],['Material removed',r=>fmt(-r.stock.removed)+' g'],['Frame stock',r=>fmt(r.stock.g)+' g'],['Frame yaw inertia · g·m²',r=>fmt(r.stock.yawInertia,2)],['Mean blade leading edge · mm',r=>fmt(edgeLength(r.paths),1)],['Ground stance · mm',r=>fmt(r.quad.stance,1)],['Added relief',r=>fmt(r.relief.g)+' g'],['Energy budget · min',r=>r.minutes===null?'Unverified':fmt(r.minutes)],['CG X / Y · mm',r=>fmt(r.x)+' / '+fmt(r.y)],['Support margin · mm',r=>fmt(r.support)],['Thrust / weight',r=>fmt(r.ratio,2)],['Peak hover load · N',r=>fmt(r.loads.length?Math.max(...r.loads):null,2)]]){
     const tr=text('tr','');tr.append(text('td',name),...both.map(v=>text('td',value(v))));$('Numbers').append(tr);
    }
    const diff=both[1].stock.g-both[0].stock.g;
@@ -155,6 +214,12 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
  dialog.onclose=()=>{ticket++;cases=[]};
  $('Compare').onclick=()=>{which=1-which;render()};
  dialog.oninput=e=>{
+  if(e.target===$('Drive')||e.target===$('Pack')){
+   $('Thrust').value='';$('Power').value='';
+   if(e.target===$('Pack')&&!e.target.value){inputs[1][0].value=items[1][1];$('Energy').value=''}
+   if(e.target===$('Drive')&&!e.target.value)inputs[0][0].value=items[0][1];
+  }
+  if(e.target!==$('Power'))$('Power').value='';
   if(e.target===$('Stock')&&e.target.value!=='custom')$('Density').value=e.target.value;
   if(e.target===$('Density'))$('Stock').value='custom';
   render();
@@ -169,6 +234,8 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    if(paths.filter(p=>p.skeleton).length!==1)throw Error('Test one quadcopter at a time.');
    $('Power').value='';
    $('Gap').value=spec.clearance;
+   $('Drive').disabled=![9,10].includes(spec.diameter);
+   if($('Drive').disabled)$('Drive').value='';
    const samples=[];
    for(const list of [baseline(spec),paths]){
     const quad=inspect(list,{}).checks.quad;
@@ -183,7 +250,7 @@ export function installTestPanel({getPaths,baseline,build,inspect,shape,el}){
    if(current!==ticket)return;
    if(JSON.stringify(getPaths())!==JSON.stringify(paths))throw Error('Your design changed. Reopen Test Lab to refresh both models.');
    cases=samples;$('Grid').hidden=false;$('Grid').style.display='';
-   $('Message').textContent='Concept estimates · Check the example inputs before interpreting these results. Your geometry stays unchanged.';render();
+   $('Message').textContent='Calculated from geometry and assumed or supplied inputs. Changes carry into the flight lab for this session.';render();
   }catch(e){if(current===ticket)$('Message').textContent=e.message}
  };
 }

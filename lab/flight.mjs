@@ -1,3 +1,4 @@
+import {readQuadBudget} from './test-panel.mjs';
 import {estimate} from './flight-model.mjs';
 import {makeView} from './flight-view.mjs';
 
@@ -5,10 +6,18 @@ const key='protodrone.flight.v1',fmt=v=>v==null?'Unavailable':Number(v.toPrecisi
 const scope='Concept estimates only. Flow, gust motion and heat maps are illustrative. No CFD, structural stress solver, flight controller or flight safety validation.';
 const hints=['Airflow illustration · nose to tail','Blue to red · low to high wind exposure','Blue to red · tip to root bending trend','Side gust · illustrative force angle','Accelerated discharge · 20% reserve','Load ramp · ideal thrust or lift limit'];
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function budgetRows(b){
+ return [['Plain frame · calculated',fmt(b.plainFrame),'g'],['Frame · calculated',fmt(b.frame),'g'],['Relief · calculated',fmt(b.relief),'g'],['Equipment subtotal',fmt(b.equipment),'g'],['Design Checks mass',b.mass,'g'],
+ ['Construction',b.kind,''],['Material density',b.density,'g/cm³'],['Shell share',b.shell,'%'],['Core infill',b.infill,'%'],
+ ...b.components.map(([g,x,y],i)=>[['Motor set ×4 (each)','Battery','Body and cover','Electronics','Landing gear','Camera','Other'][i]+' · '+b.componentOrigins[i],g,'g'+(i?' at '+x+', '+y+' mm':'')]),
+ ['Drive reference',b.drive||'Assumed or entered',''],['Pack reference',b.pack?'Tattu 4S 100C 3000 mAh 14.8 V':'Assumed or entered',''],...b.sources.map(url=>['Manufacturer',url,''])];
+}
 function rows(r){
  return [['Design',r.title,''],['Recorded',r.date,''],['Aircraft',r.g.fixed?'Fixed wing':'Quadcopter',''],
  ['Span',r.g.span,'m'],['Front projection',r.g.front,'m²'],['Side projection',r.g.side,'m²'],
- ...r.fields.map(([id,label,unit])=>[label,r.inputs[id],unit]),...r.results.map(([label,v,u])=>[label,v??'Unavailable',u]),
+ ...r.fields.map(([id,label,unit])=>[label+(r.origins?' · '+r.origins[id]:''),r.inputs[id]??'Unverified',unit]),
+ ...(r.budget?budgetRows(r.budget):[]),
+ ...r.results.map(([label,v,u])=>[label+' · '+(v==null?'Unverified':'Calculated'),v??'Unavailable',u]),
  ['Interpretation',r.note,''],['Assumptions',r.method,''],['Limitations',scope,'']];
 }
 function report(r){
@@ -30,6 +39,8 @@ export async function openFlightLab(opts){
  form,.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}input{display:block;min-width:0;width:100%;margin-top:4px;font-size:15px;cursor:text}label{min-width:0}aside>*{margin-bottom:12px}form button{grid-column:1/-1}summary{cursor:pointer;color:#c6f184}#note{padding:11px;border-left:2px solid #b5eb89;background:#172c28;color:#def0e7}
  footer{border-top:1px solid #304541;padding-top:14px;margin-top:16px}#status{color:#ffce93;margin-top:8px}#saved{display:grid;gap:7px;margin-top:12px}article{border-top:1px solid #38534c;padding:10px 0;overflow-wrap:anywhere}article img{width:170px;vertical-align:middle;background:#142724}#title{overflow-wrap:anywhere}#extra{margin:9px 0}select{max-width:160px}
  @media(max-width:800px){main{grid-template-columns:1fr}section{padding:12px}#cards button{padding:7px;font-size:11px}strong{font-size:14px}#legend{max-width:65%}canvas{height:310px}}
+ #budget{color:#bfe4d8}#issue{color:#ffbc80}#issue:empty,#budget:empty{display:none}
+ #confirm{display:block;margin:8px 0}#weighed{display:inline;width:auto;vertical-align:middle}label small{display:block;font-size:11px;color:#a9d6c8}#cards small{display:block}
  [hidden]{display:none!important}
  #test{min-height:44px;font-size:16px}#steps{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:15px 0}
  #steps span{border-top:3px solid #34504a;padding-top:8px;color:#a5bbb6;font-size:12px}
@@ -37,16 +48,16 @@ export async function openFlightLab(opts){
  #progress{height:4px;background:#c6f184;position:absolute;bottom:0;left:0;width:0}
  #skip{position:absolute;bottom:12px;right:12px}#legend{color:#c6f184;letter-spacing:.3px}
  @media(max-width:540px){#steps{grid-template-columns:repeat(3,1fr)}#drag{max-width:48%}}
- </style><section><header><div><b>PROTODRONE / 06</b><h2>Virtual Testing Lab</h2><p id="title"></p></div><div class="row"><button id="checks">Design checks</button><button id="close">Back to design ×</button></div></header>
+ </style><section><header><div><b>PROTODRONE / 06</b><h2>Virtual Testing Lab</h2><p id="title"></p></div><div class="row"><button id="checks">Design checks · equipment</button><button id="close">Back to design ×</button></div></header>
  <main><div><div class="stage"><canvas id="view" aria-label="Animated model, drag to rotate"></canvas><span id="legend">Measuring geometry…</span><button id="pause" hidden>Ⅱ Pause</button><span id="drag">Drag to orbit</span><button id="skip" hidden>Skip to results</button><div id="progress"></div></div><div id="steps"></div><div id="cards"></div><p id="detail"></p></div>
- <aside><b>TEST CONDITIONS</b><p id="geometry"></p><form id="form"><button class="primary" id="test" disabled>Start test</button></form><p id="defaults"></p><p id="note" role="status"></p><p id="extra"></p><details><summary>Model assumptions</summary><p id="method"></p></details><p id="scope"></p></aside></main>
+ <aside><b>TEST CONDITIONS</b><p id="geometry"></p><p id="budget"></p><p role="alert" id="issue"></p><form id="form"><button class="primary" id="test" disabled>Start test</button></form><label id="confirm"><input type="checkbox" id="weighed"> Base mass measured on a scale</label><p id="defaults"></p><p id="note" role="status"></p><p id="extra"></p><details><summary>Model assumptions</summary><p id="method"></p></details><p id="scope"></p></aside></main>
  <footer><button id="save" class="primary" disabled>Save run</button><button id="history">Saved runs</button><select id="format" aria-label="Export format"><option value="html">Printable report</option><option>CSV</option><option>JSON</option></select><button id="export" disabled>Export ↓</button><small>Saved in this browser</small></footer><p id="status" role="status"></p><div id="saved"></div></section>`;
  document.body.append(dialog);
  let view,run,mode=0,history=false;
  dialog.onclose=()=>{view?.destroy();opts.release?.();dialog.remove()};
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  $('close').onclick=()=>dialog.close();
- $('checks').onclick=()=>{dialog.close();opts.checks()};
+ $('checks').disabled=true;
  $('title').textContent=title+'  /  '+(fixed?'Fixed wing':'Four-rotor model');
  $('scope').textContent=scope;
  dialog.showModal();
@@ -58,20 +69,63 @@ export async function openFlightLab(opts){
  ['gust','Side gust','m/s',6,0,80],
  ['mass','Base mass','g',opts.mass||(fixed?480:850),1,100000],
  ['payload','Payload','g',0,0,50000],
- ['battery','Battery','Wh',45,1,5000],
- ['thrust',fixed?'Cruise thrust limit':'Total thrust limit','N',fixed?6:(opts.thrust*4||20),.01,5000],
+ ['usable','Usable energy','Wh',36,.01,5000],
+ ['thrust',fixed?'Cruise thrust limit':'Total thrust limit','N',fixed?'':(opts.thrust*4||''),.01,5000],
  ['cd',fixed?'Zero-lift Cd':'Drag coefficient','',fixed?.045:.95,.001,3],
  fixed?['area','Wing area','cm²',wing?.wingArea?+(wing.wingArea/100).toFixed(2):640,1,100000]:['diameter','Prop diameter','in',opts.diameter||5,.1,100],
  ...(fixed?[['cl','Maximum CL','',1.2,.1,4]]:[])];
+ let budget=null,invalid=false;
+ const origins={},markers={},field=id=>$('form').elements.namedItem(id);
+ function source(id,value){origins[id]=value;markers[id].textContent=value}
  for(const [id,label,unit,v,min,max] of fields){
   const el=document.createElement('label');el.textContent=label+(unit?' · '+unit:'');
-  const input=document.createElement('input');Object.assign(input,{name:id,type:'number',min,max,step:'any',required:true,value:v});
-  el.append(input);$('form').insertBefore(el,$('form').lastElementChild);
+  const input=document.createElement('input');Object.assign(input,{name:id,type:'number',min,max,step:'any',required:id!=='thrust',value:v});
+  if(id==='thrust')input.placeholder='Unknown';
+  markers[id]=document.createElement('small');
+  el.append(input,markers[id]);$('form').insertBefore(el,$('form').lastElementChild);
  }
  $('geometry').textContent=fmt(g.span*1000)+' mm span · '+fmt(g.front*10000)+' cm² frontal area';
- const fromDesign=[opts.mass&&'mass',opts.thrust&&'thrust',fixed?wing?.wingArea&&'wing area':opts.diameter&&'prop diameter'].filter(Boolean);
- $('defaults').textContent=(fromDesign.length?'From design at launch – '+fromDesign.join(', ')+'. Other values are examples.':'Example conditions. Replace with your specifications.')+' Base mass includes battery. Recheck mass when changing packs.';
- const method='Mesh projections in mm, air density 1.225 kg/m³, 5 W electronics, constant power, 80% usable battery. Gust is evaluated separately with side Cd 1. '+(fixed?'Level flight, parabolic drag polar, span efficiency 0.8, drive efficiency 65%, uniform wing load.':'Four equal rotors, static induced power plus drag × speed, 58% efficiency. Arm lever estimated as span/3.')+' '+$('defaults').textContent;
+ for(const [id] of fields)source(id,'Assumed');
+ if(wing?.wingArea)source('area','Calculated');
+ if(opts.diameter)source('diameter','Design');
+ if(opts.mass)source('mass','Entered');
+ if(!fixed&&opts.thrust)source('thrust','Entered');
+ else source('thrust','Unverified');
+ $('defaults').textContent='Base mass includes the battery. Usable energy excludes reserve. Assumed inputs are examples. Entered values are unverified.';
+ $('geometry').textContent='Calculated · '+$('geometry').textContent;
+ function syncBudget(){
+  invalid=false;$('test').disabled=false;$('issue').textContent='';
+  try{budget=fixed?null:readQuadBudget(opts.group)}
+  catch(error){
+   invalid=true;$('issue').textContent=error.message+' Review Design checks before testing.';
+   $('budget').textContent='Mass unavailable';field('mass').value='';$('test').disabled=true;return;
+  }
+  $('checks').hidden=!budget;
+  if(!budget)return;
+  const b=budget;
+  $('budget').textContent='Calculated · '+fmt(b.frame+b.relief)+' g structure + '+fmt(b.equipment)+' g equipment. '+b.kind+' · '+(b.drive||'Assumed or entered motor sets')+'. '+(b.pack?'Tattu 4S · 20% reserve.':'Check battery mass and energy.')+' Session settings.';
+  const delta=b.frame-b.plainFrame;
+  $('budget').textContent+=' Frame stock '+(Math.abs(delta)<.05?'matches plain frame.':fmt(Math.abs(delta))+' g '+(delta>0?'heavier':'lighter')+' than plain frame.');
+  field('mass').value=b.mass;source('mass','Calculated');
+  $('weighed').checked=false;
+  if(b.energy||['Calculated · pack','From checks'].includes(origins.usable)){
+   field('usable').value=b.energy||36;source('usable',b.pack?'Calculated · pack':b.energy?'From checks':'Assumed');
+  }
+  if(b.thrust||origins.thrust==='From checks'||b.drive||b.pack){
+   field('thrust').value=b.thrust?+(4*b.thrust).toFixed(4):'';
+   source('thrust',b.thrust?'From checks':'Unverified');
+  }
+ }
+ $('checks').onclick=()=>{
+  const checks=document.getElementById('testPanel');
+  checks.addEventListener('close',()=>{if(dialog.open){reset();syncBudget()}},{once:true});
+  opts.checks();
+ };
+ $('weighed').onchange=()=>{
+  if(run)reset();
+  source('mass',$('weighed').checked?'Measured':'Entered');
+ };
+ const method='Mesh projections in mm, air density 1.225 kg/m³, 5 W electronics, constant power, usable energy after reserve (default 36 Wh assumes 45 Wh with 20% held back). Gust is evaluated separately with side Cd 1. '+(fixed?'Level flight, parabolic drag polar, span efficiency 0.8, drive efficiency 65%, uniform wing load.':'Four equal rotors, static induced power plus drag × speed, 58% efficiency. Arm lever estimated as span/3.')+' '+$('defaults').textContent;
  $('method').textContent=method;
  $('pause').onclick=()=>$('pause').textContent=view.toggle()?'Ⅱ Pause':'▷ Play';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,7 +137,7 @@ export async function openFlightLab(opts){
   for(const input of $('form').querySelectorAll('input'))input.disabled=running;
   $('skip').hidden=!running;
   $('history').disabled=running;
-  $('test').disabled=false;
+  $('test').disabled=invalid;$('weighed').disabled=$('checks').disabled=running;
   $('test').textContent=running?'Stop test':run?'Run again':'Start test';
  }
  function reset(){
@@ -112,9 +166,10 @@ export async function openFlightLab(opts){
   [...$('cards').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===n));
  }
  function start(){
+  if(invalid)return;
   history=false;list();reset();
-  const inputs=Object.fromEntries([...new FormData($('form'))].map(([name,v])=>[name,+v]));
-  run={version:1,title,g,inputs,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
+  const inputs=Object.fromEntries([...new FormData($('form'))].map(([name,v])=>[name,v===''?null:+v]));
+  run={version:2,title,g,inputs,origins:{...origins},budget,fields:fields.map(f=>f.slice(0,3)),date:new Date().toISOString(),method,scope,...estimate(g,inputs)};
   mode=-1;controls(true);
   $('pause').hidden=false;$('pause').textContent='Ⅱ Pause';
   $('drag').textContent='Illustrative simulation';
@@ -128,19 +183,24 @@ export async function openFlightLab(opts){
   $('cards').replaceChildren();
   run.results.slice(0,6).forEach(([label,v,u],i)=>{
    const btn=document.createElement('button');btn.textContent=label;
-   const value=document.createElement('strong');value.textContent=fmt(v)+(v==null?'':' '+u);btn.append(value);
+   const value=document.createElement('strong');value.textContent=fmt(v)+(v==null?'':' '+u);const tag=document.createElement('small');tag.textContent=v==null?'Unverified':i===4&&run.ok===null?'Calculated · conditional':'Calculated';btn.append(value,tag);
    btn.onclick=()=>select(i);$('cards').append(btn);
   });
   $('note').textContent=run.note;$('note').style.borderColor=run.ok?'#b5eb89':'#ffad70';
-  $('extra').textContent=run.results.slice(6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
+  $('extra').textContent='Calculated · '+run.results.slice(6).map(([l,v,u])=>l+' '+fmt(v)+(v==null?'':' '+u)).join(' · ');
   $('status').textContent='';$('save').disabled=$('export').disabled=false;select(0);
   $('detail').textContent='Test complete. Select a reading to replay that stage.';
   $('cards').scrollIntoView({block:'nearest'});
  }
- $('form').oninput=()=>{if(run)reset()};
+ $('form').oninput=e=>{
+  if(run)reset();
+  const id=e.target.name;
+  if(id==='mass')$('weighed').checked=false;
+  source(id,e.target.value?'Entered':'Unverified');
+ };
  $('form').onsubmit=e=>{e.preventDefault();if(!$('skip').hidden)reset();else start()};
  $('skip').onclick=finish;
- reset();
+ reset();syncBudget();
  function snapshot(){
   const src=$('view'),c=document.createElement('canvas');c.width=720;c.height=720*src.height/src.width;
   const ctx=c.getContext('2d');ctx.fillStyle='#102522';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,0,0,c.width,c.height);

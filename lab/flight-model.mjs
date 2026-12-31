@@ -19,19 +19,21 @@ export function estimate(g,a){
   power=(required**1.5/Math.sqrt(2*rho*disks)+drag*a.speed)/.58+5;
   extra=['Disk loading',w/disks,'N/m²'];
  }
- const ok=w<=limit,capacity=(limit/gravity*1000-a.mass),minutes=ok?48*a.battery/power:null;
+ const known=a.thrust>0,stall=g.fixed&&w>q*a.area/10000*a.cl;
+ const ok=stall?false:known?w<=limit:null,capacity=known?limit/gravity*1000-a.mass:null;
+ const minutes=ok===false?null:60*(a.usable??.8*a.battery)/power;
  const moment=w*g.span/(g.fixed?8:12);
  const results=[
  ['Wind tunnel',drag,'N','Estimated drag at the selected airspeed.'],
  ['Pressure',q,'Pa','Dynamic pressure in the incoming air. Colours indicate relative exposure.'],
  ['Root load',moment,'N·m',g.fixed?'Wing root bending per side with uniform lift.':'Arm bending with equal loads and a span/3 lever.'],
  ['Gust response',angle*180/Math.PI,'°','Equivalent force angle for a side gust, using side drag coefficient 1.'],
- ['Endurance',minutes,'min','Constant power with 20% battery reserve.'],
- ['Payload',capacity>=0?capacity:null,'g','Total extra mass at the ideal limit, with no control reserve.'],
- ['Required thrust',required,'N'],extra,['Electrical demand',ok?power:null,'W'],['Gust side force',side,'N'],
- ['Loaded mass',a.mass+a.payload,'g'],['Payload margin',capacity-a.payload,'g']
+ ['Endurance',minutes,'min','Constant power using the stated usable energy. Requires sustained flight.'],
+ ['Payload',known&&capacity>=0?capacity:null,'g','Total extra mass at the ideal limit, with no control reserve.'],
+ ['Required thrust',required,'N'],extra,['Electrical demand',ok===false?null:power,'W'],['Gust side force',side,'N'],
+ ['Loaded mass',a.mass+a.payload,'g'],['Payload margin',known?capacity-a.payload:null,'g']
  ];
- const note=!ok?(g.fixed&&a.speed<extra[1]?'Below estimated stall speed. Increase airspeed or reduce mass.':'Insufficient thrust for this condition. Reduce load or review propulsion.') :
+ const note=ok===null?'Thrust unverified. Endurance assumes the aircraft can sustain this condition. Enter a tested thrust limit to estimate payload.':!ok?(g.fixed&&a.speed<extra[1]?'Below estimated stall speed. Increase airspeed or reduce mass.':'Insufficient thrust for this condition. Reduce load or review propulsion.') :
  'Within the simplified lift and thrust limits. '+(capacity-a.payload<.2*a.mass?'Little payload margin remains.':'Compare a lighter configuration to see how endurance changes.');
  return {results,note,ok};
 }
