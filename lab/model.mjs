@@ -168,8 +168,9 @@ export function buildAirframe(T, group, paths, {highlight=true}={}) {
       // Loft rounded casing sections through the ten editable station pairs.
       function shell(z0,z1,k,color){
         const whorl=p.morphology?.cue==='whorl'&&influence>0;
-        const riseMap=[],vertices=[],indices=[], N=form?40:whorl?48:faceted>=.65?4:14;
-        const divisions=form?8:whorl?6:p.lab.crown?4:1;
+        const riseMap=[],vertices=[],indices=[], N=form?40:whorl?48:faceted>=.65?4:24;
+        const divisions=form?8:whorl?6:p.lab.crown||influence>0?4:2;
+        const smoothstep=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
         for(let row=0;row<=9*divisions;row++){
           const i=row/divisions,lo=Math.min(8,Math.floor(i)),t=i-lo;
           const station=(a,b)=>q[a].map((v,k)=>v+(q[b][k]-v)*t);
@@ -178,40 +179,43 @@ export function buildAirframe(T, group, paths, {highlight=true}={}) {
             const f=j/N, dz=(z1-z0)*(.87+.13*Math.cos((f-.5)*Math.PI));
             const edge=(f-.5)*k, cap=1-Math.pow(Math.abs(2*f-1),7)*.14;
             const neutral=dz*cap,edgeValue=Math.abs(2*f-1),shape=morphology==='faceted'?(z1-z0)*(1-.76*edgeValue):morphology==='rounded'?(z1-z0)*(.38+.98*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='slender'?(z1-z0)*(.38+.38*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='arched'?(z1-z0)*(.55+(.48+.36*Math.exp(-((i-6)**2)/5))*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='broad'?(z1-z0)*(.48+.34*Math.sqrt(Math.max(0,1-edgeValue**2))):morphology==='segmented'?neutral*(.82+.18*Math.cos(i*Math.PI/2)**2):neutral;
-            const deckSafe=Math.max(0,1-edgeValue*2)*(i>=3&&i<=6&&z1>z0?1:0),blend=influence*(1-deckSafe);
+            const px=(ax+bx)/2+(ax-bx)*edge,py=(ay+by)/2+(ay-by)*edge;
+            // Blend the casing continuously into the equipment-cover seat.
+            // A hard change at a loft station produces a visible pointed ridge.
+            const outside=seat.length?Math.max(0,left-px,px-right,back-py,py-front):18;
+            const free=smoothstep(outside/18);
+            const blend=influence*(z1>z0?free:1);
             // Spiral flutes displace the loft itself. Keep the deck seat flat
             // and taper the relief out before reaching the perimeter.
             const angle=Math.atan2(i-4.5,(f-.5)*9),radius=Math.hypot((i-4.5)/5,2*f-1);
-            const flute=whorl?(z1-z0)*(.28+.24*Math.cos(angle*5-radius*13))*Math.sin(Math.PI*f):0;
-            let high=(neutral*(1-blend)+(shape+flute)*blend)*(i<1?.66+.34*i:i>6 ? 1-(i-6)*.235:1);
+            const flute=whorl?(z1-z0)*(.10+.08*Math.cos(angle*5-radius*13))*Math.sin(Math.PI*f):0;
+            const endTaper=1-.34*(1-smoothstep(i))-.705*smoothstep((i-6)/3);
+            let high=(neutral*(1-blend)+(shape+flute)*blend)*endTaper;
             // Vary the dorsal profile beyond the cover. Keep the central
             // equipment volume, deck seat and underside mounts unchanged.
             if(z1>z0&&Number.isFinite(p.lab.crown)){
               const crown=Math.max(-.5,Math.min(.7,p.lab.crown));
               const exposed=Math.max(0,Math.min(1,(-((ay+by)/2)-47)/26));
               const rise=Math.exp(-((i-7.15)**2)/1.65);
-              high*=1+crown*exposed*rise*(1-.55*edgeValue**2);
+              high*=1+crown*exposed*rise*(1-.55*edgeValue**2)*free;
             }
             // Change the side shoulders outside the equipment seat. Blend
             // out at both ends and leave the belly and centreline untouched.
             if(z1>z0&&p.lab.sectionSize!==undefined){
               const side=Math.max(0,Math.min(1,(edgeValue-.55)/.45));
               const gain=side*side*(3-2*side)*Math.sin(Math.PI*i/9);
-              high+=gain*(p.lab.sectionSize/100-1)*Math.min(high,24);
+              high+=gain*(p.lab.sectionSize/100-1)*Math.min(high,24)*free;
             }
             if(whorl&&z1>z0){
-              const seat=Math.max(0,Math.min(1,(edgeValue-.44)*5,(i-1)*2,(7.5-i)*2));
-              high=Math.min(high,32+seat*28);
-              if(p.skeleton&&Math.abs((ax-bx)*edge)<=40&&Math.abs((ay+by)/2-13)<=60)high=Math.min(32,high);
+              const shoulderLimit=12*free;
+              if(high>32)high=32+(shoulderLimit>0?shoulderLimit*Math.tanh((high-32)/shoulderLimit):0);
             }
-            const px=(ax+bx)/2+(ax-bx)*edge,py=(ay+by)/2+(ay-by)*edge;
-            // Keep the access cover and the entire vertical removal corridor clear.
-            const outside=Math.max(0,left-px,px-right,back-py,py-front);
-            const free=Math.min(1,outside/9);
-            const end=i<4.5?Math.min(1,i/3):Math.min(1,(9-i)/3);
-            const shoulder=Math.max(0,1-((edgeValue-.79)/.21)**2);
-            const lift=form&&z1>z0?free*(19*relief(form,end,2*f-1)+
-              11*shoulder*relief(form,i/9,(edgeValue-.79)*3)):0;
+            // Keep the cover removal corridor clear and taper relief gently
+            // into the existing surface. Raised forms remain distinct at 100%.
+            const end=smoothstep(Math.min(i,9-i)/3);
+            const shoulder=smoothstep(1-((edgeValue-.75)/.25)**2);
+            const lift=form&&z1>z0?free*(7*relief(form,end,2*f-1)+
+              3*shoulder*relief(form,i/9,(edgeValue-.75)*3)):0;
             riseMap.push(lift);
             vertices.push(px,py,z0+high+lift);
           }
