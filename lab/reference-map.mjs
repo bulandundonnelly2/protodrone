@@ -3,7 +3,7 @@
 export const operations={
  veins:'branching load network to triangulated arms',
  ladder:'parallel stays or transverse ribs to twin rails with cross ties',
- cell:'shared cellular walls to a deck and arms; retain the observed topology (hexagonal comb or intersecting diagonal diamond grid)',
+ cell:'shared cellular walls to a deck and arms; retain the observed topology (hexagonal comb, intersecting diagonal diamond grid, orthogonal rectangular grid or graded rounded pores)',
  tube:'hollow spans separated by nodes to diaphragm box spars',
  graded:'graded cross section or taper along a load path to root-thickened arms',
  arch:'arched load path to bowed spars',

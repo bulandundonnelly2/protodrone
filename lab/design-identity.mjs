@@ -1,5 +1,7 @@
 // A cosmetic concept identity, deliberately independent of engineering geometry.
 const families={
+ orthogonal:{label:'Rectilinear grid',pattern:'grid',palettes:[['#57676b','#d5e5e1','#253334'],['#746248','#decaa5','#352b20'],['#455669','#bfcddb','#232e3b']],finish:'satin'},
+ porous:{label:'Organic porous network',pattern:'pores',palettes:[['#586258','#c1c7a9','#26372f'],['#967963','#dfc9ad','#4b3931'],['#657985','#bdcad0','#2c4048']],finish:'matte'},
  honeycomb:{label:'Cellular / honeycomb',pattern:'hex',palettes:[['#bd813b','#f6d28a','#352a26'],['#965e36','#e3bb73','#292724'],['#b9a36b','#f2e0b5','#35342c']],finish:'satin'},
  lattice:{label:'Architectural truss',pattern:'truss',palettes:[['#314957','#9fcee0','#19242e'],['#52606e','#d7e6e9','#26323a'],['#385c60','#a3d5cf','#223b3c']],finish:'metallic'},
  plumage:{label:'Layered plumage',pattern:'feather',palettes:[['#354b5c','#bacee0','#1c2935'],['#625240','#e1c298','#30281e'],['#315b68','#9dd8d0','#203d40']],finish:'satin'},
@@ -10,6 +12,8 @@ const families={
  rings:{label:'Radial rhythm',pattern:'rings',palettes:[['#78594e','#e1b7a2','#362b2b'],['#6a5271','#dbb5d9','#382d42'],['#3b6674','#a0d0dc','#243d47']],finish:'satin'}
 };
 const rules=[
+ ['orthogonal',/orthogonal.{0,25}(?:grid|lattice|rib|beam)|square.{0,20}(?:grid|lattice|cell|aperture)|rectangular.{0,20}(?:grid|cell|aperture|opening)|rectilinear lattice|waffle slab|perpendicular.{0,20}(?:rib|grid|beam)/i],
+ ['porous',/irregular.{0,20}(?:pore|cell|cavit|void|network)|open.cell sponge|sea sponge|trabecular (?:bone|network|structure)|voronoi (?:cell|lattice)|porous bone|variable.{0,20}(?:pore|cavit)/i],
  ['lattice',/architect|truss|space.frame|triangulat|geodesic|diagrid|scaffold/i],
  ['honeycomb',/honeycomb|bee.comb|hexagon|beehive|comb cell/i],
  ['lattice',/lattice/i],
@@ -20,7 +24,7 @@ const rules=[
  ['rings',/spiral|shell|nautilus|radial|whorl|concentric/i],
  ['flow',/streamlin|kingfisher|aerodynamic|dolphin|whale|smooth|flow/i]
 ];
-const names=Object.keys(families);
+const names=Object.keys(families).filter(k=>k!=='orthogonal'&&k!=='porous');
 const hash=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const clamp=v=>Math.max(0,Math.min(1,v));
 const fract=v=>v-Math.floor(v);
@@ -59,6 +63,8 @@ function motif(kind,u,v,d){
   }
   return clamp(1-(b-a)*10);
  }
+ if(kind==='grid')return Math.max(line(fx-.5,.06),line(fy-.5,.06));
+ if(kind==='pores'){const seed=hash(Math.floor(x)+'|'+Math.floor(y)+'|'+d.seed)%100/100,r=.18+.18*seed;const dist=Math.hypot((fx-.5)*(1+.25*seed),fy-.5);return clamp(1-Math.abs(dist-r)*18);}
  if(kind==='truss'){const a=line(fract(x+y)-.5,.08),b=line(fract(x-y)-.5,.08),rail=line(fract(y)-.5,.045);return Math.max(a,b,rail*.65)}
  if(kind==='feather')return Math.max(line(fy-(.18+.65*Math.abs(fx-.5)*2),.065),line(fx-.5,.035)*.6);
  if(kind==='scales'){const sx=fract(x+(Math.floor(y)%2)*.5);return line(fy-(.18+.65*Math.sqrt(Math.max(0,1-(2*sx-1)**2))),.065)}

@@ -39,7 +39,7 @@ export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
  const bias=u=>!profile.loadCase?0:t*(profile.loadCase==='Structural strength'?7*(1-u)**3:
    profile.loadCase==='Agility'?4*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*u):0);
  const lattice=profile.loadCase==='Agility'?5:profile.loadCase==='Energy efficiency'?7:14;
- const half=u=>18-4*u+bias(u)+stream(u)+limb(u)+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?lattice:mode==='tube'?3:mode==='cell'?(profile.topology==='diagrid'?5:10):profile.stream?0:5)*Math.sin(Math.PI*u);
+ const half=u=>18-4*u+bias(u)+stream(u)+limb(u)+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?lattice:mode==='tube'?3:mode==='cell'?(({diagrid:5,orthogonal:6,porous:9})[profile.topology]??10):profile.stream?0:5)*Math.sin(Math.PI*u);
  function point(u,v){
   const curve=profile.stream==='spindle'?Math.sin(2*Math.PI*u)*13*profile.gain:0;
   const lateral=side*(Math.sin(Math.PI*u)*bend+curve)+v*half(u);
@@ -66,15 +66,17 @@ export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
   }
  }
  if(mode==='cell'&&t>0){
-  const diagonal=profile.topology==='diagrid';
-  const count=Math.round(3+(diagonal?2:4)*(profile.repetition??.5)),pitch=.67/count;
+  const diagonal=profile.topology==='diagrid',rectilinear=profile.topology==='orthogonal',porous=profile.topology==='porous';
+  const count=Math.round(3+(diagonal?2:rectilinear?3:4)*(profile.repetition??.5)),pitch=.67/count;
   for(let i=0;i<count;i++){
    const u=.108+(i+.5)*pitch;
    if(diagonal){
     // Rhombic openings leave diagonal ribs joining the continuous outer rails.
     const du=pitch*(.24+.10*t),v=.34+.22*t;
     holes.push([point(u-du,0),point(u,-v),point(u+du,0),point(u,v)]);
-   }else holes.push(Array.from({length:6},(_,j)=>point(u+pitch*.40*Math.cos(j*Math.PI/3),(.36+.35*t)*Math.sin(j*Math.PI/3))));
+   }else if(rectilinear){const du=pitch*(.22+.10*t),v=.28+.26*t;holes.push([point(u-du,-v),point(u+du,-v),point(u+du,v),point(u-du,v)]);}
+   else if(porous){const f=.70+.24*(.5+.5*Math.sin(i*2.3)),du=pitch*.34*f,v=(.32+.28*t)*f;holes.push(Array.from({length:10},(_,j)=>point(u+du*Math.cos(j*Math.PI/5),v*Math.sin(j*Math.PI/5))));}
+   else holes.push(Array.from({length:6},(_,j)=>point(u+pitch*.40*Math.cos(j*Math.PI/3),(.36+.35*t)*Math.sin(j*Math.PI/3))));
   }
  }
  return {outline,holes};
