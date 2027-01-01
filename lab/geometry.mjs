@@ -107,6 +107,19 @@ export function aircraft({diameter,spacing,motors}, traits) {
   add('optic',rect(24,17,7).map(([x,y])=>[x,y-52-.7*nose]),null);
   const deck = traits.honeycomb?'honeycomb':null;
   add('deck',rect(39,60,9).map(([x,y])=>[x,y+13]),deck,{part:'deck'});
+  if(traits.diagrid){
+    // Rotated square apertures form continuous intersecting diagonal beams.
+    // Retain a solid edge band and respect the user-selected minimum web.
+    const pitch=24,margin=Math.max(5,(traits.minimumWeb||1.5)+1.5);
+    const web=Math.max(4.5,(traits.minimumWeb||1.5)+1.5);
+    const radius=(pitch-web)/Math.SQRT2*(.55+.45*Math.max(0,Math.min(1,traits.diagrid)));
+    for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){
+      const x=(a+b)*pitch/Math.SQRT2,y=(a-b)*pitch/Math.SQRT2;
+      const diamond=[[x-radius,y],[x,y-radius],[x+radius,y],[x,y+radius]];
+      if(!diamond.every(([u,v])=>Math.abs(u)<39-margin&&Math.abs(v)<60-margin&&Math.abs(u)+Math.abs(v)<90-margin*Math.SQRT2))continue;
+      add('opening',diamond.map(([u,v])=>[u,v+13]),null,{part:'deck'});
+    }
+  }
   if(deck) {
     const pitch = 17;
     for(let col=-2;col<=2;col++) for(let row=-3;row<=3;row++){

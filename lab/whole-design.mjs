@@ -45,7 +45,8 @@ const components={arms:'Frame arms',hull:'Fuselage',deck:'Battery cover',prop:'P
 export function programme(links,level,t,excluded=[],variant){
  const [kind,source]=[...links].find(([k])=>studies[k])||[];
  if(!source||!studies[kind]||!t)return null;
- const [bow,width,tail,shoulder,corner,prop,mount,gear]=studies[kind];
+ const diagonal=kind==='cell'&&source.profile?.topology==='diagrid';
+ const [bow,width,tail,shoulder,corner,prop,mount,gear]=diagonal?[4,-3,12,-2,9,null,'slender','broad']:studies[kind];
  const compact=variant==='direct',wide=variant==='braced';
  const alternative=level>=2&&(compact||wide);
  const gain=(alternative?[0,0,.72,.88,1]:[0,0,.48,.8,1])[level]*t;

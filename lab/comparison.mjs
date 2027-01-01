@@ -44,7 +44,7 @@ function labOffsets(paths,records){
 }
 
 export function comparison(paths,records=[]){
-  const deltas=labOffsets(paths,records),layers=new Set(),finishes=new Set(paths.filter(p=>p.finishAdaptation||p.finishAdaptations?.length).map(p=>p.id));
+  const deltas=labOffsets(paths,records),layers=new Set(),finishes=new Set(paths.filter(p=>p.finishAdaptation||p.finishAdaptations?.length||p.designIdentity).map(p=>p.id));
   for(const p of paths){
     if(p.lab?.kind==='opening' || p.bioLayer===true ||
        (!p.lab&&!p.surfaceGroup&&!p.partGroup&&p.provenanceVersion===2&&
@@ -102,7 +102,7 @@ export function comparison(paths,records=[]){
         if(p.baseFitting&&p.partDesign)p={...p,partDesign:t?{...p.partDesign,amount:p.baseFitting.amount*(1-t)+p.partDesign.amount*t}:p.baseFitting};
         else if(p.partDesign)p={...p,partDesign:{...p.partDesign,amount:p.partDesign.amount*t}};
         if(p.morphology&&morphologies.has(p.id))p={...p,morphology:{...p.morphology,strength:p.morphology.strength*t}};
-        if(finishes.has(p.id)){p={...p};if(p.finishAdaptation)p.finishAdaptation={...p.finishAdaptation,strength:p.finishAdaptation.strength*t};if(p.finishAdaptations)p.finishAdaptations=p.finishAdaptations.map(v=>({...v,strength:v.strength*t}));}
+        if(finishes.has(p.id)){p={...p};if(p.designIdentity){if(t)p.designIdentity={...p.designIdentity,strength:p.designIdentity.strength*t};else delete p.designIdentity;}if(p.finishAdaptation)p.finishAdaptation={...p.finishAdaptation,strength:p.finishAdaptation.strength*t};if(p.finishAdaptations)p.finishAdaptations=p.finishAdaptations.map(v=>({...v,strength:v.strength*t}));}
         const delta=deltas.get(p.id);
         if(delta)return {...p,...(weights?{bioOffset:delta.map(([x,y])=>[x*t,y*t])}:{}),pts:p.pts.map(({x,y},i)=>({x:x-delta[i][0]*(1-t),y:y-delta[i][1]*(1-t)}))};
         if(!layers.has(p.id))return p;
