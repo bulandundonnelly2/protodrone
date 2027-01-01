@@ -1,0 +1,111 @@
+// A cosmetic concept identity, deliberately independent of engineering geometry.
+const families={
+ honeycomb:{label:'Cellular / honeycomb',pattern:'hex',palettes:[['#bd813b','#f6d28a','#352a26'],['#965e36','#e3bb73','#292724'],['#b9a36b','#f2e0b5','#35342c']],finish:'satin'},
+ lattice:{label:'Architectural truss',pattern:'truss',palettes:[['#314957','#9fcee0','#19242e'],['#52606e','#d7e6e9','#26323a'],['#385c60','#a3d5cf','#223b3c']],finish:'metallic'},
+ plumage:{label:'Layered plumage',pattern:'feather',palettes:[['#354b5c','#bacee0','#1c2935'],['#625240','#e1c298','#30281e'],['#315b68','#9dd8d0','#203d40']],finish:'satin'},
+ scale:{label:'Overlapping scales',pattern:'scales',palettes:[['#41645b','#aad0ab','#203f3b'],['#43506e','#aab4d9','#222e49'],['#6a493c','#dcad82','#37261f']],finish:'satin'},
+ flow:{label:'Streamlined flow',pattern:'flow',palettes:[['#d3dce1','#436f84','#293d4c'],['#294f70','#7cc2de','#182d44'],['#8a5942','#e3b498','#46332d']],finish:'gloss'},
+ mineral:{label:'Mineral granulation',pattern:'grain',palettes:[['#77766e','#d4c9b1','#383b3a'],['#4a5660','#9eafb6','#27343a'],['#786858','#d9bc96','#40382e']],finish:'matte'},
+ botanical:{label:'Botanical venation',pattern:'vein',palettes:[['#4f6c50','#bed59b','#293f31'],['#536d61','#baddcb','#263f38'],['#7d7048','#d8c58d','#4d4931']],finish:'matte'},
+ rings:{label:'Radial rhythm',pattern:'rings',palettes:[['#78594e','#e1b7a2','#362b2b'],['#6a5271','#dbb5d9','#382d42'],['#3b6674','#a0d0dc','#243d47']],finish:'satin'}
+};
+const rules=[
+ ['lattice',/architect|truss|space.frame|triangulat|geodesic|diagrid|scaffold/i],
+ ['honeycomb',/honeycomb|bee.comb|hexagon|beehive|comb cell/i],
+ ['lattice',/lattice/i],
+ ['plumage',/feather|plumage|owl|eagle|falcon|bird|wing feather/i],
+ ['scale',/scale|reptile|fish|pangolin|shark|snake/i],
+ ['botanical',/leaf|leaves|vein|botanic|plant|bamboo|stem|fern/i],
+ ['mineral',/rock|stone|mineral|basalt|crystal|granite|porous/i],
+ ['rings',/spiral|shell|nautilus|radial|whorl|concentric/i],
+ ['flow',/streamlin|kingfisher|aerodynamic|dolphin|whale|smooth|flow/i]
+];
+const names=Object.keys(families);
+const hash=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const clamp=v=>Math.max(0,Math.min(1,v));
+const fract=v=>v-Math.floor(v);
+const blend=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*clamp(t)));
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+export function designIdentity(subject,traits=[],seed=0,variant='reference',strength=100){
+ const text=traits.map(q=>[q.source,q.quality,q.feature,q.description].filter(Boolean).join(' ')).join(' ');
+ const source=String(subject||'').trim(),family=rules.find(([,re])=>re.test(source))?.[0]||rules.find(([,re])=>re.test(text))?.[0]||names[hash(source+' '+text)%names.length];
+ const style=families[family],key=hash(source+'|'+text+'|'+seed+'|'+variant);
+ const [base,accent,trim]=style.palettes[key%style.palettes.length];
+ return {version:1,family,label:style.label,pattern:style.pattern,base,accent,trim,finish:style.finish,seed:key,density:5+(key>>>4)%5,phase:((key>>>9)%41)/41,strength:Math.max(.35,Math.min(1,Number(strength)/100||.35))};
+}
+export function validDesignIdentity(d){
+ return !!d&&d.version===1&&Object.hasOwn(families,d.family)&&d.pattern===families[d.family].pattern&&d.label===families[d.family].label&&['satin','metallic','gloss','matte'].includes(d.finish)&&[d.base,d.accent,d.trim].every(v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))&&Number.isSafeInteger(d.seed)&&d.seed>=0&&d.seed<=0xffffffff&&Number.isInteger(d.density)&&d.density>=5&&d.density<=9&&Number.isFinite(d.phase)&&d.phase>=0&&d.phase<1&&Number.isFinite(d.strength)&&d.strength>=0&&d.strength<=1;
+}
+export function identityRole(p){
+ if(p.fixedWingRole)return p.fixedWingRole==='fuselage'?'body':/^(wing-|tail-|vertical-tail)/.test(p.fixedWingRole)?'panel':'';
+ if(p.lab)return p.lab.kind==='hull'?'body':p.lab.kind==='arm'||p.lab.kind==='bridge'?'panel':p.lab.kind==='deck'?'deck':'';
+ return p.surfaceRole==='body'?'body':['shell','frame','form'].includes(p.surfaceRole)?'panel':'';
+}
+export function decorateIdentity(paths,identity){
+ if(!validDesignIdentity(identity))return paths;
+ return paths.map(p=>identityRole(p)?{...p,designIdentity:{...identity}}:p);
+}
+const line=(x,w=.055)=>clamp(1-Math.abs(x)/w);
+function motif(kind,u,v,d){
+ const x=u*d.density+d.phase,y=v*d.density*.85+d.phase*.5;
+ const fx=fract(x),fy=fract(y);
+ if(kind==='hex'){
+  // Pointy hex Voronoi cells: finite, staggered centres, and distance to a shared edge.
+  let a=Infinity,b=Infinity;
+  const row=Math.floor(y/.866);
+  for(let r=row-1;r<=row+1;r++)for(let c=Math.floor(x)-1;c<=Math.floor(x)+1;c++){
+   const dist=Math.hypot(x-c-(r%2+2)%2*.5,y-r*.866);
+   if(dist<a){b=a;a=dist}else if(dist<b)b=dist;
+  }
+  return clamp(1-(b-a)*10);
+ }
+ if(kind==='truss'){const a=line(fract(x+y)-.5,.08),b=line(fract(x-y)-.5,.08),rail=line(fract(y)-.5,.045);return Math.max(a,b,rail*.65)}
+ if(kind==='feather')return Math.max(line(fy-(.18+.65*Math.abs(fx-.5)*2),.065),line(fx-.5,.035)*.6);
+ if(kind==='scales'){const sx=fract(x+(Math.floor(y)%2)*.5);return line(fy-(.18+.65*Math.sqrt(Math.max(0,1-(2*sx-1)**2))),.065)}
+ if(kind==='flow')return line(fract(x+.25*Math.sin(v*Math.PI*2+d.phase*5))-.5,.055);
+ if(kind==='grain'){const r=hash(Math.floor(x*6)+'|'+Math.floor(y*6)+'|'+d.seed)%100/100;return r>.84?.75:r*.28}
+ if(kind==='vein')return Math.max(line(fx-.5,.05),line(fy-.18-.68*Math.abs(fx-.5)*2,.065)*.75);
+ if(kind==='rings')return line(fract(Math.hypot(u-.5,v-.5)*d.density*2+d.phase)-.5,.07);
+ return 0;
+}
+export function identityPixel(d,role,u,v){
+ const base=rgb(d.base),accent=rgb(d.accent),trim=rgb(d.trim),s=d.strength;
+ // Painted inlays and edge bands only: never holes, extrusions or raised features.
+ const border=Math.min(u,1-u,v,1-v),edge=clamp((.052-border)*110);
+ const band=line(u-.5,.021)*.8,pattern=motif(d.pattern,u,v,d);
+ let col=blend(base,accent,pattern*s*(role==='body'?.76:role==='deck'?.44:.55));
+ if(role==='deck')col=blend(col,trim,.48);
+ col=blend(col,trim,edge*.8);
+ if(role==='body')col=blend(col,accent,band*s*.72);
+ return col;
+}
+const cacheByEngine=new WeakMap();
+function mapFor(T,d,role){
+ let cache=cacheByEngine.get(T);if(!cache){cache=new Map();cacheByEngine.set(T,cache)}
+ const key=JSON.stringify([d,role]);if(cache.has(key))return cache.get(key);
+ const n=192,data=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)data.set([...identityPixel(d,role,(x+.5)/n,(y+.5)/n),255],(y*n+x)*4);
+ const map=new T.DataTexture(data,n,n,T.RGBAFormat);map.name='reference-identity:'+d.family+':'+role;map.colorSpace=T.SRGBColorSpace;
+ map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
+ if(cache.size>=48)cache.delete(cache.keys().next().value);cache.set(key,map);return map;
+}
+export function applyDesignIdentity(T,mesh,path){
+ const d=path?.designIdentity,role=path&&identityRole(path);
+ if(!mesh.isMesh||mesh.userData.fitting||!role||!validDesignIdentity(d))return false;
+ if(!/^(bio_(hull|arm|bridge|deck)|fixed_|sculpted_|body$|shell$|frame$|form$)/.test(mesh.name))return false;
+ const p=mesh.geometry.attributes.position;if(!p?.count)return false;
+ mesh.geometry.computeBoundingBox();const b=mesh.geometry.boundingBox,dx=b.max.x-b.min.x,dy=b.max.y-b.min.y;
+ if(Math.min(dx,dy)<7||mesh.name==='bio_hull'&&b.max.z<5||mesh.name==='bio_arm'&&b.max.z<3||mesh.name==='bio_deck'&&b.max.z<30)return false;
+ // Explicitly selected biological graphics take precedence. Do not overwrite them.
+ if(mesh.userData.surfaceEvidence?.some(x=>x.category==='graphic')){mesh.userData.designIdentity=d;return false;}
+ const g=mesh.geometry.clone(),uv=new Float32Array(p.count*2);
+ for(let i=0;i<p.count;i++){uv[2*i]=(p.getX(i)-b.min.x)/Math.max(1,dx);uv[2*i+1]=(p.getY(i)-b.min.y)/Math.max(1,dy)}
+ g.setAttribute('uv',new T.BufferAttribute(uv,2));mesh.geometry=g;
+ const finish={satin:[.53,.13],metallic:[.39,.54],gloss:[.28,.11],matte:[.87,.04]}[d.finish];
+ const paint=old=>{const m=old.clone();m.color.set('#ffffff');m.map=mapFor(T,d,role);m.vertexColors=false;
+  if(m.emissive){m.emissive.set('#000000');m.emissiveIntensity=0}
+  if(!mesh.userData.surfaceEvidence?.some(x=>x.category==='material'||x.category==='relief')){m.roughness=finish[0];m.metalness=finish[1]}
+  m.needsUpdate=true;return m;};
+ mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
+ mesh.userData.designIdentity=d;return true;
+}

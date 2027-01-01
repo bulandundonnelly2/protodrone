@@ -493,6 +493,7 @@ import {composeLanguage,airframeLanguagePreview,prepareLanguagePaths} from './la
 import {createIntegratedPreview,componentTarget,referenceContourPreview,referenceMorphology} from './lab/component-exploration.mjs';
 import {aircraft as vaultAircraft} from './lab/geometry.mjs';
 import {surfaceCategory,surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
+import {designIdentity,decorateIdentity,applyDesignIdentity,validDesignIdentity} from './lab/design-identity.mjs';
 import {bambooSubject,assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
 import {buildComponents,visiblePart,hasParts,isHybridBoom,isLiftEnvelope,hybridBoomVisualTop} from './lab/component-detail.mjs';
 import {createRenderer,lightScene} from './lab/hardware.mjs';
@@ -1409,7 +1410,8 @@ async function openComparison(mix){
      card.append(warning,pick);
      continue;
     }
-    const {skippedOpenings}=buildStudioParts(group,r.paths,r.paths.map(samplePath),[],[]);
+    const styled=decorateIdentity(r.paths,identityForView(v,key));
+     const {skippedOpenings}=buildStudioParts(group,styled,styled.map(samplePath),[],[]);
     if(skippedOpenings.length)throw Error('Some openings could not be built.');
     const canvas=node('canvas');
     canvas.setAttribute('aria-label',title+' aircraft preview');
@@ -1440,12 +1442,20 @@ async function openComparison(mix){
   }
  }catch(e){if(run===comparisonRun&&dialog.open)grid.replaceChildren(node('p','Could not compare aircraft. '+e.message))}
 };
+function identityForView(v,variant=v.component?.option||'reference'){
+ if(v.frameOnly||!visualLevel())return null;
+ const traits=[...v.qualities,...v.visuals],ref=biologicalReferences.get(traits[0]?.referenceId||referenceId);
+ const subject=[v.topic,ref?.english||ref?.name].filter(Boolean).join(' · ');
+ v.identitySeed??=Math.floor(Math.random()*0x100000000);
+ return designIdentity(subject,traits,v.identitySeed,variant,visualLevel());
+}
+function identityNote(v,panel){if(v.identity){const note='Visual identity: '+v.identity.label+' · '+v.identity.finish+' finish, pattern and painted trims. Cosmetic only; engineering geometry unchanged.';panel.append(node('span',note));v.application+=' '+note;}}
 function refreshCreativePreview(v){
  $('compareFrames').hidden=v.frameOnly||!visualLevel()||!v.component.current?.('experimental').compareFrames;
  $('compareFrames').textContent='Compare aircraft · '+(concepts[v.component.option]?.name||{direct:'Compact',reference:'Original',braced:'Wide'}[v.component.option]||'Original');
  v.base=v.scaffold=v.component.baseline;
  const checked=reviewDraft(v.component.at(visualLevel()),v.form),d=checked.difference||{changed:[],added:[]},changes=[...d.changed,...d.added];
- v.physics=checked;proposed=checked.paths;
+ v.identity=identityForView(v);checked.paths=decorateIdentity(checked.paths,v.identity);v.physics=checked;proposed=checked.paths;
  const actualGear=checked.checks?.quad?.landing;
  if(actualGear)$('gearAdvice').textContent=gearNames[actualGear]+' · '+gearNotes[actualGear];
  showRationale(proposed.find(p=>p.skeleton)?.designRationale||[],proposed);
@@ -1493,7 +1503,7 @@ function refreshCreativePreview(v){
  $('applySketch').disabled=!canAcceptPreview(v,proposed,applied||v.manualGear?comparison:'adapted',true);
  $('applySketch').textContent=!checked.ok&&!$('applySketch').disabled?'Edit draft':v.manualGear?'Accept manual concept':v.missingPrimary?'Check primary feature':v.frameOnly?(checked.ok?'Accept frame':'Review required'):!applied?'Select a modelled feature':checked.ok?'Accept sketch':'Review required';if(v.acceptanceError){panel.toggleAttribute('data-blocked',true);panel.append(node('span','Cannot accept sketch: '+v.acceptanceError));}
  $('dismissSketch').disabled=!proposed.length;
- $('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;
+ identityNote(v,panel);$('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;
  $('status').textContent=v.manualGear?v.application:v.frameOnly?'Frame preview · no reference features applied':applied?checked.label+' · '+changes.length+' changed or added outlines · concept only':'Research draft · mechanism not modelled';
  render();refreshVisualLabel();
 }
@@ -1520,8 +1530,9 @@ function fixedStripeStudy(view,list,strength){
  return true;
 }
 function refreshFixedPreview(v){
- const strength=visualLevel(),list=v.component.at(strength);
- const striped=fixedStripeStudy(v,list,strength),checked=inspectGenerated(list,'swept',hoverInput());
+ const strength=visualLevel(),raw=v.component.at(strength);
+ const striped=fixedStripeStudy(v,raw,strength),checked=inspectGenerated(raw,'swept',hoverInput());
+ v.identity=identityForView(v);const list=decorateIdentity(raw,v.identity);
  const old=new Map(v.base.map(p=>[p.id,p])),changed=new Set(list.filter(p=>JSON.stringify(p.pts)!==JSON.stringify(old.get(p.id)?.pts)||JSON.stringify(p.morphology)!==JSON.stringify(old.get(p.id)?.morphology)).map(p=>p.id));
  const links=new Set(list.flatMap(p=>p.inspirationKeys||[]));
  v.physics={...checked,mode:links.size?'geometry':'study',difference:{changed:[...changed],added:[]}};proposed=list;
@@ -1537,7 +1548,7 @@ function refreshFixedPreview(v){
  for(const p of comparison==='baseline'?v.base:proposed)$('aiGhost').append(comparison==='difference'&&changed.has(p.id)?shape({...p,weight:2.3},'#c6f184'):windowlessShape(p));
  if(comparison==='difference')for(const p of v.base.filter(p=>changed.has(p.id)))$('aiGhost').append(shape({...p,weight:1.8},'#7c9cb5',true));
  $('applySketch').toggleAttribute('data-review',true);$('applySketch').disabled=!canAcceptPreview(v,proposed,comparison,false);$('applySketch').textContent='Accept fixed-wing sketch';$('dismissSketch').disabled=false;
- $('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;$('status').textContent=checked.ok?'Fixed-wing preview · geometry screened':'Fixed-wing preview · resolve geometry warnings before 3D';
+ identityNote(v,panel);$('sketchReason').classList.remove('hidden');$('sketchReason').textContent=v.application;$('status').textContent=checked.ok?'Fixed-wing preview · geometry screened':'Fixed-wing preview · resolve geometry warnings before 3D';
  render();refreshVisualLabel();
 }
 function refreshVisualPreview(){
@@ -1724,7 +1735,7 @@ $('applySketch').onclick=()=>{if($('applySketch').disabled||!canAcceptPreview(vi
    if(delta.some(([x,y])=>Math.hypot(x,y)>.00001))p.bioOffset=delta;
   }
  }
- lastConcept={vaultSettings:visualPreview.fixed?{...fixedInputs(),wingStudy:biologicalReferences.get(referenceId)?.wingStudy}:visualPreview.component?.vaultSettings?.()||{},qualities:clone(visualPreview.qualities),visualQualities:clone(visualPreview.visuals),visualInfluence:visualLevel(),ambition:Number($('ambition').value),adaptationMode:visualPreview.manualGear&&visualPreview.physics.mode==='study'?'manual':visualPreview.physics.mode,creativeDraft:visualPreview.creative===true,initialGeometryWarnings:clone(visualPreview.physics.errors||[]),adaptationDifference:visualPreview.physics.difference||null,topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form,purpose:clone(visualPreview.purpose||currentPurpose()),direction:clone(visualPreview.direction||direction())};const batch=id();dnaRecords.set(batch,clone(lastConcept));for(const q of [...lastConcept.qualities,...lastConcept.visualQualities.map(v=>({...v,visualOnly:true}))])dnaRegistry.set(lensId(q),clone(q));for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2;p.dnaBatches=[batch];p.generatedConfiguration=visualPreview.form}}paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent=lastConcept?.creativeDraft&&currentPhysics()?.ok===false?'Editable draft · resolve engineering warnings before 3D':lastConcept?.adaptationMode==='study'?'Baseline study accepted · mechanism not modelled':lastConcept?.adaptationMode==='manual'?'Manual landing-gear concept accepted · biological landing feature not modelled':'Drone concept accepted · all lines editable · not flight validated'};
+ lastConcept={vaultSettings:visualPreview.fixed?{...fixedInputs(),wingStudy:biologicalReferences.get(referenceId)?.wingStudy}:visualPreview.component?.vaultSettings?.()||{},qualities:clone(visualPreview.qualities),visualQualities:clone(visualPreview.visuals),visualInfluence:visualLevel(),ambition:Number($('ambition').value),adaptationMode:visualPreview.manualGear&&visualPreview.physics.mode==='study'?'manual':visualPreview.physics.mode,creativeDraft:visualPreview.creative===true,initialGeometryWarnings:clone(visualPreview.physics.errors||[]),adaptationDifference:visualPreview.physics.difference||null,topic:visualPreview.topic,application:visualPreview.application,form:visualPreview.form,purpose:clone(visualPreview.purpose||currentPurpose()),direction:clone(visualPreview.direction||direction())};const batch=id();dnaRecords.set(batch,clone(lastConcept));for(const q of [...lastConcept.qualities,...lastConcept.visualQualities.map(v=>({...v,visualOnly:true}))])dnaRegistry.set(lensId(q),clone(q));for(const p of proposed){p.inspirationKeys=p.inspirationKeys||[];p.provenanceVersion=2;p.dnaBatches=[batch];p.generatedConfiguration=visualPreview.form}}if(proposed.some(p=>p.designIdentity))dnaSkinUsed=false;paths.push(...proposed);setStage(2);clearAI();refreshVisualLabel();suggestion=null;selected=null;commit();setTool('select');$('status').textContent=lastConcept?.creativeDraft&&currentPhysics()?.ok===false?'Editable draft · resolve engineering warnings before 3D':lastConcept?.adaptationMode==='study'?'Baseline study accepted · mechanism not modelled':lastConcept?.adaptationMode==='manual'?'Manual landing-gear concept accepted · biological landing feature not modelled':'Drone concept accepted · all lines editable · not flight validated'};
 $('dismissSketch').onclick=()=>{clearAI();refreshVisualLabel();render()};
 
 
@@ -2628,7 +2639,8 @@ function buildStudioParts(modelGroup,snapshot,samples,styles,volumeGroups){
  // Generate only fittings whose editable parent is in this sketch.
  buildComponents(THREE,modelGroup,snapshot,parts);
  const finishes=new Map(snapshot.filter(p=>p.finishAdaptations||p.finishAdaptation).map(p=>[p.id,p.finishAdaptations||[p.finishAdaptation]]));
- modelGroup.traverse(m=>{if(!m.isMesh||m.userData.fitting)return;const specs=(m.userData.sourceIds||[]).map(k=>finishes.get(k)).find(Boolean);if(specs?.length)applySurfaceStudy(THREE,m,specs);});
+ const identities=new Map(snapshot.filter(p=>p.designIdentity).map(p=>[p.id,p]));
+ modelGroup.traverse(m=>{if(!m.isMesh||m.userData.fitting)return;const specs=(m.userData.sourceIds||[]).map(k=>finishes.get(k)).find(Boolean);if(specs?.length)applySurfaceStudy(THREE,m,specs);const source=(m.userData.sourceIds||[]).map(k=>identities.get(k)).find(Boolean);if(source)applyDesignIdentity(THREE,m,source);});
  return {result,parts,skippedOpenings,detailCount,sculptedCount};
 }
 function buildScene(snapshot,samples,styles,volumeGroups=[]){
@@ -2950,7 +2962,7 @@ function slInit(saved){cancelAnimationFrame(slFrame);slFrame=0;
   if(ids.includes(referenceId))select.value=referenceId;
  }
  slActive=slCurrent();slSource();slToggle(false);
- if(saved===undefined){if(!slRemember)slSuggest();else refreshSkin()}
+ if(saved===undefined){const identity=paths.find(p=>p.designIdentity)?.designIdentity;if(identity&&!dnaSkinUsed){$('skinColour').value=identity.base;$('skinAccent').value=identity.accent;$('skinFinish').value=identity.finish;$('skinPattern').value='plain';$('skinStatus').textContent=identity.label+' · generated visual identity. Choose a custom finish to override.';slMode='';slPicked='';drawSkinSwatches();}else if(!slRemember)slSuggest();else refreshSkin()}
 }
 function slSuggest(){
  slPicked=slMatch();
@@ -3077,6 +3089,7 @@ function makeSkinTexture(){
 }
 function applySkin(target=modelGroup){
  if(!target||!THREE||creativeStage!==5)return;
+ if(!dnaSkinUsed&&target.children.some(m=>m.userData.designIdentity))return;
  const finish={iridescent:[.28,.22],satin:[.62,.04],matte:[.93,0],metallic:[.32,.65],gloss:[.16,.08],ceramic:[.25,.02],rubber:[.99,0],brushed:[.48,.55],anodised:[.36,.38]}[$('skinFinish').value]||[.62,.04];
  target.updateMatrixWorld(true);const b=new THREE.Box3();
  for(const m of target.children)if(!m.userData.fitting)b.expandByObject(m);
@@ -3825,6 +3838,7 @@ function projectGeometry(list){
  if(p.fixedWingRole!==undefined&&!['fuselage','wing-left','wing-right','tail-left','tail-right','vertical-tail','propulsion'].includes(p.fixedWingRole))throw Error('Invalid fixed-wing component.');
  if(p.bankLayer!==undefined&&(!Number.isSafeInteger(p.bankLayer)||p.bankLayer<1))throw Error('Invalid adaptation layer.');
  if(p.bioLayer!==undefined&&typeof p.bioLayer!=='boolean')throw Error('Invalid reference feature.');
+  if(p.designIdentity!==undefined&&!validDesignIdentity(p.designIdentity))throw Error('Invalid cosmetic design identity.');
  if(p.morphology!==undefined&&(!projectPlain(p.morphology)||p.morphology.cue!==undefined&&!['venation','comb','bill','whorl'].includes(p.morphology.cue)||!['faceted','rounded','slender','broad','swept','arched','segmented'].includes(p.morphology.kind)||!Number.isFinite(p.morphology.strength)||p.morphology.strength<0||p.morphology.strength>1||p.morphology.depth!==undefined&&(!Number.isFinite(p.morphology.depth)||Math.abs(p.morphology.depth)>1)||!Array.isArray(p.morphology.keys)||p.morphology.keys.some(k=>typeof k!=='string')))throw Error('Invalid reference geometry profile.');
  if(p.bioOffset!==undefined&&(!Array.isArray(p.bioOffset)||p.bioOffset.length!==p.pts.length||
     p.bioOffset.some(v=>!Array.isArray(v)||v.length!==2||!v.every(x=>Number.isFinite(x)&&Math.abs(x)<=1000))))throw Error('Invalid reference displacement.');
