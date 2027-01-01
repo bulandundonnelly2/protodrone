@@ -242,6 +242,17 @@ export function buildAirframe(T, group, paths, {highlight=true}={}) {
         g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);
         const solid=faceted>=.65?g.toNonIndexed():g;
         solid.computeVertexNormals();
+        // Smooth only shading along the upper loft for naturally patterned
+        // casings. Keep the editable silhouette, mesh vertices and side seats.
+        if(z1>z0&&!form&&faceted<.65&&['turkey','plumage','crocodilian','scale'].includes(p.designIdentity?.family)){
+          const normal=solid.attributes.normal,original=Float32Array.from(normal.array);
+          for(let row=1;row<9*divisions;row++)for(let j=1;j<N;j++){
+            const i=row*(N+1)+j,a=(i-N-1)*3,b=i*3,c=(i+N+1)*3;
+            const v=[0,1,2].map(k=>original[a+k]*.2+original[b+k]*.6+original[c+k]*.2),len=Math.hypot(...v)||1;
+            normal.setXYZ(i,v[0]/len,v[1]/len,v[2]/len);
+          }
+          normal.needsUpdate=true;
+        }
         const mesh=put(solid,color);
         if(form&&z1>z0){
           const top=[];

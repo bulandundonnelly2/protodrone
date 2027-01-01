@@ -65,6 +65,11 @@ export function translations(traits,key){
   let operation=matchOperation(v,rules,wedgeTrait(v));
   // Distinguish the explicitly diagonal cellular structure from honeycomb.
   const topology=cellTopology(v);
+  // Plumage and scale plate appearance is a surface identity, not a
+  // justification for physically fluting the equipment casing.
+  const animalSurface=/feather|plumage|crocodil|alligator|caiman|osteoderm|reptile|scales/i.test([v.source,v.subject,v.feature,v.quality,v.description].join(' '));
+  const demonstratedFlutes=/fluted shell|radial ribs|ribbed shell|shell corrugation|spiral shell/i.test([v.feature,v.description,v.quality].join(' '));
+  if(operation==='shell'&&animalSurface&&!demonstratedFlutes)continue;
   if(operation==='veins'&&topology!=='hex'&&/lattice|mesh|perforat|cross[- ]?brac|x[- ]?brac|pores|cells/i.test([v.source,v.feature,v.quality,v.description].join(' ')))operation='cell';
   const r=rules.find(([kind])=>kind===operation);
   if(!r||byType.has(r[0]))continue;
@@ -265,6 +270,11 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
    paths=fitted.paths;
   }
   const casing=paths.find(p=>p.skeleton);
+  const motifSource=traits.some(v=>/feather|plumage|crocodil|alligator|caiman|osteoderm|reptile|scales/i.test([v.source,v.subject,v.feature,v.quality].join(' ')));
+  if(casing&&motifSource&&!links.has('shell')&&!contours.overrides?.includes('fuselage')&&!links.has('nose')){
+   // Automatically inferred texture must not distort the equipment shell.
+   if(casing.morphology)delete casing.morphology;
+  }
   if(casing&&landing.type!=='skids'&&(t||!landing.ref)){
    const amount=landing.ref?.profile?.breadth??0;
    casing.partDesign={...casing.partDesign,landing:landing.type,gear:true,

@@ -493,7 +493,7 @@ import {composeLanguage,airframeLanguagePreview,prepareLanguagePaths} from './la
 import {createIntegratedPreview,componentTarget,referenceContourPreview,referenceMorphology} from './lab/component-exploration.mjs';
 import {aircraft as vaultAircraft} from './lab/geometry.mjs';
 import {surfaceCategory,surfaceKind,applySurfaceStudy} from './lab/surface-study.mjs';
-import {designIdentity,decorateIdentity,applyDesignIdentity,validDesignIdentity} from './lab/design-identity.mjs';
+import {designIdentity,decorateIdentity,applyDesignIdentity,validDesignIdentity,restoreReferenceMap,upgradeNaturalIdentity} from './lab/design-identity.mjs';
 import {bambooSubject,assessTrait,assessTraits,canApply,preferredForm,adaptComponent,compatibleForms,recommendOpportunityForm,opportunityCoverage,opportunityModelStatus} from './lab/functional-adaptation.mjs';
 import {buildComponents,visiblePart,hasParts,isHybridBoom,isLiftEnvelope,hybridBoomVisualTop} from './lab/component-detail.mjs';
 import {createRenderer,lightScene} from './lab/hardware.mjs';
@@ -1444,7 +1444,7 @@ async function openComparison(mix){
 };
 function identityForView(v,variant=v.component?.option||'reference'){
  if(v.frameOnly||!visualLevel())return null;
- const traits=[...v.qualities,...v.visuals],ref=biologicalReferences.get(traits[0]?.referenceId||referenceId);
+ const traits=[...(v.qualities||[]),...(v.visuals||[])],ref=biologicalReferences.get(traits[0]?.referenceId||referenceId);
  const subject=[v.topic,ref?.english||ref?.name].filter(Boolean).join(' · ');
  v.identitySeed??=Math.floor(Math.random()*0x100000000);
  return designIdentity(subject,traits,v.identitySeed,variant,visualLevel());
@@ -1556,7 +1556,7 @@ function refreshVisualPreview(){
  const checked=reviewDraft(v.parametric?v.parametric.at(t):adaptComponent(v.scaffold,trait,v.form,t,v.variant),v.form);
  const expectsGeometry=generationMode(trait,v.form)==='geometry';if(expectsGeometry&&checked.mode!=='geometry'){checked.ok=false;checked.errors=[...checked.errors,'Choose a non-zero interpretation with a meaningful component change before accepting.'];}
  $('adaptationPreviewControls').hidden=!expectsGeometry;
- proposed=checked.paths;v.physics=checked;
+ v.identity=identityForView(v);checked.paths=decorateIdentity(checked.paths,v.identity);proposed=checked.paths;v.physics=checked;
  showConstraints(checked,v.form);const panel=$('physicsReview');panel.hidden=false;panel.toggleAttribute('data-blocked',!checked.ok);
  panel.replaceChildren(node('strong',!checked.ok?'Review geometry before accepting':checked.mode==='geometry'?'Targeted component adaptation':'Component investigation · geometry unchanged'),node('span',checked.ok?(trait.relevance.component+'. '+(checked.mode==='geometry'?(v.parametric?checked.label+' · '+checked.difference.changed.length+' changed outlines; '+checked.difference.added.length+' added feature outlines. ':'Local geometry adapted; other components retained. '):'Study only; mechanism not modelled or validated. ')+(checked.factor>0&&checked.factor<1?'Variation reduced to retain geometric checks. ':'')+checked.warnings.join(' ')):checked.errors.join(' ')));
  if(checked.mode==='study'){const ids=new Set(checked.targetIds||[]);proposed=proposed.map(p=>ids.has(p.id)?{...p,adaptationTargetKeys:[trait.key]}:p)}
@@ -3151,12 +3151,9 @@ function updateSketchDisplay(){
  if(m.userData.fitting)return;
  for(let mat of Array.isArray(m.material)?m.material:[m.material]){
  slRestore(mat);if(!mat.userData.originalColor&&mat.color)mat.userData.originalColor=mat.color.clone();
- if(m.userData.surfaceEvidence){
-  if(!referenceMaps.has(mat))referenceMaps.set(mat,mat.map);
-  mat.map=referenceMaps.get(mat);
- }else mat.map=null;
- if(mat.color&&mat.userData.originalColor){mat.color.copy(mat.userData.originalColor);if(displayMode==='solid'&&!/^bio_/.test(m.name)&&!/^sculpted_(body|shell|form)$/.test(m.name))mat.color.lerp(new THREE.Color('#a1aab1'),.8)}if(!mat.userData.originalFinish)mat.userData.originalFinish=[mat.roughness,mat.metalness];
- if(displayMode==='solid'&&!m.name.startsWith('bio_')){mat.roughness=.55;mat.metalness=.15}
+ restoreReferenceMap(referenceMaps,m,mat);
+ if(mat.color&&mat.userData.originalColor){mat.color.copy(mat.userData.originalColor);if(displayMode==='solid'&&!m.userData.designIdentity&&!/^bio_/.test(m.name)&&!/^sculpted_(body|shell|form)$/.test(m.name))mat.color.lerp(new THREE.Color('#a1aab1'),.8)}if(!mat.userData.originalFinish)mat.userData.originalFinish=[mat.roughness,mat.metalness];
+ if(displayMode==='solid'&&!m.name.startsWith('bio_')&&!m.userData.designIdentity){mat.roughness=.55;mat.metalness=.15}
  else [mat.roughness,mat.metalness]=mat.userData.originalFinish;mat.transparent=displayMode==='surface';mat.opacity=displayMode==='surface'?.32:1;mat.depthWrite=displayMode!=='surface';mat.needsUpdate=true;
  }});
  if(creativeStage===5&&displayMode==='solid')applySkin();
@@ -4306,7 +4303,15 @@ function vaultController(original,refs,previous){
 
 async function studioStudy(previous=null){
  if(!paths.length||proposed.length||generationRun!==null||projectBusy||drag?.move||drawing||paths.length>120)return null;
- const original=clone(paths),metadata=dnaData(),same=wireReady&&modelGroup&&wireSignature===JSON.stringify(paths);
+ let original=clone(paths);const metadata=dnaData();
+ const accepted=metadata.accepted[0];
+ if(!dnaSkinUsed&&accepted&&accepted.visualInfluence>0){
+  const traits=metadata.traits,subject=[accepted.topic,...traits.map(q=>biologicalReferences.get(q.referenceId)?.english||q.source)].filter(Boolean).join(' · ');
+  const upgraded=upgradeNaturalIdentity(original,subject,traits,Number(accepted.id)||0,accepted.visualInfluence);
+  const changed=upgraded!==original;original=upgraded;
+  if(changed)metadata.identityUpgraded=true;
+ }
+ const same=!metadata.identityUpgraded&&wireReady&&modelGroup&&wireSignature===JSON.stringify(paths);
  const recipe=same?refineSource:null;
  const traits=metadata.traits.slice();
  // Manual drawing over a selected reference is possible without accepting
