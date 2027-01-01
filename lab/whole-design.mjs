@@ -46,7 +46,7 @@ export function programme(links,level,t,excluded=[],variant){
  const [kind,source]=[...links].find(([k])=>studies[k])||[];
  if(!source||!studies[kind]||!t)return null;
  const topology=kind==='cell'&&source.profile?.topology;
- const cellStyle={diagrid:[4,-3,12,-2,9,null,'slender','broad'],orthogonal:[0,0,0,-1,9,null,'broad','slender'],porous:[18,2,8,3,9,null,'rounded','broad']}[topology];
+ const cellStyle={diagrid:[4,-3,12,-2,9,null,'slender','broad'],orthogonal:[0,0,0,-1,9,null,'broad','slender'],porous:[18,2,8,3,9,null,'rounded','broad'],cross:[0,2,0,-1,9,null,'broad','slender'],round:[8,0,6,0,9,null,'rounded','slender']}[topology];
  const [bow,width,tail,shoulder,corner,prop,mount,gear]=cellStyle||studies[kind];
  const compact=variant==='direct',wide=variant==='braced';
  const alternative=level>=2&&(compact||wide);

@@ -120,8 +120,8 @@ export function aircraft({diameter,spacing,motors}, traits) {
       add('opening',diamond.map(([u,v])=>[u,v+13]),null,{part:'deck'});
     }
   }
-  if(traits.orthogonal||traits.porous){
-    const rectilinear=!!traits.orthogonal,t=Math.max(0,Math.min(1,traits.orthogonal||traits.porous));
+  if(traits.orthogonal||traits.porous||traits.round){
+    const rectilinear=!!traits.orthogonal,t=Math.max(0,Math.min(1,traits.orthogonal||traits.porous||traits.round));
     const margin=Math.max(5,(traits.minimumWeb||1.5)+1.5),web=Math.max(4.5,(traits.minimumWeb||1.5)+1.5);
     const insideDeck=([x,y])=>Math.abs(x)<39-margin&&Math.abs(y)<60-margin&&Math.abs(x)+Math.abs(y)<90-margin*Math.SQRT2;
     const px=rectilinear?22:18,py=rectilinear?23:18;
@@ -131,6 +131,9 @@ export function aircraft({diameter,spacing,motors}, traits) {
       if(rectilinear){
         const w=(px-web)/2*(.55+.45*t),h=(py-web)/2*(.55+.45*t);
         cut=[[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]];
+      }else if(traits.round){
+        const r=(Math.min(px,py)-web)/2*(.55+.45*t);
+        cut=Array.from({length:16},(_,i)=>[x+r*Math.cos(i*Math.PI/8),y+r*Math.sin(i*Math.PI/8)]);
       }else{
         // Rounded and graded pores remain inside non-overlapping bounded discs.
         const seed=(col+3)*2.17+(row+4)*1.91,variation=.65+.30*(.5+.5*Math.sin(seed));

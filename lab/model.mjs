@@ -118,7 +118,7 @@ export function buildAirframe(T, group, paths, {highlight=true}={}) {
       }else{
         slab(shift(q,1.06),26,4,ink);
         slab(q,30,lid,accent ? lime : graphite,.15,cuts);
-        if(!active&&!reinforced){
+        if(!active&&!reinforced&&!cuts.length){
           const a=rotation, k=scale;
           const local=(u,v)=>[x+k*(u*Math.cos(a)-v*Math.sin(a)),y+k*(u*Math.sin(a)+v*Math.cos(a))];
           for(let j=0;j<6;j++) for(const sign of [-1,1]){

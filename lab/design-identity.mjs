@@ -1,5 +1,9 @@
 // A cosmetic concept identity, deliberately independent of engineering geometry.
 const families={
+ acoustic:{label:'Alternating acoustic baffles',pattern:'baffles',palettes:[['#39434d','#b7c5cf','#202b31'],['#657075','#c7d3d6','#303b3d']],finish:'matte'},
+ linear:{label:'Directional linear ribs',pattern:'lines',palettes:[['#465760','#b7d0d6','#252e34'],['#816d55','#e5cda5','#393027']],finish:'satin'},
+ circular:{label:'Circular rhythm',pattern:'dots',palettes:[['#516c77','#b4d6df','#253943'],['#715e72','#dfc5db','#3c2c40']],finish:'satin'},
+ cross:{label:'Cross-braced rhythm',pattern:'cross',palettes:[['#40585a','#b2d3c8','#233a3b'],['#7a6450','#dfc4a4','#3d3127']],finish:'satin'},
  orthogonal:{label:'Rectilinear grid',pattern:'grid',palettes:[['#57676b','#d5e5e1','#253334'],['#746248','#decaa5','#352b20'],['#455669','#bfcddb','#232e3b']],finish:'satin'},
  porous:{label:'Organic porous network',pattern:'pores',palettes:[['#586258','#c1c7a9','#26372f'],['#967963','#dfc9ad','#4b3931'],['#657985','#bdcad0','#2c4048']],finish:'matte'},
  honeycomb:{label:'Cellular / honeycomb',pattern:'hex',palettes:[['#bd813b','#f6d28a','#352a26'],['#965e36','#e3bb73','#292724'],['#b9a36b','#f2e0b5','#35342c']],finish:'satin'},
@@ -12,7 +16,11 @@ const families={
  rings:{label:'Radial rhythm',pattern:'rings',palettes:[['#78594e','#e1b7a2','#362b2b'],['#6a5271','#dbb5d9','#382d42'],['#3b6674','#a0d0dc','#243d47']],finish:'satin'}
 };
 const rules=[
- ['orthogonal',/orthogonal.{0,25}(?:grid|lattice|rib|beam)|square.{0,20}(?:grid|lattice|cell|aperture)|rectangular.{0,20}(?:grid|cell|aperture|opening)|rectilinear lattice|waffle slab|perpendicular.{0,20}(?:rib|grid|beam)/i],
+ ['acoustic',/anechoic|acoustic (?:foam|baffle|chamber)|alternating (?:wedge|baffle)/i],
+ ['cross',/x[- ]?brac|cross[- ]?brac|crisscross|crossed diagonal/i],
+ ['circular',/circular (?:holes|perforations|pattern|apertures|cells)|round (?:holes|perforations|apertures)|drilled holes|perforated (?:metal|plate|sheet)|polka dot/i],
+ ['linear',/parallel (?:lines|stripes|ribs|grooves)|linear (?:ribs|grooves|stripes)|striations|riblets|brushed grain/i],
+ ['orthogonal',/orthogonal.{0,25}(?:grid|lattice|rib|beam)|square.{0,20}(?:grid|lattice|cell|aperture)|rectangular.{0,20}(?:grid|cell|aperture|opening)|rectilinear lattice|waffle slab|wire mesh|woven mesh|square mesh|perpendicular.{0,20}(?:rib|grid|beam)/i],
  ['porous',/irregular.{0,20}(?:pore|cell|cavit|void|network)|open.cell sponge|sea sponge|trabecular (?:bone|network|structure)|voronoi (?:cell|lattice)|porous bone|variable.{0,20}(?:pore|cavit)/i],
  ['lattice',/architect|truss|space.frame|triangulat|geodesic|diagrid|scaffold/i],
  ['honeycomb',/honeycomb|bee.comb|hexagon|beehive|comb cell/i],
@@ -24,7 +32,7 @@ const rules=[
  ['rings',/spiral|shell|nautilus|radial|whorl|concentric/i],
  ['flow',/streamlin|kingfisher|aerodynamic|dolphin|whale|smooth|flow/i]
 ];
-const names=Object.keys(families).filter(k=>k!=='orthogonal'&&k!=='porous');
+const names=['linear','flow','mineral','circular'];
 const hash=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const clamp=v=>Math.max(0,Math.min(1,v));
 const fract=v=>v-Math.floor(v);
@@ -63,6 +71,10 @@ function motif(kind,u,v,d){
   }
   return clamp(1-(b-a)*10);
  }
+ if(kind==='baffles'){const turn=(Math.floor(x)+Math.floor(y))%2===0;const a=turn?fx:fy,b=turn?fy:fx;return Math.max(line(a-.28,.085),line(a-.72,.085),line(b-.5,.025)*.4);}
+ if(kind==='lines')return Math.max(line(fx-.25,.045),line(fx-.75,.045)*.6);
+ if(kind==='dots')return Math.max(line(Math.hypot(fx-.5,fy-.5)-.28,.045),line(Math.hypot(fx-.5,fy-.5)-.12,.04)*.55);
+ if(kind==='cross')return Math.max(line(fx-fy,.065),line(fx+fy-1,.065));
  if(kind==='grid')return Math.max(line(fx-.5,.06),line(fy-.5,.06));
  if(kind==='pores'){const seed=hash(Math.floor(x)+'|'+Math.floor(y)+'|'+d.seed)%100/100,r=.18+.18*seed;const dist=Math.hypot((fx-.5)*(1+.25*seed),fy-.5);return clamp(1-Math.abs(dist-r)*18);}
  if(kind==='truss'){const a=line(fract(x+y)-.5,.08),b=line(fract(x-y)-.5,.08),rail=line(fract(y)-.5,.045);return Math.max(a,b,rail*.65)}
@@ -79,8 +91,8 @@ export function identityPixel(d,role,u,v){
  // Painted inlays and edge bands only: never holes, extrusions or raised features.
  const border=Math.min(u,1-u,v,1-v),edge=clamp((.052-border)*110);
  const band=line(u-.5,.021)*.8,pattern=motif(d.pattern,u,v,d);
- let col=blend(base,accent,pattern*s*(role==='body'?.76:role==='deck'?.44:.55));
- if(role==='deck')col=blend(col,trim,.48);
+ let col=blend(base,accent,pattern*s*(role==='body'?.76:role==='deck'?.65:.84));
+ if(role==='deck')col=blend(col,trim,.26);
  col=blend(col,trim,edge*.8);
  if(role==='body')col=blend(col,accent,band*s*.72);
  return col;
@@ -101,11 +113,21 @@ export function applyDesignIdentity(T,mesh,path){
  if(!/^(bio_(hull|arm|bridge|deck)|fixed_|sculpted_|body$|shell$|frame$|form$)/.test(mesh.name))return false;
  const p=mesh.geometry.attributes.position;if(!p?.count)return false;
  mesh.geometry.computeBoundingBox();const b=mesh.geometry.boundingBox,dx=b.max.x-b.min.x,dy=b.max.y-b.min.y;
- if(Math.min(dx,dy)<7||mesh.name==='bio_hull'&&b.max.z<5||mesh.name==='bio_arm'&&b.max.z<3||mesh.name==='bio_deck'&&b.max.z<30)return false;
+ if(Math.min(dx,dy)<7||mesh.name==='bio_hull'&&b.max.z<5||mesh.name==='bio_arm'&&b.max.z<3||mesh.name==='bio_deck'&&(mesh.position?.z||0)+b.max.z<=30)return false;
  // Explicitly selected biological graphics take precedence. Do not overwrite them.
  if(mesh.userData.surfaceEvidence?.some(x=>x.category==='graphic')){mesh.userData.designIdentity=d;return false;}
  const g=mesh.geometry.clone(),uv=new Float32Array(p.count*2);
- for(let i=0;i<p.count;i++){uv[2*i]=(p.getX(i)-b.min.x)/Math.max(1,dx);uv[2*i+1]=(p.getY(i)-b.min.y)/Math.max(1,dy)}
+ // Align the graphic to each arm's root-to-motor direction rather than global X/Y.
+ let ux=1,uy=0;
+ if(path.lab?.kind==='arm'&&path.pts?.length>=29){
+  const q=path.pts,ax=(q[0].x+q[27].x)/2,ay=(q[0].y+q[27].y)/2;
+  const bx=(q[13].x+q[14].x)/2,by=(q[13].y+q[14].y)/2,L=Math.hypot(bx-ax,by-ay)||1;
+  ux=-(by-ay)/L;uy=-(bx-ax)/L;
+ }
+ let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;
+ const project=i=>[p.getX(i)*ux+p.getY(i)*uy,-p.getX(i)*uy+p.getY(i)*ux];
+ for(let i=0;i<p.count;i++){const [u,v]=project(i);minU=Math.min(minU,u);maxU=Math.max(maxU,u);minV=Math.min(minV,v);maxV=Math.max(maxV,v);}
+ for(let i=0;i<p.count;i++){const [u,v]=project(i);uv[2*i]=(u-minU)/Math.max(1,maxU-minU);uv[2*i+1]=(v-minV)/Math.max(1,maxV-minV);}
  g.setAttribute('uv',new T.BufferAttribute(uv,2));mesh.geometry=g;
  const finish={satin:[.53,.13],metallic:[.39,.54],gloss:[.28,.11],matte:[.87,.04]}[d.finish];
  const paint=old=>{const m=old.clone();m.color.set('#ffffff');m.map=mapFor(T,d,role);m.vertexColors=false;

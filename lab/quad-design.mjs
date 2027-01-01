@@ -16,7 +16,7 @@ const rules=[
  ...landingRules,
  ['nose',/bill|beak|rostrum|fusiform|streamlined snout/, 'Smooth entry','Gradual area change','Fuselage','Extend and taper the nose stations','Potential reduction in pressure drag'],
  ['veins',/venation|wing veins?|branching veins?|vein network/, 'Support a membrane','Triangulated load paths','Frame arms','Branch spars around triangular voids and tie each side together','Potential mass saving at a given stiffness'],
- ['cell',/honeycomb|hexagonal cells?|hexagonal lattice|diagrid|lattice dome|diagonal lattice|orthogonal grid|square grid|rectilinear lattice|waffle slab|irregular pores|open.cell sponge|trabecular network|voronoi cells/, 'Enclose space with shared walls','Cellular webs','Deck and arms','Cut a hexagonal grid and retain load paths','Potential improvement in stiffness per gram'],
+ ['cell',/honeycomb|hexagonal cells?|hexagonal lattice|diagrid|lattice dome|diagonal lattice|orthogonal grid|square grid|rectilinear lattice|waffle slab|wire mesh|woven mesh|square mesh|cross[- ]?brac|x[- ]?brac|crisscross|circular (?:holes|perforations|apertures)|round (?:holes|perforations|apertures)|drilled holes|perforated (?:plate|sheet|metal)|irregular pores|open.cell sponge|trabecular network|voronoi cells/, 'Enclose space with shared walls','Cellular webs','Deck and arms','Cut a hexagonal grid and retain load paths','Potential improvement in stiffness per gram'],
  ['edge',/serrat|comb.like edge|leading.edge teeth|fringed feathers?/, 'Quiet flight','Alter edge flow','Propellers','Vary the leading edge at blade stations','Potential noise reduction'],
  ['tube',/hollow (?:[a-z-]+ ){0,2}(?:stem|culm|stalk|tube|shaft|cylinder)|inter[- ]?nod|nodal (?:diaphragm|reinforcement|ring)|transverse diaphragm/, 'Resist bending','Place material away from the neutral axis','Frame arms','Form hollow box sections with raised nodes and internal diaphragms','Potential weight reduction'],
  ['impact',/impact attenuat|shock absor|cushion|impact dissip|energy absor/, 'Limit impact loads','Increase stopping travel','Landing gear','Bow paired landing struts and widen the stance','Potential reduction in peak landing force'],
@@ -34,19 +34,23 @@ export function cellTopology(v){
  const subject=[v.source,v.subject,v.referenceName].join(' ').toLowerCase();
  const evidence=[v.feature,v.quality,v.description,v.relevance?.mechanism].join(' ').toLowerCase();
  const diagonal=/diagrid|diamond[- ](?:shaped|grid|lattice|cell)|rhombic|diagonal.{0,35}(?:lattice|timber|grid|web|beam|rib|brace)|lattice.{0,22}dome|dome.{0,22}lattice/;
- const orthogonal=/orthogonal.{0,25}(?:grid|lattice|rib|beam)|square.{0,20}(?:grid|lattice|cell|aperture)|rectangular.{0,20}(?:grid|cell|aperture|opening)|rectilinear lattice|waffle slab|perpendicular.{0,20}(?:rib|grid|beam)/;
+ const orthogonal=/orthogonal.{0,25}(?:grid|lattice|rib|beam)|square.{0,20}(?:grid|lattice|cell|aperture)|rectangular.{0,20}(?:grid|cell|aperture|opening)|rectilinear lattice|waffle slab|wire mesh|woven mesh|square mesh|perpendicular.{0,20}(?:rib|grid|beam)/;
  const porous=/irregular.{0,20}(?:pore|cell|cavit|void|network)|open.cell sponge|sea sponge|trabecular (?:bone|network|structure)|voronoi (?:cell|lattice)|porous bone|variable.{0,20}(?:pore|cavit)/;
+ const cross=/x[- ]?brac|cross[- ]?brac|crossed diagonal|crisscross/;
+ const round=/circular (?:holes|perforations|apertures|cells)|round (?:holes|perforations|apertures)|drilled holes|perforated (?:plate|sheet|metal)/;
  const hex=/honeycomb|bee.comb|hexagonal cells?|hexagonal lattice/;
  // Prefer explicit observed geometry; a generic "architectural lattice" is
  // not enough to distinguish a perpendicular grid from a diagrid.
  for(const text of [subject,evidence]){
   if(hex.test(text))return 'hex';
+  if(cross.test(text))return 'cross';
+  if(round.test(text))return 'round';
   if(orthogonal.test(text))return 'orthogonal';
   if(diagonal.test(text))return 'diagrid';
   if(porous.test(text))return 'porous';
  }
  if(/architectural lattice/.test(subject+' '+evidence))return 'diagrid';
- return 'hex';
+ return 'orthogonal';
 }
 const curve={slender:-9,arched:21,faceted:-15,segmented:12,broad:6,rounded:23,swept:-28};
 const pt=([x,y])=>({x:450+x,y:350-y});
@@ -61,7 +65,7 @@ export function translations(traits,key){
   let operation=matchOperation(v,rules,wedgeTrait(v));
   // Distinguish the explicitly diagonal cellular structure from honeycomb.
   const topology=cellTopology(v);
-  if(operation==='veins'&&topology!=='hex')operation='cell';
+  if(operation==='veins'&&topology!=='hex'&&/lattice|mesh|perforat|cross[- ]?brac|x[- ]?brac|pores|cells/i.test([v.source,v.feature,v.quality,v.description].join(' ')))operation='cell';
   const r=rules.find(([kind])=>kind===operation);
   if(!r||byType.has(r[0]))continue;
   const form=operation==='nose'?fairing(v,readMapping(v.relevance)):null;
@@ -69,6 +73,8 @@ export function translations(traits,key){
   if(operation==='cell'&&topology==='diagrid'){const chain=byType.get(operation).chain;chain[2]='Intersecting diagonal load paths';chain[4]='Cut a diagonal diamond grid in the deck and leave straight paired spars with diamond voids';chain[5]='Explore stiffness and twist along intersecting load paths';}
   if(operation==='cell'&&topology==='orthogonal'){const chain=byType.get(operation).chain;chain[2]='Orthogonal ribs and continuous cross ties';chain[4]='Cut aligned rectangular deck apertures and connect parallel arm rails with transverse ribs';chain[5]='Explore load transfer across intersecting ribs';}
   if(operation==='cell'&&topology==='porous'){const chain=byType.get(operation).chain;chain[2]='Graded open-cell network';chain[4]='Vary rounded pore size in the deck and tapered arm webs while keeping a solid perimeter';chain[5]='Explore graded material distribution and stress concentration';}
+  if(operation==='cell'&&topology==='cross'){const chain=byType.get(operation).chain;chain[2]='Continuous rails and crossed diagonal webs';chain[4]='Pair triangular arm openings around X-shaped solid braces; retain a diagonal deck grid';chain[5]='Explore stiffness and twisting under load';}
+  if(operation==='cell'&&topology==='round'){const chain=byType.get(operation).chain;chain[2]='Uniform rounded perforations';chain[4]='Cut circular openings in deck and arms while preserving solid edges and mounting seats';chain[5]='Explore open area and stress concentration';}
   if(form)byType.get(operation).chain[4]=form.label;
  }
  return byType;
@@ -105,7 +111,7 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
   if(links.has('wave')&&!links.has('edge')){values.undulations=true;values.owl=t?2.4*t:1e-10}
   if(links.has('edge'))values.owl=t?(1.4+1.2*(links.get('edge').profile.repetition??.5))*t:1e-10;
   if(t&&links.has('nose'))values.kingfisher=36+t*(aero?aero.reach-36:84+15*(links.get('nose').profile.breadth||0));
-  if(t&&links.has('cell')){const topology=links.get('cell').profile.topology;if(topology==='hex')values.honeycomb=5-1.4*t;else {values[topology]=t;values.minimumWeb=params.minimumWeb;}}
+  if(t&&links.has('cell')){const topology=links.get('cell').profile.topology;if(topology==='hex')values.honeycomb=5-1.4*t;else {values[topology==='cross'?'diagrid':topology]=t;values.minimumWeb=params.minimumWeb;}}
   const frame=t&&[...links.keys()].find(k=>['tube','veins','cell','ladder','graded','arch'].includes(k))||'solid';
   const tailored=['graded','veins','ladder','tube','cell'].includes(frame)&&
    ['Structural strength','Agility','Energy efficiency'].includes(objective)&&!contours.overrides?.includes('frame arms');
@@ -120,8 +126,8 @@ export function quadPreview({traits,key,id,settings,style,controls,objective=''}
    ?{femur:plan.gain}:links.get(frame)?.profile||{};
   const bias=profile.curvature||0;
   const directed=strong?6:agile?-19:11;
-  const nativeBend=frame==='cell'&&profile.topology!=='hex'&&!contours.overrides?.includes('frame arms')?t*((({diagrid:4,orthogonal:0,porous:18})[profile.topology]??0)+4*bias):tailored?t*(directed+6*bias):aero&&gain&&frame==='solid'?aero.bow*gain:frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
-  const route=plan?.arms?variant(t):"reference",width=frame==='cell'&&profile.topology!=='hex'&&!contours.overrides?.includes('frame arms')?t*((({diagrid:-3,orthogonal:0,porous:2})[profile.topology]??0)):tailored?t*(strong?2:agile?-4:-6):aero&&gain&&frame==='solid'?aero.width*gain:plan?.arms?plan.width*plan.gain:0;
+  const nativeBend=frame==='cell'&&profile.topology!=='hex'&&!contours.overrides?.includes('frame arms')?t*((({diagrid:4,orthogonal:0,porous:18,cross:0,round:8})[profile.topology]??0)+4*bias):tailored?t*(directed+6*bias):aero&&gain&&frame==='solid'?aero.bow*gain:frame==='arch'?t*(bias<0?-1:1)*(23+16*Math.abs(bias)):plan?.arms?plan.bow*plan.gain:plan&&!contours.overrides?.includes('frame arms')?0:t*(sweep?28*sweep.sweep:curve[contours.options['frame arms']]??({tube:8,veins:22,cell:-16,solid:0}[frame]));
+  const route=plan?.arms?variant(t):"reference",width=frame==='cell'&&profile.topology!=='hex'&&!contours.overrides?.includes('frame arms')?t*((({diagrid:-3,orthogonal:0,porous:2,cross:2,round:0})[profile.topology]??0)):tailored?t*(strong?2:agile?-4:-6):aero&&gain&&frame==='solid'?aero.width*gain:plan?.arms?plan.width*plan.gain:0;
   // Accentuate the existing sweep of solid spars, retaining both fixed
   // seats. Leave cut-outs, load-specific sections and manual choices alone.
   const expressive=level()===4&&plan?.arms&&frame==='solid'&&!tailored&&(!route||route==='reference');

@@ -39,7 +39,7 @@ export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
  const bias=u=>!profile.loadCase?0:t*(profile.loadCase==='Structural strength'?7*(1-u)**3:
    profile.loadCase==='Agility'?4*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*u):0);
  const lattice=profile.loadCase==='Agility'?5:profile.loadCase==='Energy efficiency'?7:14;
- const half=u=>18-4*u+bias(u)+stream(u)+limb(u)+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?lattice:mode==='tube'?3:mode==='cell'?(({diagrid:5,orthogonal:6,porous:9})[profile.topology]??10):profile.stream?0:5)*Math.sin(Math.PI*u);
+ const half=u=>18-4*u+bias(u)+stream(u)+limb(u)+grade(u)+t*breadth*4*Math.sin(Math.PI*u)+(mode==='tube'&&[4,5,8,9].includes(Math.round(u*12))?7*t:0)+extraWidth*Math.sin(Math.PI*u)+t*(mode==='veins'?lattice:mode==='tube'?3:mode==='cell'?(({diagrid:5,orthogonal:6,porous:9,cross:8,round:6})[profile.topology]??10):profile.stream?0:5)*Math.sin(Math.PI*u);
  function point(u,v){
   const curve=profile.stream==='spindle'?Math.sin(2*Math.PI*u)*13*profile.gain:0;
   const lateral=side*(Math.sin(Math.PI*u)*bend+curve)+v*half(u);
@@ -66,11 +66,22 @@ export function armSection(motor,mode,t,bend,extraWidth=0,profile={}){
   }
  }
  if(mode==='cell'&&t>0){
-  const diagonal=profile.topology==='diagrid',rectilinear=profile.topology==='orthogonal',porous=profile.topology==='porous';
-  const count=Math.round(3+(diagonal?2:rectilinear?3:4)*(profile.repetition??.5)),pitch=.67/count;
+  const diagonal=profile.topology==='diagrid',rectilinear=profile.topology==='orthogonal',porous=profile.topology==='porous',round=profile.topology==='round',cross=profile.topology==='cross';
+  const count=cross?2:Math.round(3+(diagonal?2:rectilinear?3:4)*(profile.repetition??.5)),pitch=.67/count;
   for(let i=0;i<count;i++){
    const u=.108+(i+.5)*pitch;
-   if(diagonal){
+   if(cross){
+    // Four triangular openings leave a solid X in each bay, with continuous outer rails.
+    const a=u-pitch*.44,b=u+pitch*.44,k=.38+.25*t;
+    const corners=[[a,-k],[b,-k],[b,k],[a,k]],centre=[u,0];
+    for(let j=0;j<4;j++){
+      const tri=[corners[j],corners[(j+1)%4],centre],cx=tri.reduce((n,p)=>n+p[0]/3,0),cy=tri.reduce((n,p)=>n+p[1]/3,0),f=.56+.12*t;
+      holes.push(tri.map(([x,y])=>point(cx+(x-cx)*f,cy+(y-cy)*f)));
+    }
+   }else if(round){
+    const r=Math.min(pitch*L*.32,half(u)*(.30+.27*t));
+    holes.push(Array.from({length:16},(_,j)=>{const a=j*Math.PI/8;return point(u+r/L*Math.cos(a),r/half(u)*Math.sin(a));}));
+   }else if(diagonal){
     // Rhombic openings leave diagonal ribs joining the continuous outer rails.
     const du=pitch*(.24+.10*t),v=.34+.22*t;
     holes.push([point(u-du,0),point(u,-v),point(u+du,0),point(u,v)]);
