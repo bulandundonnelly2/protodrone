@@ -1,7 +1,24 @@
 // Coordinates in mm, plan origin at centre, +Y up on plan. No implicit motor data.
 export const defaultsX={diameter:9,width:364,spacing:300,batteryWidth:42,batteryLength:78,batteryHeight:16,minimumWeb:1.5,clearance:8,guard:false};
+// Read only the actual equipment fields, not their order in the UI. A native
+// select can temporarily have no selected option after a project restore.
+export function readQuadEquipment(get){
+ const diameterField=get('qDiameter'),selected=Number(diameterField.value);
+ const diameter=[9,10].includes(selected)?selected:defaultsX.diameter;
+ if(selected!==diameter)diameterField.value=String(diameter);
+ const equipment={diameter};
+ for(const [key,id] of Object.entries({width:'qWidth',spacing:'qSpacing',clearance:'qClearance',minimumWeb:'qWeb',batteryWidth:'qBW',batteryLength:'qBL',batteryHeight:'qBH'})){
+  const field=get(id);
+  if(String(field.value??'').trim()==='')field.value=String(defaultsX[key]);
+  equipment[key]=Number(field.value);
+ }
+ return {...equipment,guard:!!get('qGuard').checked};
+}
 export function skeleton(raw={}){
- const s={...defaultsX,...raw},R=s.diameter*12.7;
+ const s={...defaultsX,...raw};
+ // Project files or imported equipment records may encode valid choices as strings.
+ if(s.diameter==='9'||s.diameter==='10')s.diameter=Number(s.diameter);
+ const R=s.diameter*12.7;
  if(![9,10].includes(s.diameter))throw Error('Choose a supported propeller diameter.');
  for(const [k,min,max] of [['width',240,550],['spacing',220,390],['clearance',1,30],['batteryLength',20,140],['batteryWidth',15,100],['batteryHeight',5,50],['minimumWeb',.5,8]]){
   if(!Number.isFinite(s[k])||s[k]<min||s[k]>max)throw Error(k+' must be between '+min+' and '+max+' mm.');

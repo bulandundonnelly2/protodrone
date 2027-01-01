@@ -338,7 +338,7 @@
 <p class="muted" id="ambitionNote"></p></div>
 <p class="muted">Set dimensions in mm before generating. Motor spacing can increase to keep the propellers clear.</p>
 <details id="quadSetup"><summary>Frame and equipment</summary>
-<label>Propeller diameter<select id="qDiameter"><option value="9">9 inches</option><option value="10">10 inches</option></select></label>
+<label>Propeller diameter<select id="qDiameter"><option value="9" selected>9 inches</option><option value="10">10 inches</option></select></label>
 <div class="quadInputs">
 <label>Motor width<input id="qWidth" type="number" min="240" max="550" value="364"></label>
 <label>Front to rear<input id="qSpacing" type="number" min="220" max="390" value="300"></label>
@@ -482,6 +482,7 @@ import {fixedWingPreview,fixedOperation,fixedOperationName,fixedApplication,fixe
 import {inspectGenerated,structuralPreview,createParametricPreview,adaptationFamily,parameterLabel,hasReleasedModel,generationMode as controlledGenerationMode,recoveryOpportunity,generationPlan,interpretationStrengths} from './lab/parametric-adaptation.mjs';
 import {applyForm,forms,finishes,formStock} from './lab/form-language.mjs';
 import {concepts} from './lab/concept-mix.mjs';
+import {readQuadEquipment} from './lab/quad-layout.mjs';
 import {quadPreview,translations,recommendFrame,primaryModelled} from './lab/quad-design.mjs';
 import {targets as bankTargets,targetFor as bankTarget,componentOf as bankComponent,activeLayer as activeBankLayer,settingsFor as bankSettings,previewAdaptation as previewBankAdaptation,acceptAdaptation as acceptBankAdaptation} from './lab/adaptation-bank.mjs';
 import {studies as bankStudies} from './lab/studies.mjs';
@@ -994,7 +995,8 @@ for(const k of fixedFields)$(k).onchange=()=>{seq++;clearAI();syncQualityButtons
 const quadFields=['qDiameter','qWidth','qSpacing','qClearance','qWeb','qBW','qBL','qBH','qGuard','qFrame','qLanding'];
 for(const [key,name] of Object.entries(gearNames))$('qLanding').add(new Option(name,key));
 function frameSelection(){
- const choice=$('qFrame').value;
+ const frame=$('qFrame');if(!['auto','X','H'].includes(frame.value))frame.value='X';
+ const choice=frame.value;
  const suggestion=choice==='auto'?recommendFrame([...selectedQualities(),...selectedVisual()],inquiryObjective()):null;
  const architecture=choice==='auto'?suggestion.architecture:choice;
  const explanation=choice==='auto'?suggestion.reason:choice==='H'?'H-frame · Two longitudinal beams joined through a central crossmember.':'X-frame · Four arms connect the casing directly to the motors.';
@@ -1002,8 +1004,9 @@ function frameSelection(){
  return architecture;
 }
 function quadSettings(){
- const [diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight]=quadFields.map(k=>Number($(k).value));
- return {architecture:frameSelection(),landing:$('qLanding').value,diameter,width,spacing,clearance,minimumWeb,batteryWidth,batteryLength,batteryHeight,guard:$('qGuard').checked};
+ const equipment=readQuadEquipment($);
+ $('quadSetup').querySelector('summary').textContent='Frame and equipment · '+equipment.diameter+'″ props';
+ return {...equipment,architecture:frameSelection(),landing:$('qLanding').value};
 }
 function syncConfiguration(){frameSelection();const fixed=fixedMode();
  $('adaptationPreset').hidden=fixed;document.querySelector('label[for="adaptationPreset"]').hidden=fixed;
@@ -3896,7 +3899,7 @@ async function saveProjectFile(){
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(p.title.replace(/[^a-zA-Z0-9 _-]/g,'').trim().replace(/\s+/g,'-')||'untitled-study')+'.protodrone';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);projectMessage('Project file created · '+(blob.size/1024/1024).toFixed(2)+' MB. Keep the file to reopen your design.');
  }catch(e){projectMessage('Save failed: '+e.message)}finally{projectSetBusy(false)}
 }
-function restoreProjectSettings(settings){$('slDensity').value=$('slRelief').value=0;$('slAmbition').value=2;$('aircraftType').value='multirotor';$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';$('fwAmbition').value='2';for(const key of [...hoverFields,'fwMass','fwCG'])$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
+function restoreProjectSettings(settings){$('qDiameter').value='9';$('slDensity').value=$('slRelief').value=0;$('slAmbition').value=2;$('aircraftType').value='multirotor';$('qLanding').value='auto';$('qFrame').value='X';$('ambition').value='2';$('fwAmbition').value='2';for(const key of [...hoverFields,'fwMass','fwCG'])$(key).value='';for(const k of projectFields){const a=$(k),v=settings[k];if(a.type==='checkbox'){if(typeof v==='boolean')a.checked=v}else if(a.tagName==='SELECT'){if([...a.options].some(o=>o.value===String(v)))a.value=String(v)}else if(a.type==='color'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))a.value=v}else if(Number.isFinite(Number(v))&&v!==null&&v!==''){a.value=String(v)}}
  updateAmbition();updateFixedAmbition();
  for(const k of ['organic','detail','freedom'])$(k+'Val').textContent=$(k).value+'%';for(const [k,suffix] of [['smooth','%'],['weight',' px'],['opacity','%']])$(k+'Val').textContent=$(k).value+suffix;
  $('trace').setAttribute('opacity',+$('opacity').value/100);$('showGuides').onchange();$('showGrid').onchange();updateAssist();$('evoStrengthValue').textContent=$('evoStrength').value+'%';$('surfaceRefineValue').textContent=$('surfaceRefine').value+'%';surfaceRefinement=+$('surfaceRefine').value/100;refreshVisualLabel()
