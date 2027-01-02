@@ -44,18 +44,38 @@ function polyArea(q){let s=0;for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%
 function box(q){return {left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),front:Math.min(...q.map(p=>p.y)),back:Math.max(...q.map(p=>p.y))}}
 function mean(a,b){return (a+b)/2}
 const role=(paths,name)=>paths.find(p=>p.fixedWingRole===name);
+// Local reference selector, with explicit biological cues preferred over the
+// coarse model suggestion. Never changes the selected aircraft architecture.
+export function referenceWingFamily(subject,traits=[],study){
+ const source=[subject,...traits.map(q=>q.source)].filter(Boolean).join(' ').toLowerCase();
+ const evidence=traits.map(words).join(' ');
+ const rules=[
+  ['swallow',/swallow|swift|tern|forked tail/],
+  ['dragonfly',/dragonfly|damselfly|lacewing/],
+  ['gull',/albatross|gull|frigatebird|long narrow wing|high.aspect ratio/],
+  ['manta',/manta|stingray|ray fin|bat wing/],
+  ['sickle',/falcon|eagle|peregrine|crescent wing|swept wing/],
+  ['elliptic',/owl|butterfly|moth|elliptic|rounded wing tip/],
+  ['leaf',/maple seed|samara|leaf outline|leaf shape|leaf blade|petal/],
+  ['kite',/honeycomb|diagrid|lattice|angular fold|origami|faceted|delta wing/],
+  ['streamline',/kingfisher|fish|shark|dolphin|crocodil|reptile|streamlined body/]
+ ];
+ return rules.find(([,re])=>re.test(source))?.[0]||rules.find(([,re])=>re.test(evidence))?.[0]||
+  (['manta','sickle','gull','kite'].includes(study?.form)?study.form:'');
+}
 export function fixedWingPreview(input,traits,key,id){
   const config=fixedSettings(input),ids=new Map();
   const selected=traits.map(q=>({operation:fixedOperation(q),key:key(q)})).filter(r=>r.operation);
   // Independent channels: many selected traits must not dilute every individual change.
   const by=op=>selected.filter(r=>r.operation===op).map(r=>r.key);
   // Older studies have no model decision. Prefer the selected outline trait.
-  const labels={manta:'Broad rounded wings',sickle:'Crescent wings',gull:'Long arched wings',kite:'Angular wings'};
+  const labels={manta:'Broad rounded wings',sickle:'Crescent swept wings',gull:'Long arched wings',kite:'Angular wings',swallow:'Swept swallow wings and split-tail silhouette',dragonfly:'Long parallel-veined wings',elliptic:'Rounded elliptical wing planform',leaf:'Tapered leaf-shaped wing planform',streamline:'Streamlined fuselage and tapered wings'};
   const family={round:'manta',broad:'manta',sweep:'sickle',body:'sickle',slender:'gull',facet:'kite',taper:'kite'};
   const study=input?.wingStudy;
   const model=typeof study?.form==='string'&&Object.hasOwn(labels,study.form);
-  const form=model?study.form:selected.map(r=>family[r.operation]).find(Boolean);
-  const reason=model&&typeof study.reason==='string'?study.reason.trim().slice(0,220):'';
+  const usableTraits=traits.filter(q=>q.relevance?.classification!=='unsuitable'&&q.relevance?.operation!=='research'&&q.relevance?.mode!=='review');
+  const form=usableTraits.length?(referenceWingFamily(input?.subject,usableTraits,study)||selected.map(r=>family[r.operation]).find(Boolean)):undefined;
+  const reason=model&&form===study.form&&typeof study.reason==='string'?study.reason.trim().slice(0,220):'';
   const explanation=form?labels[form]+(reason?' · '+reason:' selected from the reference geometry.'):'';
   function build(amount){
     const t=clamp(finite(amount,0),0,100)/100;
@@ -63,17 +83,21 @@ export function fixedWingPreview(input,traits,key,id){
     const stream=f('body'),round=f('round'),facet=f('facet'),slender=f('slender'),broad=f('broad'),swept=f('sweep'),tapered=f('taper'),tailStyle=f('tail');
     const manta=form==='manta'?t:0, sickle=form==='sickle'?t:0;
     const gull=form==='gull'?t:0, kite=form==='kite'?t:0;
+    const swallow=form==='swallow'?t:0,dragon=form==='dragonfly'?t:0,ellipse=form==='elliptic'?t:0,leaf=form==='leaf'?t:0,streamline=form==='streamline'?t:0;
+    const usable=traits.filter(q=>q.relevance?.classification!=='unsuitable'&&q.relevance?.operation!=='research'&&q.relevance?.mode!=='review');
+    const direct=usable.filter(q=>referenceWingFamily(q.source,[q],null)===form||family[fixedOperation(q)]===form);
+    const sourceKeys=form?(direct.length?direct:usable.slice(0,1)).map(key):[];
     const refs={
       body:[...by('body'),...by('round'),...by('facet')],
       wing:[...by('slender'),...by('broad'),...by('sweep'),...by('taper'),...by('body'),...by('facet'),...by('round')],
       tail:[...by('tail'),...by('body'),...by('round'),...by('facet'),...by('sweep'),...by('broad'),...by('slender'),...by('taper')]
     };
-    const span=clamp(config.span+75*slender+72*gull-66*manta-62*kite+28*sickle,440,780);
-    const chord=clamp(config.chord-14*slender+12*broad+28*manta+34*kite-18*gull,90,188);
-    const taper=clamp(config.taper-18*slender+13*broad-20*tapered-12*stream-9*swept,28,90);
-    const sweep=clamp(config.sweep+17*swept+6*stream-8*broad+4*facet,0,32);
-    const bodyWidth=clamp(56-12*stream+22*round+18*facet+20*manta+12*kite-6*gull,44,94);
-    const tail=clamp(config.tail+34*tailStyle-15*stream+44*manta-28*kite+32*gull+22*sickle,150,285),tailChord=52+12*tailStyle-4*stream+10*manta-7*gull+8*kite+3*round+2*facet-3*slender+2*swept+3*broad-2*tapered;
+    const span=clamp(config.span+75*slender+72*gull-66*manta-62*kite+28*sickle+52*swallow+100*dragon-18*ellipse-30*leaf+10*streamline,440,780);
+    const chord=clamp(config.chord-14*slender+12*broad+28*manta+34*kite-18*gull-19*swallow-26*dragon+19*ellipse+5*leaf-7*streamline,90,188);
+    const taper=clamp(config.taper-18*slender+13*broad-20*tapered-12*stream-9*swept-16*swallow+15*dragon+8*ellipse-12*leaf-10*streamline,28,90);
+    const sweep=clamp(config.sweep+17*swept+6*stream-8*broad+4*facet+9*swallow-10*dragon-7*ellipse+6*leaf,0,32);
+    const bodyWidth=clamp(56-12*stream+22*round+18*facet+20*manta+12*kite-6*gull-6*swallow-9*dragon+11*ellipse-4*leaf-10*streamline,44,94);
+    const tail=clamp(config.tail+34*tailStyle-15*stream+44*manta-28*kite+32*gull+22*sickle+25*swallow-12*dragon+22*ellipse+8*leaf-12*streamline,150,285),tailChord=52+12*tailStyle-4*stream+10*manta-7*gull+8*kite+3*round+2*facet-3*slender+2*swept+3*broad-2*tapered+5*swallow-5*dragon+9*ellipse+4*leaf-4*streamline;
     const x=450,y0=350-config.length/2,y1=350+config.length/2,wingY=y0+config.length*.24;
     const half=span/2,root=bodyWidth*.30,tip=chord*taper/100,rearY=y1-96,mid=bodyWidth/2,arr=[];
     const maxWingBack=rearY-19;
@@ -92,12 +116,12 @@ export function fixedWingPreview(input,traits,key,id){
     }
     // Station profiles keep the motor interface unchanged while allowing strong nose,
     // shoulder and rear taper differences. Both sides share the same stations.
-    const stations=[[0,0],[.048,.53+.20*round-.16*stream],[.13,.82+.13*round-.12*stream],
-      [.20,.98-.06*stream],[.32,1],[.48,1-.22*stream-.12*round-.18*manta],[.64,.87-.24*stream-.12*round-.28*manta],
+    const stations=[[0,0],[.048,.53+.20*round-.16*stream-.19*streamline-.15*swallow-.11*dragon+.12*ellipse-.06*leaf],[.13,.82+.13*round-.12*stream-.16*streamline-.09*dragon+.10*ellipse],
+      [.20,.98-.06*stream],[.32,1],[.48,1-.22*stream-.12*round-.18*manta-.18*streamline-.12*swallow-.15*dragon-.10*leaf],[.64,.87-.24*stream-.12*round-.28*manta-.13*streamline-.14*swallow-.18*dragon-.10*leaf],
       [.82,Math.max(13/mid,.70-.26*stream-.24*manta)],[.94,Math.min(.72,12/mid)],[.98,12/mid],[1,0]];
     const flank=side=>stations.map(([u,w])=>[x+side*mid*Math.max(0,w),y0+u*config.length]);
     const body=[...flank(-1),...flank(1).reverse().slice(1)];
-    add('fuselage',body,'body','body',refs.body,facet?{kind:'faceted',strength:facet,keys:by('facet')}:null);
+    add('fuselage',body,'body','body',[...refs.body,...sourceKeys],facet?{kind:'faceted',strength:facet,keys:by('facet')}:null);
     for(const side of [-1,1]){
       const p=(u,v)=>[x+side*u,v],tag=side<0?'left':'right';
       const lead=[],trail=[];
@@ -107,29 +131,33 @@ export function fixedWingPreview(input,traits,key,id){
         const bow=Math.sin(Math.PI*u);
         // Bow the shoulder, pull back the tip, or break the sweep at the elbow.
         const elbow=u<.36?u/.36:(1-u)/.64;
-        const kink=-34*kite*elbow-38*gull*elbow+22*gull*u
+        const kink=-34*kite*elbow-38*gull*elbow+22*gull*u+swallow*(45*u**3-26*bow)+dragon*(-11*bow)+ellipse*(-22*bow+17*u**4)+leaf*(-34*bow+27*u**3)+streamline*(17*u*u-15*bow)
           +sickle*(61*u*u-54*bow)+manta*(30*u**5-47*bow)-12*facet*elbow;
 
         const le=wingY+sweepShift*(u+.20*swept*bow)-16*broad*bow+kink;
-        const tipShape=1-Math.min(.78,.65*manta+.28*sickle+.32*kite+.12*broad)*Math.pow(u,6);
-        const localChord=Math.max(20,(rootChord+(tip-rootChord)*u+12*broad*bow-10*swept*bow+37*manta*bow-23*sickle*bow-18*kite*u+15*gull*elbow)*tipShape);
+        const tipShape=1-Math.min(.78,.65*manta+.28*sickle+.32*kite+.12*broad+.51*swallow+.18*dragon+.63*ellipse+.55*leaf+.21*streamline)*Math.pow(u,6);
+        const localChord=Math.max(20,(rootChord+(tip-rootChord)*u+12*broad*bow-10*swept*bow+37*manta*bow-23*sickle*bow-18*kite*u+15*gull*elbow-18*swallow*u+9*dragon*bow+28*ellipse*bow+27*leaf*bow-12*streamline*u)*tipShape);
         const te=Math.min(maxWingBack,le+localChord);
         lead.push(p(pos,Math.min(le,te-20)));trail.push(p(pos,te));
       }
-      add('wing-'+tag,close([...lead,...trail.reverse()]),'shell','fin',refs.wing);
-      const arch=Math.max(gull,.55*manta,.55*sickle,.3*kite);
-      if(arch)arr.at(-1).morphology={kind:'arched',strength:arch,keys:t?[...new Set(refs.wing)]:[]};
+      add('wing-'+tag,close([...lead,...trail.reverse()]),'shell','fin',[...refs.wing,...sourceKeys]);
+      const arch=Math.max(gull,.55*manta,.55*sickle,.3*kite,.55*swallow,.25*ellipse,.35*leaf);
+      if(arch)arr.at(-1).morphology={kind:'arched',strength:arch,keys:t?[...new Set([...refs.wing,...sourceKeys])]:[]};
       const tailLead=[],tailTrail=[];
       for(const u of [0,.25,.5,.75,1]){
         const pos=9+(tail/2-9)*u;
-        const le=rearY+u*Math.min(46,20+10*stream+13*tailStyle+22*sickle+15*kite-12*gull)
-          -Math.min(10,9*manta+8*tailStyle)*Math.sin(Math.PI*u)+10*manta*u**4;
-        const te=Math.min(y1-18,le+tailChord*(1-Math.min(.7,.36+.18*stream+.18*tailStyle+.15*kite)*u-.28*manta*u**5));
+        const le=rearY+u*Math.min(46,20+10*stream+13*tailStyle+22*sickle+15*kite-12*gull+22*swallow-10*dragon-8*ellipse+9*leaf)
+          -Math.min(10,9*manta+8*tailStyle)*Math.sin(Math.PI*u)+10*manta*u**4-8*ellipse*Math.sin(Math.PI*u)+8*swallow*u**2;
+        const te=Math.min(y1-18,le+tailChord*(1-Math.min(.7,.36+.18*stream+.18*tailStyle+.15*kite+.13*swallow+.10*leaf)*u-.28*manta*u**5+.28*swallow*u**5-.16*ellipse*u**5));
         tailLead.push(p(pos,le));tailTrail.push(p(pos,te));
       }
-      add('tail-'+tag,close([...tailLead,...tailTrail.reverse()]),'shell','fin',refs.tail);
+      add('tail-'+tag,close([...tailLead,...tailTrail.reverse()]),'shell','fin',[...refs.tail,...sourceKeys]);
     }
-    add('vertical-tail',[[x-4,rearY-7],[x+4,rearY-7],[x+4,y1-20],[x-4,y1-20],[x-4,rearY-7]],'shell','fin',[]);
+    // A distinct fin sweep/footprint still retains the conventional centre fin
+    // and the existing pusher clearance rule.
+    const finFront=rearY-7+10*swallow+7*leaf+5*streamline-8*ellipse-8*dragon;
+    const fw=4+2*manta+2*kite+1.2*ellipse;
+    add('vertical-tail',[[x-fw,finFront],[x+fw,finFront],[x+fw,y1-20],[x-fw,y1-20],[x-fw,finFront]],'shell','fin',sourceKeys);
     const name='propulsion';if(!ids.has(name))ids.set(name,id());const n=ids.get(name);
     arr.push({id:n,kind:'ellipse',pts:[{x:x-14,y:y1-22},{x:x+14,y:y1+42}],weight:1.2,smooth:false,partType:'pusher',partGroup:n,partScale:1,partAngle:0,visualRole:'pod',architectureSymbol:true,
       fixedWingRole:name,generatedConfiguration:'swept',inspirationKeys:[]});

@@ -156,13 +156,15 @@ export function applyDesignIdentity(T,mesh,path){
  const g=mesh.geometry.clone(),uv=new Float32Array(p.count*2);
  // Align the graphic to each arm's root-to-motor direction rather than global X/Y.
  let ux=1,uy=0;
+ // Fixed-wing patterns run along the span and mirror left to right.
+ const fixedPanel=/^(wing|tail)-(left|right)$/.test(path.fixedWingRole||'');
  if(path.lab?.kind==='arm'&&path.pts?.length>=29){
   const q=path.pts,ax=(q[0].x+q[27].x)/2,ay=(q[0].y+q[27].y)/2;
   const bx=(q[13].x+q[14].x)/2,by=(q[13].y+q[14].y)/2,L=Math.hypot(bx-ax,by-ay)||1;
   ux=-(by-ay)/L;uy=-(bx-ax)/L;
  }
  let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;
- const project=i=>[p.getX(i)*ux+p.getY(i)*uy,-p.getX(i)*uy+p.getY(i)*ux];
+ const project=i=>fixedPanel?[p.getY(i),Math.abs(p.getX(i))]:[p.getX(i)*ux+p.getY(i)*uy,-p.getX(i)*uy+p.getY(i)*ux];
  for(let i=0;i<p.count;i++){const [u,v]=project(i);minU=Math.min(minU,u);maxU=Math.max(maxU,u);minV=Math.min(minV,v);maxV=Math.max(maxV,v);}
  for(let i=0;i<p.count;i++){const [u,v]=project(i);uv[2*i]=(u-minU)/Math.max(1,maxU-minU);uv[2*i+1]=(v-minV)/Math.max(1,maxV-minV);}
  g.setAttribute('uv',new T.BufferAttribute(uv,2));mesh.geometry=g;
