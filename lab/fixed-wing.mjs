@@ -74,14 +74,17 @@ export function fixedWingPreview(input,traits,key,id){
   const study=input?.wingStudy;
   const model=typeof study?.form==='string'&&Object.hasOwn(labels,study.form);
   const usableTraits=traits.filter(q=>q.relevance?.classification!=='unsuitable'&&q.relevance?.operation!=='research'&&q.relevance?.mode!=='review');
-  const form=usableTraits.length?(referenceWingFamily(input?.subject,usableTraits,study)||selected.map(r=>family[r.operation]).find(Boolean)):undefined;
+  const deltaStudy=input?.planform==='delta';
+  const form=deltaStudy?'delta':usableTraits.length?(referenceWingFamily(input?.subject,usableTraits,study)||selected.map(r=>family[r.operation]).find(Boolean)):undefined;
   const reason=model&&form===study.form&&typeof study.reason==='string'?study.reason.trim().slice(0,220):'';
-  const explanation=form?labels[form]+(reason?' · '+reason:' selected from the reference geometry.'):'';
+  const explanation=deltaStudy?'Delta-inspired civilian visual study · broad triangular wings and separate conventional tail. Concept only; no flight validation.':form?labels[form]+(reason?' · '+reason:' selected from the reference geometry.'):'';
   function build(amount){
     const t=clamp(finite(amount,0),0,100)/100;
     const f=op=>by(op).length?t:0;
     const stream=f('body'),round=f('round'),facet=f('facet'),slender=f('slender'),broad=f('broad'),swept=f('sweep'),tapered=f('taper'),tailStyle=f('tail');
     const manta=form==='manta'?t:0, sickle=form==='sickle'?t:0;
+    // An abstract geometric option; no real aircraft or weapon dimensions are used.
+    const delta=deltaStudy?1:0;
     const gull=form==='gull'?t:0, kite=form==='kite'?t:0;
     const swallow=form==='swallow'?t:0,dragon=form==='dragonfly'?t:0,ellipse=form==='elliptic'?t:0,leaf=form==='leaf'?t:0,streamline=form==='streamline'?t:0;
     const usable=traits.filter(q=>q.relevance?.classification!=='unsuitable'&&q.relevance?.operation!=='research'&&q.relevance?.mode!=='review');
@@ -134,10 +137,18 @@ export function fixedWingPreview(input,traits,key,id){
         const kink=-34*kite*elbow-38*gull*elbow+22*gull*u+swallow*(45*u**3-26*bow)+dragon*(-11*bow)+ellipse*(-22*bow+17*u**4)+leaf*(-34*bow+27*u**3)+streamline*(17*u*u-15*bow)
           +sickle*(61*u*u-54*bow)+manta*(30*u**5-47*bow)-12*facet*elbow;
 
-        const le=wingY+sweepShift*(u+.20*swept*bow)-16*broad*bow+kink;
+        let le=wingY+sweepShift*(u+.20*swept*bow)-16*broad*bow+kink;
         const tipShape=1-Math.min(.78,.65*manta+.28*sickle+.32*kite+.12*broad+.51*swallow+.18*dragon+.63*ellipse+.55*leaf+.21*streamline)*Math.pow(u,6);
         const localChord=Math.max(20,(rootChord+(tip-rootChord)*u+12*broad*bow-10*swept*bow+37*manta*bow-23*sickle*bow-18*kite*u+15*gull*elbow-18*swallow*u+9*dragon*bow+28*ellipse*bow+27*leaf*bow-12*streamline*u)*tipShape);
-        const te=Math.min(maxWingBack,le+localChord);
+        let te=Math.min(maxWingBack,le+localChord);
+        if(delta){
+          // Stylised triangular panel between the same editable root and tip.
+          // This is only a planform motif, not a dimensioned flight design.
+          const panelFront=wingY-rootChord*.16,panelBack=maxWingBack-8;
+          const pointFront=panelFront+(panelBack-panelFront-24)*u;
+          const pointBack=panelBack-6*u;
+          le=pointFront;te=pointBack;
+        }
         lead.push(p(pos,Math.min(le,te-20)));trail.push(p(pos,te));
       }
       add('wing-'+tag,close([...lead,...trail.reverse()]),'shell','fin',[...refs.wing,...sourceKeys]);
